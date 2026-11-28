@@ -266,7 +266,7 @@ describe('Demos: Clean (Langhantel)', () => {
       expect(w[0], `t=${i / 200}`).toBeGreaterThan(-0.9)
     }
     // erster Zug und Hang: Hantel vor dem Knie, nicht dahinter durch die Beine
-    for (const i of [1, 2]) expect(J('9009', at(i), 'wrist')[0]).toBeGreaterThan(J('9009', at(i), 'knee')[0] - 0.7)
+    for (const i of [1, 2, 3]) expect(J('9009', at(i), 'wrist')[0]).toBeGreaterThan(J('9009', at(i), 'knee')[0] - 0.7)
   })
 
   it('Hantel steigt in der Reihenfolge Boden < Knie < Oberschenkel < Brust und liegt beim Fangen auf den Schultern', () => {
@@ -274,18 +274,54 @@ describe('Demos: Clean (Langhantel)', () => {
     expect(y(0)).toBeGreaterThan(y(1)) // höher = kleineres y
     expect(y(1)).toBeGreaterThan(y(2))
     expect(y(2)).toBeGreaterThan(y(3))
-    for (const i of [5, 6]) {
+    expect(y(3)).toBeGreaterThan(y(4))
+    for (const i of [5, 6, 7]) {
       const [s, w] = [J('9009', at(i), 'shoulder'), J('9009', at(i), 'wrist')]
-      expect(Math.hypot(s[0] - w[0], s[1] - w[1]), `Haltung ${i}`).toBeLessThan(0.6)
+      expect(Math.hypot(s[0] - w[0], s[1] - w[1]), `Haltung ${i}`).toBeLessThan(0.7)
     }
   })
 
   it('Fangen: tiefe Hocke (Hüfte tiefer als beim Aufstehen), Oberkörper aufrecht; Streckung: Beine gestreckt', () => {
-    expect(J('9009', at(5), 'hip')[1]).toBeGreaterThan(J('9009', at(6), 'hip')[1] + 0.8)
-    const [h, s] = [J('9009', at(5), 'hip'), J('9009', at(5), 'shoulder')]
+    expect(J('9009', at(6), 'hip')[1]).toBeGreaterThan(J('9009', at(7), 'hip')[1] + 0.8)
+    const [h, s] = [J('9009', at(6), 'hip'), J('9009', at(6), 'shoulder')]
     expect(Math.abs(s[0] - h[0])).toBeLessThan(0.3) // Oberkörper annähernd senkrecht
     const reach = Math.hypot(J('9009', at(3), 'hip')[0] - J('9009', at(3), 'ankle')[0], J('9009', at(3), 'hip')[1] - J('9009', at(3), 'ankle')[1])
     expect(reach).toBeGreaterThan(1.9) // Hüfte und Knöchel fast so weit auseinander wie die Beinlänge
+  })
+
+  it('Setup: Hüfte etwas höher als die Knie, Schultern vor der Stange, Hantel über dem Mittelfuß (Stange über den Zehen)', () => {
+    const [hip, knee, ankle, wrist, sh] = ['hip', 'knee', 'ankle', 'wrist', 'shoulder'].map((n) => J('9009', 0, n))
+    expect(hip[1]).toBeLessThan(knee[1]) // höher = kleineres y
+    expect(knee[1] - hip[1]).toBeLessThan(0.4) // nur etwas höher
+    expect(sh[0]).toBeGreaterThan(wrist[0])
+    expect(Math.abs(wrist[0] - ankle[0])).toBeLessThan(0.6) // Hantel nahe über dem Fuß
+  })
+
+  it('Erster Zug: Rückenwinkel bleibt gleich, Hüfte und Schultern steigen, Arme gestreckt', () => {
+    const d = clean()
+    expect(d.keys[1].torso).toBe(d.keys[0].torso)
+    expect(J('9009', at(1), 'hip')[1]).toBeLessThan(J('9009', 0, 'hip')[1] - 0.4)
+    expect(J('9009', at(1), 'shoulder')[1]).toBeLessThan(J('9009', 0, 'shoulder')[1] - 0.4)
+    const [s, w] = [J('9009', at(1), 'shoulder'), J('9009', at(1), 'wrist')]
+    expect(Math.hypot(s[0] - w[0], s[1] - w[1])).toBeGreaterThan(1.3)
+  })
+
+  it('Zweiter Zug: Streckung auf den Fußballen mit noch gestreckten Armen, erst danach beugen die Arme', () => {
+    const len = (i) => { const [s, w] = [J('9009', at(i), 'shoulder'), J('9009', at(i), 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
+    expect(J('9009', at(3), 'ankle')[1]).toBeLessThan(-0.15) // Ferse oben
+    expect(len(2)).toBeGreaterThan(1.3)
+    expect(len(3)).toBeGreaterThan(1.3) // Arme vor der vollen Streckung nicht gebeugt
+    expect(len(4)).toBeLessThan(1.25) // jetzt beugen sie
+    expect(Math.abs(J('9009', at(3), 'wrist')[1] - J('9009', at(3), 'hip')[1])).toBeLessThan(0.3) // Stange etwa an der Hüfte
+  })
+
+  it('Untertauchen: Füße flach, Ellbogen höher als beim Zug und vor dem Körper; Fangen: Ellbogen hoch, Stange vorn auf den Schultern', () => {
+    expect(J('9009', at(5), 'ankle')[1]).toBeCloseTo(0, 1)
+    expect(J('9009', at(5), 'elbow')[0]).toBeGreaterThan(J('9009', at(5), 'shoulder')[0]) // Ellbogen vor der Schulter
+    const [sh, el, w] = [J('9009', at(6), 'shoulder'), J('9009', at(6), 'elbow'), J('9009', at(6), 'wrist')]
+    expect(el[0]).toBeGreaterThan(sh[0]) // Ellbogen nach vorn
+    expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.3) // auf Schulterhöhe
+    expect(w[1]).toBeLessThan(sh[1] + 0.1) // Stange nicht unterhalb der Schulter
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {

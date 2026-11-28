@@ -192,7 +192,7 @@ describe('ExerciseDemo', () => {
     expect(rafCallbacks.size).toBe(0)
     expect(w.find('.ed-halo').classes()).not.toContain('on')
     const lay = layout(clean)
-    const catchFrame = buildFrame(clean, lay, 5 / 9, false)
+    const catchFrame = buildFrame(clean, lay, 6 / 10, false)
     const startFrame = buildFrame(clean, lay, 0, false)
     const plate = w.find('circle.plate')
     expect(Number(plate.attributes('cy'))).toBeCloseTo(catchFrame.scene.circles.find((c) => c.cls === 'plate').cy, 3)
