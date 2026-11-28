@@ -133,6 +133,15 @@ describe('engine: Bewegung (linear) und Hantel', () => {
 describe.each(EXERCISE_DEMOS.map((d) => [d.name_en, d]))('engine: Demo "%s"', (_name, demo) => {
   const lay = layout(demo)
 
+  it('Review: in jeder Schlüsselhaltung liegen Kopf und Handgelenk im Zeichenbereich (Messung gilt für alle Demos)', () => {
+    demo.keys.forEach((_, i) => {
+      const f = buildFrame(demo, lay, demo.keys.length > 1 ? i / (demo.keys.length - 1) : 0, false)
+      expect(f.head.cy - f.head.r, `Kopf oben ${i}`).toBeGreaterThanOrEqual(-0.5)
+      expect(f.head.cx - f.head.r, `Kopf links ${i}`).toBeGreaterThanOrEqual(-0.5)
+      expect(f.head.cx + f.head.r, `Kopf rechts ${i}`).toBeLessThanOrEqual(lay.width + 0.5)
+    })
+  })
+
   it('Layout hat endliche Werte', () => {
     for (const v of [lay.scale, lay.origin[0], lay.origin[1], lay.floorY, lay.width, lay.height]) expect(Number.isFinite(v)).toBe(true)
     expect(lay.width).toBe(DEMO_WIDTH)

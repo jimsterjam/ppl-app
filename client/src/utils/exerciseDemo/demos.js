@@ -48,7 +48,6 @@ const BL_STRADDLE = { torso: 0, head: 28, uarm: -106, farm: -106, thigh: 180, sh
 
 const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d: 2.8, from: 1, to: 1, hold: true }, { d: 1.3, from: 1, to: 0 }]
 
-
 // --- Clean (Langhantel; Füße am Boden, Anker Zehen; Hantel = Scheibe am Handgelenk) ---
 // Schlüsselhaltungen nach der Bewegungsbeschreibung: Setup (Hüfte etwas höher als die Knie, Rücken flach, Schultern vor der Stange),
 // erster Zug (Rückenwinkel gleich, Hüfte und Schultern steigen zusammen, Arme gestreckt), Power Position, Streckung auf den Fußballen

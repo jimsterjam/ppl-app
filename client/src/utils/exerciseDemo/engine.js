@@ -194,7 +194,6 @@ export function buildFrame(demo, lay, t, holding = false) {
     }
   } else {
     scene.lines.push({ cls: 'floor', x1: 20, y1: lay.floorY + 4, x2: lay.width - 20, y2: lay.floorY + 4 })
-
     if (lay.wallX != null) scene.lines.push({ cls: 'wall', x1: lay.wallX, y1: 6, x2: lay.wallX, y2: lay.floorY + 4 })
   }
   // Hantel: Scheibe am Handgelenk (für alle Szenen, auch mit Stange)

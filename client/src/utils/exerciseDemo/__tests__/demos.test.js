@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '@/data/default-exercises.json'
 import { EXERCISE_DEMOS, findExerciseDemo } from '../demos'
-import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS } from '../engine'
+import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS } from '../engine'
 
 const byId = new Map(catalog.map((e) => [e.id, e]))
 const demo = (id) => EXERCISE_DEMOS.find((d) => d.id === id)
@@ -33,7 +33,8 @@ describe('Demos: Abgleich mit dem Katalog', () => {
       if (d.kind === 'dynamic') {
         // die Bewegung endet in der Haltung, mit der sie beginnt (Schleife ohne Sprung)
         expect(d.phases.at(-1).to).toBe(1)
-        for (const k of ['torso', 'thigh', 'shin', 'foot']) expect(d.keys.at(-1)[k], k).toBe(d.keys[0][k])
+        for (const k of POSE_KEYS) expect(d.keys.at(-1)[k], k).toBe(d.keys[0][k])
+        expect(d.keys.at(-1).spread ?? 0).toBe(d.keys[0].spread ?? 0)
         continue
       }
       expect(d.phases.at(-1).to).toBe(d.phases[0].from) // Schleife schließt sich
