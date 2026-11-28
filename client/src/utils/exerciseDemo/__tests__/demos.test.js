@@ -309,7 +309,7 @@ describe('Demos: Clean (Langhantel)', () => {
   it('Zweiter Zug: Streckung auf den Fußballen mit noch gestreckten Armen, erst danach beugen die Arme', () => {
     const len = (i) => { const [s, w] = [J('9009', at(i), 'shoulder'), J('9009', at(i), 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
     expect(J('9009', at(3), 'ankle')[1]).toBeLessThan(-0.15) // Ferse oben
-    expect(len(2)).toBeGreaterThan(1.3)
+    expect(len(2)).toBeGreaterThan(1.43) // Power Position: Arme voll gestreckt
     expect(len(3)).toBeGreaterThan(1.3) // Arme vor der vollen Streckung nicht gebeugt
     expect(len(4)).toBeLessThan(1.25) // jetzt beugen sie
     expect(Math.abs(J('9009', at(3), 'wrist')[1] - J('9009', at(3), 'hip')[1])).toBeLessThan(0.3) // Stange etwa an der Hüfte

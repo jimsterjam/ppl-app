@@ -55,7 +55,7 @@ const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d
 // (Arme noch gestreckt), Arme beugen, Untertauchen und Fangen (Stange liegt schon auf den Schultern, Oberkörper leicht nach vorn), Aufstehen, Ablegen.
 const CLEAN_SETUP = { torso: -42, head: -52, uarm: 82.3, farm: 107.8, thigh: 8, shin: 112, foot: 0 }
 const CLEAN_FIRST_PULL = { torso: -42, head: -52, uarm: 94, farm: 94.1, thigh: 43, shin: 100, foot: 0 }
-const CLEAN_POWER = { torso: -61, head: -72, uarm: 81.6, farm: 105.6, thigh: 84, shin: 93, foot: 0 }
+const CLEAN_POWER = { torso: -61, head: -72, uarm: 93.2, farm: 93.2, thigh: 84, shin: 93, foot: 0 }
 const CLEAN_EXTENSION = { torso: -92, head: -86, uarm: 69, farm: 69.2, thigh: 88, shin: 92, foot: 38 }
 const CLEAN_ARMS_BEND = { torso: -92, head: -86, uarm: 18, farm: 92.8, thigh: 86, shin: 92, foot: 32 }
 const CLEAN_CATCH = { torso: -76, head: -70, uarm: 5, farm: 218, thigh: 25, shin: 132, foot: 0 }
