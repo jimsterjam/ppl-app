@@ -58,8 +58,8 @@ const CLEAN_FIRST_PULL = { torso: -42, head: -52, uarm: 94, farm: 94.1, thigh: 4
 const CLEAN_POWER = { torso: -61, head: -72, uarm: 81.6, farm: 105.6, thigh: 84, shin: 93, foot: 0 }
 const CLEAN_EXTENSION = { torso: -92, head: -86, uarm: 69, farm: 69.2, thigh: 88, shin: 92, foot: 38 }
 const CLEAN_ARMS_BEND = { torso: -92, head: -86, uarm: 18, farm: 92.8, thigh: 86, shin: 92, foot: 32 }
-const CLEAN_PULL_UNDER = { torso: -88, head: -82, uarm: -57.4, farm: 73.6, thigh: 40, shin: 105, foot: 0 }
-const CLEAN_CATCH = { torso: -84, head: -80, uarm: 5, farm: -142, thigh: -8, shin: 108, foot: 0 }
+const CLEAN_PULL_UNDER = { torso: -86, head: -82, uarm: -76.5, farm: 51.6, thigh: 32, shin: 130, foot: 0 }
+const CLEAN_CATCH = { torso: -86, head: -80, uarm: 5, farm: -142, thigh: -12, shin: 140, foot: 0 }
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 5, farm: -142, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 

@@ -324,6 +324,15 @@ describe('Demos: Clean (Langhantel)', () => {
     expect(w[1]).toBeLessThan(sh[1] + 0.1) // Stange nicht unterhalb der Schulter
   })
 
+  it('Gleichgewicht: beim Untertauchen und Fangen steht die Hüfte annähernd über dem Fußgelenk (Person kippt nicht nach hinten)', () => {
+    for (const i of [3, 4, 5, 6, 7]) {
+      const dx = J('9009', at(i), 'hip')[0] - J('9009', at(i), 'ankle')[0]
+      expect(Math.abs(dx), `Haltung ${i}`).toBeLessThan(0.3)
+    }
+    // Gegenprobe: im Setup liegt die Hüfte bewusst hinter den Füßen (Gewicht über dem Mittelfuß durch die Hantel)
+    expect(Math.abs(J('9009', 0, 'hip')[0] - J('9009', 0, 'ankle')[0])).toBeGreaterThan(0.5)
+  })
+
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {
     for (let i = 0; i <= 200; i++) {
       const [s, w] = [J('9009', i / 200, 'shoulder'), J('9009', i / 200, 'wrist')]
