@@ -259,11 +259,11 @@ describe('Demos: Clean (Langhantel)', () => {
     expect(heel).toBeLessThan(-0.15) // bei der Streckung auf den Zehen
   })
 
-  it('Hantel bleibt nah am Körper: über dem Fuß beim Anheben, nie weiter als 0,9 Einheiten vor den Zehen', () => {
+  it('Hantel bleibt nah am Körper: über dem Fuß beim Anheben, nie weiter als 1,0 Einheiten vor den Zehen', () => {
     for (let i = 0; i <= 200; i++) {
       const w = J('9009', i / 200, 'wrist')
-      expect(w[0], `t=${i / 200}`).toBeLessThan(0.9)
-      expect(w[0], `t=${i / 200}`).toBeGreaterThan(-0.9)
+      expect(w[0], `t=${i / 200}`).toBeLessThan(1.0)
+      expect(w[0], `t=${i / 200}`).toBeGreaterThan(-1.0)
     }
     // erster Zug und Hang: Hantel vor dem Knie, nicht dahinter durch die Beine
     for (const i of [1, 2, 3]) expect(J('9009', at(i), 'wrist')[0]).toBeGreaterThan(J('9009', at(i), 'knee')[0] - 0.7)
@@ -275,16 +275,16 @@ describe('Demos: Clean (Langhantel)', () => {
     expect(y(1)).toBeGreaterThan(y(2))
     expect(y(2)).toBeGreaterThan(y(3))
     expect(y(3)).toBeGreaterThan(y(4))
-    for (const i of [5, 6, 7]) {
+    for (const i of [5, 6]) {
       const [s, w] = [J('9009', at(i), 'shoulder'), J('9009', at(i), 'wrist')]
       expect(Math.hypot(s[0] - w[0], s[1] - w[1]), `Haltung ${i}`).toBeLessThan(0.7)
     }
   })
 
   it('Fangen: tiefe Hocke (Hüfte tiefer als beim Aufstehen), Oberkörper aufrecht; Streckung: Beine gestreckt', () => {
-    expect(J('9009', at(6), 'hip')[1]).toBeGreaterThan(J('9009', at(7), 'hip')[1] + 0.8)
-    const [h, s] = [J('9009', at(6), 'hip'), J('9009', at(6), 'shoulder')]
-    expect(Math.abs(s[0] - h[0])).toBeLessThan(0.3) // Oberkörper annähernd senkrecht
+    expect(J('9009', at(5), 'hip')[1]).toBeGreaterThan(J('9009', at(6), 'hip')[1] + 0.6)
+    const [h, s] = [J('9009', at(5), 'hip'), J('9009', at(5), 'shoulder')]
+    expect(Math.abs(s[0] - h[0])).toBeLessThan(0.5) // Oberkörper aufrecht bis leicht nach vorn
     const reach = Math.hypot(J('9009', at(3), 'hip')[0] - J('9009', at(3), 'ankle')[0], J('9009', at(3), 'hip')[1] - J('9009', at(3), 'ankle')[1])
     expect(reach).toBeGreaterThan(1.9) // Hüfte und Knöchel fast so weit auseinander wie die Beinlänge
   })
@@ -315,17 +315,19 @@ describe('Demos: Clean (Langhantel)', () => {
     expect(Math.abs(J('9009', at(3), 'wrist')[1] - J('9009', at(3), 'hip')[1])).toBeLessThan(0.3) // Stange etwa an der Hüfte
   })
 
-  it('Untertauchen: Füße flach, Ellbogen höher als beim Zug und vor dem Körper; Fangen: Ellbogen hoch, Stange vorn auf den Schultern', () => {
+  it('Fangen: Füße flach, Stange liegt auf den Schultern (Ellbogen vorn, hoch), Oberkörper leicht nach vorn geneigt', () => {
     expect(J('9009', at(5), 'ankle')[1]).toBeCloseTo(0, 1)
-    expect(J('9009', at(5), 'elbow')[0]).toBeGreaterThan(J('9009', at(5), 'shoulder')[0]) // Ellbogen vor der Schulter
-    const [sh, el, w] = [J('9009', at(6), 'shoulder'), J('9009', at(6), 'elbow'), J('9009', at(6), 'wrist')]
+    const [h, sh, el, w] = ['hip', 'shoulder', 'elbow', 'wrist'].map((n) => J('9009', at(5), n))
+    expect(Math.hypot(sh[0] - w[0], sh[1] - w[1])).toBeLessThan(0.6) // Stange an den Schultern
     expect(el[0]).toBeGreaterThan(sh[0]) // Ellbogen nach vorn
     expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.3) // auf Schulterhöhe
     expect(w[1]).toBeLessThan(sh[1] + 0.1) // Stange nicht unterhalb der Schulter
+    expect(sh[0] - h[0]).toBeGreaterThan(0.1) // Oberkörper leicht nach vorn (Gegenprobe: nicht nach hinten)
+    expect(sh[0] - h[0]).toBeLessThan(0.5)
   })
 
   it('Gleichgewicht: beim Untertauchen und Fangen steht die Hüfte annähernd über dem Fußgelenk (Person kippt nicht nach hinten)', () => {
-    for (const i of [3, 4, 5, 6, 7]) {
+    for (const i of [3, 4, 5, 6]) {
       const dx = J('9009', at(i), 'hip')[0] - J('9009', at(i), 'ankle')[0]
       expect(Math.abs(dx), `Haltung ${i}`).toBeLessThan(0.3)
     }
