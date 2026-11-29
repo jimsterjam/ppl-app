@@ -58,8 +58,8 @@ const CLEAN_FIRST_PULL = { torso: -42, head: -52, uarm: 94, farm: 94.1, thigh: 4
 const CLEAN_POWER = { torso: -61, head: -72, uarm: 93.2, farm: 93.2, thigh: 84, shin: 93, foot: 0 }
 const CLEAN_EXTENSION = { torso: -92, head: -86, uarm: 69, farm: 69.2, thigh: 88, shin: 92, foot: 38 }
 const CLEAN_PULL_UNDER = { torso: -90, head: -84, uarm: 70, farm: -60, thigh: 50, shin: 118, foot: 0 }
-const CLEAN_CATCH = { torso: -76, head: -70, uarm: 30, farm: -120, thigh: 25, shin: 132, foot: 0 }
-const CLEAN_STAND = { torso: -88, head: -86, uarm: 30, farm: -120, thigh: 84, shin: 94, foot: 0 }
+const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shin: 132, foot: 0 }
+const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 
 export const EXERCISE_DEMOS = Object.freeze([
