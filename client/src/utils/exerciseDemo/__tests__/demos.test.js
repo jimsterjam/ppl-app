@@ -352,6 +352,35 @@ describe('Demos: Clean (Langhantel)', () => {
     }
   })
 
+  it('Fließend: ab dem Beugen des Ellbogens bis zum Aufstehen mit der Stange gibt es keinen Knick in der Geschwindigkeit', () => {
+    const d = clean()
+    expect(d.smooth).toBe(true)
+    const e = 1e-4
+    const speed = (k, t) => (poseAt(d.keys, t + e, true)[k] - poseAt(d.keys, t - e, true)[k]) / (2 * e)
+    const n = d.keys.length - 1
+    // an jeder Schlüsselhaltung von der Streckung (3) bis zum Aufstehen (6): Geschwindigkeit davor = danach (nur wenn sich das Gelenk bewegt)
+    for (const i of [4, 5]) {
+      for (const k of ['uarm', 'farm', 'thigh', 'shin', 'torso']) {
+        const before = speed(k, i / n - 2 * e)
+        const after = speed(k, i / n + 2 * e)
+        expect(Math.abs(before - after), `Haltung ${i} ${k}`).toBeLessThan(25)
+      }
+    }
+    // Gegenprobe: ohne Glättung hat der Unterarm an der Haltung 4 einen deutlichen Geschwindigkeitssprung
+    const lin = (k, t) => (poseAt(d.keys, t + e)[k] - poseAt(d.keys, t - e)[k]) / (2 * e)
+    expect(Math.abs(lin('farm', 4 / n - 2 * e) - lin('farm', 4 / n + 2 * e))).toBeGreaterThan(50)
+    // Die Glättung überschwingt nie über die Schlüsselhaltungen hinaus (Gelenke bleiben zwischen ihren Nachbarwerten)
+    for (let i = 0; i <= 600; i++) {
+      const p = poseAt(d.keys, i / 600, true)
+      const idx = Math.min(n - 1, Math.floor((i / 600) * n))
+      for (const k of POSE_KEYS) {
+        const [lo, hi] = [Math.min(d.keys[idx][k], d.keys[idx + 1][k]), Math.max(d.keys[idx][k], d.keys[idx + 1][k])]
+        expect(p[k], `t=${i / 600} ${k}`).toBeGreaterThanOrEqual(lo - 1e-6)
+        expect(p[k], `t=${i / 600} ${k}`).toBeLessThanOrEqual(hi + 1e-6)
+      }
+    }
+  })
+
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {
     for (let i = 0; i <= 200; i++) {
       const [s, w] = [J('9009', i / 200, 'shoulder'), J('9009', i / 200, 'wrist')]

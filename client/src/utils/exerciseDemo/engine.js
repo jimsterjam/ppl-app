@@ -40,13 +40,46 @@ export function mixPose(a, b, t) {
   return out
 }
 
-/** Haltung zum Zeitpunkt t (0..1) über mehrere gleichmäßig verteilte Schlüsselhaltungen. */
-export function poseAt(keys, t) {
+/** Steigung an Stützstelle i (Fritsch-Carlson, gleichmäßige Abstände): am Richtungswechsel 0, sonst geglättet, überschwingt nie. */
+function tangent(values, i) {
+  const n = values.length
+  const dPrev = i > 0 ? values[i] - values[i - 1] : null
+  const dNext = i < n - 1 ? values[i + 1] - values[i] : null
+  if (dPrev === null || dNext === null) return 0 // Anfang und Ende der Schleife: weich an-/auslaufen
+  if (dPrev * dNext <= 0) return 0
+  const m = (dPrev + dNext) / 2
+  // nie mehr als das Dreifache der kleineren Nachbarsteigung (Monotonie, kein Überschwingen)
+  const cap = 3 * Math.min(Math.abs(dPrev), Math.abs(dNext))
+  return Math.sign(m) * Math.min(Math.abs(m), cap)
+}
+
+/** Weicher Wert zwischen den Stützstellen (kubisch, Geschwindigkeit ohne Sprung an den Schlüsselhaltungen). */
+function smoothValue(values, i, f) {
+  const a = values[i]
+  const b = values[i + 1]
+  const ma = tangent(values, i)
+  const mb = tangent(values, i + 1)
+  const f2 = f * f
+  const f3 = f2 * f
+  return (2 * f3 - 3 * f2 + 1) * a + (f3 - 2 * f2 + f) * ma + (-2 * f3 + 3 * f2) * b + (f3 - f2) * mb
+}
+
+/**
+ * Haltung zum Zeitpunkt t (0..1) über mehrere gleichmäßig verteilte Schlüsselhaltungen.
+ * smooth: fließende Bewegung ohne Knick in der Geschwindigkeit an den Schlüsselhaltungen (für Bewegungen wie den Clean).
+ */
+export function poseAt(keys, t, smooth = false) {
   if (!Array.isArray(keys) || keys.length === 0) return null
   if (keys.length === 1) return keys[0]
   const x = Math.min(1, Math.max(0, t)) * (keys.length - 1)
   const i = Math.min(keys.length - 2, Math.floor(x))
-  return mixPose(keys[i], keys[i + 1], x - i)
+  if (!smooth || keys.length < 3) return mixPose(keys[i], keys[i + 1], x - i)
+  const f = x - i
+  const out = {}
+  for (const k of POSE_KEYS) out[k] = smoothValue(keys.map((p) => p[k]), i, f)
+  const spreads = keys.map((p) => p.spread || 0)
+  if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f)
+  return out
 }
 
 export function cycleDuration(phases) {
@@ -99,7 +132,7 @@ export function layout(demo) {
   // gleichmäßig verteilte Zeitpunkte plus jede Schlüsselhaltung exakt (dort liegen die Extreme)
   const samples = keys.length === 1 ? [0] : [...Array.from({ length: 21 }, (_, i) => i / 20), ...keys.map((_, i) => i / (keys.length - 1))]
   for (const t of samples) {
-    const pose = poseAt(keys, t)
+    const pose = poseAt(keys, t, demo.smooth)
     const j = relativeToAnchor(pose, anchor)
     const points = Object.values(j)
     // gespreiztes hinteres Bein (spread) gehört ebenfalls in die Zeichenfläche und zum Bodenabstand
@@ -159,7 +192,7 @@ const toPx = (p, lay) => [lay.origin[0] + p[0] * lay.scale, lay.origin[1] + p[1]
 /** Ein Bild der Animation als reine Zeichendaten (Linien, Kopf, Gelenke, Szenenteile). */
 export function buildFrame(demo, lay, t, holding = false) {
   const anchor = anchorOf(demo)
-  const pose = poseAt(demo.keys, t)
+  const pose = poseAt(demo.keys, t, demo.smooth)
   const rel = relativeToAnchor(pose, anchor)
   const P = Object.fromEntries(Object.entries(rel).map(([k, p]) => [k, toPx(p, lay)]))
   const hot = new Set(demo.hot || [])
@@ -211,7 +244,7 @@ export function buildFrame(demo, lay, t, holding = false) {
 
 /** Lage eines Gelenks relativ zum Ankerpunkt in Einheiten (für Tests: Bodenkontakt, Kistenabstand). */
 export function jointUnits(demo, t, name) {
-  return relativeToAnchor(poseAt(demo.keys, t), anchorOf(demo))[name]
+  return relativeToAnchor(poseAt(demo.keys, t, demo.smooth), anchorOf(demo))[name]
 }
 
 /**
