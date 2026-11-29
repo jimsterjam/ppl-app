@@ -67,6 +67,25 @@ describe('engine: Ablauf', () => {
   })
 })
 
+describe('engine: poseAt mit stops', () => {
+  const K = (v) => ({ torso: v, head: 0, uarm: v, farm: v, thigh: v, shin: v, foot: v })
+  const keys = [K(0), K(30), K(60), K(90)]
+  const speed = (t, stops) => (poseAt(keys, t + 1e-6, true, stops).thigh - poseAt(keys, t - 1e-6, true, stops).thigh) / 2e-6
+  it('am Stopp steht das Gelenk (Geschwindigkeit 0), ohne Stopp läuft es hindurch', () => {
+    expect(Math.abs(speed(1 / 3, [1]))).toBeLessThan(1e-3)
+    expect(speed(1 / 3)).toBeGreaterThan(50)
+  })
+  it('andere Haltungen bleiben unverändert, Haltungen selbst werden exakt getroffen', () => {
+    expect(speed(2 / 3, [1])).toBeGreaterThan(50)
+    for (let i = 0; i < keys.length; i++) expect(poseAt(keys, i / 3, true, [1]).thigh).toBeCloseTo(keys[i].thigh, 6)
+  })
+  it('ohne smooth werden stops ignoriert (linear), und der Unterarm bleibt Oberarm plus geglättete Beugung', () => {
+    expect(poseAt(keys, 0.5, false, [1]).thigh).toBeCloseTo(45, 6)
+    const bent = [{ ...K(0), farm: 0 }, { ...K(30), farm: -60 }, { ...K(60), farm: -90 }]
+    for (let i = 0; i <= 20; i++) { const p = poseAt(bent, i / 20, true); expect(p.farm - p.uarm).toBeLessThanOrEqual(1e-9) }
+  })
+})
+
 describe('engine: Bewegung (linear) und Hantel', () => {
   const eased = [{ d: 4, from: 0, to: 1 }]
   const linear = [{ d: 4, from: 0, to: 1, linear: true }]

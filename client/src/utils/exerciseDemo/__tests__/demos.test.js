@@ -301,7 +301,7 @@ describe('Demos: Clean (Langhantel)', () => {
   it('Erster Zug: Rückenwinkel bleibt gleich, Hüfte und Schultern steigen, Arme gestreckt', () => {
     const d = clean()
     expect(d.keys[1].torso).toBe(d.keys[0].torso)
-    expect(J('9009', at(1), 'hip')[1]).toBeLessThan(J('9009', 0, 'hip')[1] - 0.3)
+    expect(J('9009', at(1), 'hip')[1]).toBeLessThan(J('9009', 0, 'hip')[1] - 0.3) // sichtbarer Anstieg: mindestens 0,3 Einheiten (Hüfte, Schulter)
     expect(J('9009', at(1), 'shoulder')[1]).toBeLessThan(J('9009', 0, 'shoulder')[1] - 0.3)
     const [s, w] = [J('9009', at(1), 'shoulder'), J('9009', at(1), 'wrist')]
     expect(Math.hypot(s[0] - w[0], s[1] - w[1])).toBeGreaterThan(1.3)
@@ -439,6 +439,18 @@ describe('Demos: Clean (Langhantel)', () => {
     }
     // Gegenprobe: die Prüfung erkennt eine Stange, die vom Bein wegschwingt (Punkt 0,5 vor dem Oberschenkel)
     expect(near([0.2, -1.5], [-0.28, -1.0], [-0.5, -2.0]).d).toBeGreaterThan(0.22)
+  })
+
+  it('Review: stops gehören nur zu Demos mit smooth und verweisen auf innere Schlüsselhaltungen', () => {
+    for (const d of EXERCISE_DEMOS.filter((x) => x.stops)) {
+      expect(d.smooth, d.name_en).toBe(true)
+      for (const i of d.stops) { expect(Number.isInteger(i)).toBe(true); expect(i).toBeGreaterThanOrEqual(1); expect(i).toBeLessThanOrEqual(d.keys.length - 2) }
+      // jede Pause-Phase (from = to, nicht am Anfang) liegt genau auf einer Stopp-Haltung
+      for (const p of d.phases.slice(1).filter((q) => q.from === q.to && !q.hold)) {
+        expect(d.stops.map((i) => i / (d.keys.length - 1)).some((x) => Math.abs(x - p.from) < 1e-9), `${d.name_en}: Pause ohne Stopp-Haltung`).toBe(true)
+      }
+    }
+    expect(clean().stops).toEqual([6])
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {

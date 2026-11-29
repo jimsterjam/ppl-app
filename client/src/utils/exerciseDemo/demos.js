@@ -63,6 +63,11 @@ const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shi
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 
+const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
+const CLEAN_STEPS = CLEAN_KEYS.length - 1
+const CLEAN_CATCH_INDEX = CLEAN_KEYS.indexOf(CLEAN_CATCH) // Ruhebild/Standbild
+const CLEAN_STAND_INDEX = CLEAN_KEYS.indexOf(CLEAN_STAND) // 1 s Pause oben
+
 export const EXERCISE_DEMOS = Object.freeze([
   { id: '9019', name_en: 'plank', hot: ['torso'], keys: [PLANK] },
   {
@@ -84,15 +89,15 @@ export const EXERCISE_DEMOS = Object.freeze([
   { id: '9029', name_en: 'advanced tuck back lever', hot: ['torso'], keys: [HANG, BL_ADV_TUCK], props: { bar: true }, phases: HOLD_PHASES },
   { id: '9030', name_en: 'straddle back lever', hot: ['torso'], keys: [HANG, BL_STRADDLE], props: { bar: true }, phases: HOLD_PHASES },
   {
-    id: '9009', name_en: 'clean', kind: 'dynamic', smooth: true, stops: [6], restT: 5 / 9, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
-    keys: [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP],
-    // Bewegung ohne Haltephase: kurze Pause am Anfang, gleichmäßig durch die Haltungen, oben (Stehen mit Stange auf den Schultern,
-    // Schlüsselhaltung 6) 1 Sekunde Pause, dann Ablegen. Gesamtdauer der Bewegung 8 s, aufgeteilt nach den Schritten.
+    id: '9009', name_en: 'clean', kind: 'dynamic', smooth: true, stops: [CLEAN_STAND_INDEX], restT: CLEAN_CATCH_INDEX / CLEAN_STEPS, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    keys: CLEAN_KEYS,
+    // Bewegung ohne Haltephase: kurze Pause am Anfang, gleichmäßig durch die Haltungen, oben (Stehen mit Stange auf den Schultern)
+    // 1 Sekunde Pause, dann Ablegen. Gesamtdauer der Bewegung 8 s, aufgeteilt nach den Schritten; alles hängt an den Indizes oben.
     phases: [
       { d: 0.8, from: 0, to: 0 },
-      { d: 8.0 * (6 / 9), from: 0, to: 6 / 9, linear: true },
-      { d: 1.0, from: 6 / 9, to: 6 / 9 },
-      { d: 8.0 * (3 / 9), from: 6 / 9, to: 1, linear: true }
+      { d: 8.0 * (CLEAN_STAND_INDEX / CLEAN_STEPS), from: 0, to: CLEAN_STAND_INDEX / CLEAN_STEPS, linear: true },
+      { d: 1.0, from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: CLEAN_STAND_INDEX / CLEAN_STEPS },
+      { d: 8.0 * (1 - CLEAN_STAND_INDEX / CLEAN_STEPS), from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: 1, linear: true }
     ]
   }
 ])
