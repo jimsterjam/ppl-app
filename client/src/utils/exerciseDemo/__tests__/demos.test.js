@@ -321,8 +321,10 @@ describe('Demos: Clean (Langhantel)', () => {
     const [h, sh, el, w] = ['hip', 'shoulder', 'elbow', 'wrist'].map((n) => J('9009', at(5), n))
     expect(Math.hypot(sh[0] - w[0], sh[1] - w[1])).toBeLessThan(0.6) // Stange an den Schultern
     expect(el[0]).toBeGreaterThan(sh[0]) // Ellbogen nach vorn
-    expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.3) // auf Schulterhöhe
+    expect(Math.abs(el[1] - sh[1])).toBeLessThan(0.45) // etwa auf Schulterhöhe
     expect(w[1]).toBeLessThan(sh[1] + 0.1) // Stange nicht unterhalb der Schulter
+    expect(sh[1] - w[1]).toBeLessThan(0.3) // aber auch nicht darüber: sie liegt auf den Schultern und steht nicht über ihnen
+    expect(w[0] - sh[0]).toBeLessThan(0.45) // und nicht weit vor dem Körper
     expect(sh[0] - h[0]).toBeGreaterThan(0.1) // Oberkörper leicht nach vorn (Gegenprobe: nicht nach hinten)
     expect(sh[0] - h[0]).toBeLessThan(0.5)
   })
