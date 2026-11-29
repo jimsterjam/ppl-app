@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '@/data/default-exercises.json'
 import { EXERCISE_DEMOS, findExerciseDemo } from '../demos'
-import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS } from '../engine'
+import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt } from '../engine'
 
 const byId = new Map(catalog.map((e) => [e.id, e]))
 const demo = (id) => EXERCISE_DEMOS.find((d) => d.id === id)
@@ -334,6 +334,22 @@ describe('Demos: Clean (Langhantel)', () => {
     }
     // Gegenprobe: im Setup liegt die Hüfte bewusst hinter den Füßen (Gewicht über dem Mittelfuß durch die Hantel)
     expect(Math.abs(J('9009', 0, 'hip')[0] - J('9009', 0, 'ankle')[0])).toBeGreaterThan(0.5)
+  })
+
+  it('Anatomie: der Ellbogen beugt nie in die falsche Richtung (Unterarm dreht nur zum Oberarm hin, nie überstreckt) und die Stange wird nicht gecurlt', () => {
+    const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180
+    for (let i = 0; i <= 400; i++) {
+      const p = poseAt(clean().keys, i / 400)
+      const flex = wrap(p.farm - p.uarm) // negativ = Beugung, positiv = Überstreckung
+      expect(flex, `t=${i / 400}`).toBeLessThanOrEqual(2)
+    }
+    // Gegenprobe: die Prüfung erkennt eine Überstreckung
+    expect(wrap(108 - 82)).toBeGreaterThan(2)
+    // Zug und Streckung laufen mit gestreckten Armen, die Stange steigt nicht über den Fangpunkt (kein Hochcurlen über die Schulter)
+    for (let i = 0; i <= 400; i++) {
+      const t = i / 400
+      if (t > at(3) && t < at(6)) expect(J('9009', t, 'wrist')[1], `t=${t}`).toBeGreaterThan(J('9009', at(6), 'shoulder')[1] - 0.9)
+    }
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {
