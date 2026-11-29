@@ -75,16 +75,16 @@ const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, 
 const SNATCH_SETUP = { ...CLEAN_SETUP, head: -62 }
 const SNATCH_FIRST_PULL = { ...CLEAN_FIRST_PULL, head: -62 }
 const SNATCH_POWER = { ...CLEAN_POWER, head: -70 }
-// Hantel auf Brust-/Schulterhöhe, Beine beginnen zu beugen (Ellbogen beugen anatomisch richtig, die Stange wird nicht gecurlt: der Körper geht nach unten)
-const SNATCH_PULL = { torso: -88, head: -82, uarm: 76.3, farm: -75.8, thigh: 60, shin: 110, foot: 0 }
 // im Sprung: Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
 const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, shin: 138, foot: 0, lift: 0.22 }
 const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
 const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
-const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
-// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
-const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.6, 0.45, 0.35, 1, 1, 1, 1]
+const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
+// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger.
+// Zwischen Streckung und Fangen gibt es bewusst keine Zwischenhaltung (Jimmy 29.11.: darf nichts abgehackt sein): die Arme bleiben gestreckt und
+// schwingen in einer einzigen Bewegung nach oben, der Körper geht gleichzeitig nach unten. Jede Zwischenhaltung mit gebeugtem Ellbogen ließ die Hand stocken.
+const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.9, 0.35, 1, 1, 1, 1]
 const SNATCH_POS = keyPositions({ keys: SNATCH_KEYS, keyTimes: SNATCH_KEY_TIMES })
 const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH) // Ruhebild/Standbild
 const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND) // 1 s Pause oben

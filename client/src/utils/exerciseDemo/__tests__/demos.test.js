@@ -512,7 +512,7 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
   const pos = () => keyPositions(sn())
   const at = (i) => pos()[i]
   const len = (t) => { const [s, w] = [J('9010', t, 'shoulder'), J('9010', t, 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
-  const K = { SETUP: 0, EXT: 3, PULL: 4, JUMP: 5, CATCH: 6, STAND: 7 }
+  const K = { SETUP: 0, EXT: 3, JUMP: 4, CATCH: 5, STAND: 6 }
 
   it('Zug wie beim Clean: Stange liegt am Boden und wird an Schienbein, Knie und Oberschenkel entlang geführt (Kontakt, vor dem Bein)', () => {
     expect(J('9010', 0, 'wrist')[1]).toBeCloseTo(-PLATE_RADIUS, 1)
@@ -543,18 +543,40 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
       if (t <= peakT) expect(y(t), `t=${t.toFixed(3)} Stange steigt`).toBeLessThanOrEqual(prev + 1e-6)
       prev = y(t)
     }
-    expect(peakT).toBeGreaterThan(at(K.PULL))
+    expect(peakT).toBeGreaterThan(at(K.EXT))
     expect(peakT).toBeLessThanOrEqual(at(K.CATCH))
     expect(y(at(K.JUMP))).toBeLessThan(y(at(K.CATCH)) - 0.2) // höchster Punkt über dem Fangpunkt
-    // beim Zug nach oben beugt sich der Ellbogen richtig herum und die Stange liegt nicht über dem Schultergelenk, solange der Athlet noch steht
-    const p = sn().keys[K.PULL]
-    expect(p.farm - p.uarm).toBeLessThan(0)
+    expect(sn().keys.length).toBe(10) // keine Zwischenhaltung zwischen Streckung und Sprung: sie ließ die Hand stocken (Jimmy 29.11.)
+  })
+
+  it('Fließend: zwischen Streckung und Fangen gibt es keinen Ruck in der Handbewegung (Beschleunigung der Stange begrenzt)', () => {
+    const maxAcc = (demoObj) => {
+      const pp = keyPositions(demoObj)
+      const [a, b] = [pp[K.EXT], pp[K.CATCH + (demoObj.keys.length - sn().keys.length)]]
+      const N = 400
+      const dt = (b - a) / N
+      let prev = null
+      let m = 0
+      for (let i = 0; i <= N; i++) {
+        const w = jointUnits(demoObj, a + dt * i, 'wrist')
+        const v = prev ? [(w[0] - prev.w[0]) / dt, (w[1] - prev.w[1]) / dt] : null
+        if (v && prev.v) m = Math.max(m, Math.hypot(v[0] - prev.v[0], v[1] - prev.v[1]) / dt)
+        prev = { w, v }
+      }
+      return m
+    }
+    expect(maxAcc(sn())).toBeLessThan(4000)
+    // Gegenprobe: mit einer Zwischenhaltung mit gebeugtem Ellbogen (frühere Fassung) stockt die Hand deutlich stärker
+    const waypoint = { torso: -84, head: -82, uarm: 10, farm: -110, thigh: 40, shin: 118, foot: 0 }
+    const keys = [...sn().keys.slice(0, K.JUMP), waypoint, ...sn().keys.slice(K.JUMP)]
+    const kt = [...sn().keyTimes.slice(0, K.EXT), 0.55, 0.4, ...sn().keyTimes.slice(K.EXT + 1)]
+    expect(maxAcc({ ...sn(), keys, keyTimes: kt })).toBeGreaterThan(maxAcc(sn()) * 1.3)
   })
 
   it('Sprung: im Sprung sind die Füße kurz in der Luft, sonst immer am Boden; Fangen und Zug am Boden', () => {
     const d = sn()
     expect(d.keys[K.JUMP].lift).toBeGreaterThan(0.1)
-    for (const i of [0, 1, 2, 3, 4, 6, 7, 8]) expect(d.keys[i].lift || 0, `Haltung ${i}`).toBe(0)
+    d.keys.forEach((k, i) => { if (i !== K.JUMP) expect(k.lift || 0, `Haltung ${i}`).toBe(0) })
     let air = 0
     for (let i = 0; i <= 600; i++) {
       const t = i / 600
