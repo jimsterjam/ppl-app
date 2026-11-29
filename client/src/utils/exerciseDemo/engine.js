@@ -10,6 +10,7 @@ export const DEMO_WIDTH = 320
 export const FLOOR_HEIGHT = 150
 export const BAR_HEIGHT = 200
 /** Höhere Zeichenfläche für stehende Bewegungen am Boden (props.tall), z. B. Clean. */
+// tall gilt nur für Demos am Boden; mit Reck/Stange (props.bar) bleibt es bei BAR_HEIGHT
 export const TALL_HEIGHT = 230
 
 const rad = (deg) => (deg * Math.PI) / 180
@@ -79,6 +80,9 @@ export function poseAt(keys, t, smooth = false) {
   for (const k of POSE_KEYS) out[k] = smoothValue(keys.map((p) => p[k]), i, f)
   const spreads = keys.map((p) => p.spread || 0)
   if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f)
+  // Zwei getrennt geglättete Winkel können sich kurz überholen: der Unterarm darf den Oberarm nie in die Überstreckung führen
+  const flex = out.farm - out.uarm
+  if (flex > 0 && flex < 180) out.farm = out.uarm
   return out
 }
 

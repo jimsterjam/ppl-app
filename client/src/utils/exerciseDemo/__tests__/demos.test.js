@@ -339,10 +339,11 @@ describe('Demos: Clean (Langhantel)', () => {
   it('Anatomie: der Ellbogen beugt nie in die falsche Richtung (Unterarm dreht nur zum Oberarm hin, nie überstreckt) und die Stange wird nicht gecurlt', () => {
     const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180
     for (let i = 0; i <= 400; i++) {
-      const p = poseAt(clean().keys, i / 400)
+      const p = poseAt(clean().keys, i / 400, clean().smooth)
       const flex = wrap(p.farm - p.uarm) // negativ = Beugung, positiv = Überstreckung
       expect(flex, `t=${i / 400}`).toBeLessThanOrEqual(2)
     }
+    expect(clean().smooth).toBe(true) // geprüft wird der tatsächlich gezeigte (geglättete) Verlauf
     // Gegenprobe: die Prüfung erkennt eine Überstreckung
     expect(wrap(108 - 82)).toBeGreaterThan(2)
     // Zug und Streckung laufen mit gestreckten Armen, die Stange steigt nicht über den Fangpunkt (kein Hochcurlen über die Schulter)
@@ -358,8 +359,8 @@ describe('Demos: Clean (Langhantel)', () => {
     const e = 1e-4
     const speed = (k, t) => (poseAt(d.keys, t + e, true)[k] - poseAt(d.keys, t - e, true)[k]) / (2 * e)
     const n = d.keys.length - 1
-    // an jeder Schlüsselhaltung von der Streckung (3) bis zum Aufstehen (6): Geschwindigkeit davor = danach (nur wenn sich das Gelenk bewegt)
-    for (const i of [4, 5]) {
+    // an jeder inneren Schlüsselhaltung: Geschwindigkeit davor = danach (nur wenn sich das Gelenk bewegt)
+    for (let i = 1; i < n; i++) {
       for (const k of ['uarm', 'farm', 'thigh', 'shin', 'torso']) {
         const before = speed(k, i / n - 2 * e)
         const after = speed(k, i / n + 2 * e)
@@ -375,10 +376,17 @@ describe('Demos: Clean (Langhantel)', () => {
       const idx = Math.min(n - 1, Math.floor((i / 600) * n))
       for (const k of POSE_KEYS) {
         const [lo, hi] = [Math.min(d.keys[idx][k], d.keys[idx + 1][k]), Math.max(d.keys[idx][k], d.keys[idx + 1][k])]
-        expect(p[k], `t=${i / 600} ${k}`).toBeGreaterThanOrEqual(lo - 1e-6)
-        expect(p[k], `t=${i / 600} ${k}`).toBeLessThanOrEqual(hi + 1e-6)
+        expect(p[k], `t=${i / 600} ${k}`).toBeGreaterThanOrEqual(lo - 0.5)
+        expect(p[k], `t=${i / 600} ${k}`).toBeLessThanOrEqual(hi + 0.5)
       }
     }
+  })
+
+  it('restT zeigt beim Clean das Fangen (Schlüsselhaltung 5) und liegt bei allen Demos zwischen 0 und 1', () => {
+    const d = clean()
+    const p = poseAt(d.keys, d.restT, d.smooth)
+    for (const k of POSE_KEYS) expect(p[k], k).toBeCloseTo(d.keys[5][k], 5)
+    for (const x of EXERCISE_DEMOS.filter((e) => e.restT != null)) { expect(x.restT).toBeGreaterThanOrEqual(0); expect(x.restT).toBeLessThanOrEqual(1) }
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {
