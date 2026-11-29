@@ -1,10 +1,18 @@
 // Haltungen der Strichfiguren-Demos (siehe engine.js). Nur für Übungen OHNE Foto/Video im Katalog; Schlüssel ist die Katalog-ID.
 // Aufbau einer Demo:
 //   id, name_en   Katalogeintrag (Test gleicht beides mit default-exercises.json ab)
-//   hot           arbeitende Zone: 'torso' | 'arms' | 'legs'
+//   hot           arbeitende Zone: 'torso' | 'arms' | 'legs' (genau eine Gruppe)
 //   keys          Schlüsselhaltungen, gleichmäßig auf t = 0..1 verteilt (eine = statisch)
-//   phases        Ablauf [{ d, from, to, hold? }]; hold = am Endpunkt wird gehalten (Leuchten). Fehlt = statisch.
-//   props         { bar: true, box: true } = Hang an der Stange mit Einstiegskiste; sonst Bodenübung (Handgelenk am Boden)
+//   phases        Ablauf [{ d, from, to, hold?, linear? }]; hold = am Endpunkt wird gehalten (Leuchten); linear = gleichmäßige
+//                 Geschwindigkeit statt weichem Anfahren/Bremsen. Fehlt phases = statisch.
+//   anchor        fester Punkt der Figur (Standard 'wrist'; 'hip' für Liegen, 'toe' für Stehen am Boden)
+//   props         { bar: true, box: true } Hang an der Stange (mit Einstiegskiste) | { wall: true } Wand hinter dem Rücken |
+//                 { barbell: true } Hantelscheibe am Handgelenk | { tall: true } höhere Zeichenfläche für stehende Bewegungen
+//   kind          'dynamic' = Bewegung mit Wdh./kg (kein Halten, keine Zeitmessung): Schleife ohne Haltephase, die letzte Haltung
+//                 muss der ersten entsprechen (Test), sonst springt die Schleife
+//   stops         Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (für eine Pause, siehe phases)
+//   smooth        true = fließende Bewegung: kubisch durch die Schlüsselhaltungen, ohne Geschwindigkeitssprung (nur für Bewegungen)
+//   restT         Zeitpunkt (0..1) des Ruhebilds für Standbild und "Bewegung reduzieren" (Standard 1 = Endhaltung)
 // Winkel: 0 = nach rechts, 90 = nach unten. Neue Demos nur mit Vorschaubild zur Freigabe (Genauigkeit der Haltung).
 
 const PLANK = { torso: -7, head: -12, uarm: 90, farm: 0, thigh: 173, shin: 173, foot: 83 }
@@ -42,6 +50,24 @@ const BL_STRADDLE = { torso: 0, head: 28, uarm: -106, farm: -106, thigh: 180, sh
 
 const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d: 2.8, from: 1, to: 1, hold: true }, { d: 1.3, from: 1, to: 0 }]
 
+// --- Clean (Langhantel; Füße am Boden, Anker Zehen; Hantel = Scheibe am Handgelenk) ---
+// Schlüsselhaltungen nach der Bewegungsbeschreibung: Setup (Hüfte etwas höher als die Knie, Rücken flach, Schultern vor der Stange),
+// erster Zug (Rückenwinkel gleich, Hüfte und Schultern steigen zusammen, Arme gestreckt), Power Position, Streckung auf den Fußballen
+// (Arme noch gestreckt), Arme beugen, Untertauchen und Fangen (Stange liegt schon auf den Schultern, Oberkörper leicht nach vorn), Aufstehen, Ablegen.
+const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 18, shin: 112, foot: 0 }
+const CLEAN_FIRST_PULL = { torso: -34, head: -48, uarm: 94.1, farm: 94.1, thigh: 37, shin: 100, foot: 0 }
+const CLEAN_POWER = { torso: -49, head: -66, uarm: 102.3, farm: 102.3, thigh: 51, shin: 94, foot: 0 }
+const CLEAN_EXTENSION = { torso: -92, head: -84, uarm: 84.4, farm: 84.4, thigh: 95, shin: 92, foot: 38 }
+const CLEAN_PULL_UNDER = { torso: -90, head: -84, uarm: 70, farm: -60, thigh: 50, shin: 118, foot: 0 }
+const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shin: 132, foot: 0 }
+const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
+const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
+
+const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
+const CLEAN_STEPS = CLEAN_KEYS.length - 1
+const CLEAN_CATCH_INDEX = CLEAN_KEYS.indexOf(CLEAN_CATCH) // Ruhebild/Standbild
+const CLEAN_STAND_INDEX = CLEAN_KEYS.indexOf(CLEAN_STAND) // 1 s Pause oben
+
 export const EXERCISE_DEMOS = Object.freeze([
   { id: '9019', name_en: 'plank', hot: ['torso'], keys: [PLANK] },
   {
@@ -61,7 +87,19 @@ export const EXERCISE_DEMOS = Object.freeze([
   { id: '9027', name_en: 'straddle front lever', hot: ['torso'], keys: [HANG, FL_STRADDLE], props: { bar: true }, phases: HOLD_PHASES },
   { id: '9028', name_en: 'tuck back lever', hot: ['torso'], keys: [HANG, BL_TUCK], props: { bar: true }, phases: HOLD_PHASES },
   { id: '9029', name_en: 'advanced tuck back lever', hot: ['torso'], keys: [HANG, BL_ADV_TUCK], props: { bar: true }, phases: HOLD_PHASES },
-  { id: '9030', name_en: 'straddle back lever', hot: ['torso'], keys: [HANG, BL_STRADDLE], props: { bar: true }, phases: HOLD_PHASES }
+  { id: '9030', name_en: 'straddle back lever', hot: ['torso'], keys: [HANG, BL_STRADDLE], props: { bar: true }, phases: HOLD_PHASES },
+  {
+    id: '9009', name_en: 'clean', kind: 'dynamic', smooth: true, stops: [CLEAN_STAND_INDEX], restT: CLEAN_CATCH_INDEX / CLEAN_STEPS, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    keys: CLEAN_KEYS,
+    // Bewegung ohne Haltephase: kurze Pause am Anfang, gleichmäßig durch die Haltungen, oben (Stehen mit Stange auf den Schultern)
+    // 1 Sekunde Pause, dann Ablegen. Gesamtdauer der Bewegung 8 s, aufgeteilt nach den Schritten; alles hängt an den Indizes oben.
+    phases: [
+      { d: 0.8, from: 0, to: 0 },
+      { d: 8.0 * (CLEAN_STAND_INDEX / CLEAN_STEPS), from: 0, to: CLEAN_STAND_INDEX / CLEAN_STEPS, linear: true },
+      { d: 1.0, from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: CLEAN_STAND_INDEX / CLEAN_STEPS },
+      { d: 8.0 * (1 - CLEAN_STAND_INDEX / CLEAN_STEPS), from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: 1, linear: true }
+    ]
+  }
 ])
 
 const BY_ID = new Map(EXERCISE_DEMOS.map((d) => [d.id, d]))

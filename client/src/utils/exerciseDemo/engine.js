@@ -9,6 +9,9 @@ export const POSE_KEYS = Object.freeze(['torso', 'head', 'uarm', 'farm', 'thigh'
 export const DEMO_WIDTH = 320
 export const FLOOR_HEIGHT = 150
 export const BAR_HEIGHT = 200
+/** Höhere Zeichenfläche für stehende Bewegungen am Boden (props.tall), z. B. Clean. */
+// tall gilt nur für Demos am Boden; mit Reck/Stange (props.bar) bleibt es bei BAR_HEIGHT
+export const TALL_HEIGHT = 230
 
 const rad = (deg) => (deg * Math.PI) / 180
 const step = (p, len, deg) => [p[0] + len * Math.cos(rad(deg)), p[1] + len * Math.sin(rad(deg))]
@@ -38,13 +41,54 @@ export function mixPose(a, b, t) {
   return out
 }
 
-/** Haltung zum Zeitpunkt t (0..1) über mehrere gleichmäßig verteilte Schlüsselhaltungen. */
-export function poseAt(keys, t) {
+/** Steigung an Stützstelle i (Fritsch-Carlson, gleichmäßige Abstände): am Richtungswechsel 0, sonst geglättet, überschwingt nie. */
+function tangent(values, i, stops) {
+  if (stops && stops.includes(i)) return 0 // Schlüsselhaltung mit Pause: die Bewegung läuft sanft aus und wieder an
+  const n = values.length
+  const dPrev = i > 0 ? values[i] - values[i - 1] : null
+  const dNext = i < n - 1 ? values[i + 1] - values[i] : null
+  if (dPrev === null || dNext === null) return 0 // Anfang und Ende der Schleife: weich an-/auslaufen
+  if (dPrev * dNext <= 0) return 0
+  const m = (dPrev + dNext) / 2
+  // nie mehr als das Dreifache der kleineren Nachbarsteigung (Monotonie, kein Überschwingen)
+  const cap = 3 * Math.min(Math.abs(dPrev), Math.abs(dNext))
+  return Math.sign(m) * Math.min(Math.abs(m), cap)
+}
+
+/** Weicher Wert zwischen den Stützstellen (kubisch, Geschwindigkeit ohne Sprung an den Schlüsselhaltungen). */
+function smoothValue(values, i, f, stops) {
+  const a = values[i]
+  const b = values[i + 1]
+  const ma = tangent(values, i, stops)
+  const mb = tangent(values, i + 1, stops)
+  const f2 = f * f
+  const f3 = f2 * f
+  return (2 * f3 - 3 * f2 + 1) * a + (f3 - 2 * f2 + f) * ma + (-2 * f3 + 3 * f2) * b + (f3 - f2) * mb
+}
+
+/**
+ * Haltung zum Zeitpunkt t (0..1) über mehrere gleichmäßig verteilte Schlüsselhaltungen.
+ * stops: Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (Geschwindigkeit 0), z. B. vor einer Pause.
+ * smooth: fließende Bewegung ohne Knick in der Geschwindigkeit an den Schlüsselhaltungen (für Bewegungen wie den Clean).
+ */
+export function poseAt(keys, t, smooth = false, stops = null) {
   if (!Array.isArray(keys) || keys.length === 0) return null
   if (keys.length === 1) return keys[0]
   const x = Math.min(1, Math.max(0, t)) * (keys.length - 1)
   const i = Math.min(keys.length - 2, Math.floor(x))
-  return mixPose(keys[i], keys[i + 1], x - i)
+  if (!smooth || keys.length < 3) return mixPose(keys[i], keys[i + 1], x - i)
+  const f = x - i
+  const out = {}
+  for (const k of POSE_KEYS) {
+    if (k === 'farm') continue
+    out[k] = smoothValue(keys.map((p) => p[k]), i, f, stops)
+  }
+  // Der Unterarm wird als Beugung zum Oberarm (farm - uarm) geglättet: so bleibt der Ellbogen in jeder Phase auf der Seite der Schlüsselhaltungen
+  // (keine Überstreckung) und Ober- und Unterarm haben dieselbe weiche Geschwindigkeit, wo sie sich gemeinsam bewegen
+  out.farm = out.uarm + smoothValue(keys.map((p) => p.farm - p.uarm), i, f, stops)
+  const spreads = keys.map((p) => p.spread || 0)
+  if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f, stops)
+  return out
 }
 
 export function cycleDuration(phases) {
@@ -60,7 +104,7 @@ export function timelineAt(phases, seconds) {
   if (!total) return { t: 1, holding: true }
   let x = ((Number(seconds) || 0) % total + total) % total
   for (const p of phases) {
-    if (x < p.d) return { t: p.from + (p.to - p.from) * ease(x / p.d), holding: !!p.hold }
+    if (x < p.d) return { t: p.from + (p.to - p.from) * (p.linear ? x / p.d : ease(x / p.d)), holding: !!p.hold }
     x -= p.d
   }
   return { t: phases[0].from, holding: false }
@@ -77,6 +121,8 @@ function relativeToAnchor(pose, anchor) {
   return out
 }
 
+/** Radius der Hantelscheibe in Einheiten (Hantel folgt dem Handgelenk, props.barbell). */
+export const PLATE_RADIUS = 0.5
 /** Höhe der Kiste (Einheiten) bei Hang-Übungen mit Einstiegskiste. */
 export const BOX_HEIGHT = 0.5
 export const BOX_HALF_WIDTH = 0.55
@@ -92,9 +138,10 @@ export function layout(demo) {
   const keys = demo.keys
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
   let wallUnits = null
-  const samples = keys.length === 1 ? [0] : Array.from({ length: 21 }, (_, i) => i / 20)
+  // gleichmäßig verteilte Zeitpunkte plus jede Schlüsselhaltung exakt (dort liegen die Extreme)
+  const samples = keys.length === 1 ? [0] : [...Array.from({ length: 21 }, (_, i) => i / 20), ...keys.map((_, i) => i / (keys.length - 1))]
   for (const t of samples) {
-    const pose = poseAt(keys, t)
+    const pose = poseAt(keys, t, demo.smooth, demo.stops)
     const j = relativeToAnchor(pose, anchor)
     const points = Object.values(j)
     // gespreiztes hinteres Bein (spread) gehört ebenfalls in die Zeichenfläche und zum Bodenabstand
@@ -102,6 +149,11 @@ export function layout(demo) {
       const base = joints(pose)[anchor]
       const far = joints({ ...pose, thigh: pose.thigh + pose.spread, shin: pose.shin + pose.spread, foot: pose.foot + pose.spread })
       points.push(...['knee', 'ankle', 'toe'].map((k) => [far[k][0] - base[0], far[k][1] - base[1]]))
+    }
+    // Hantel: die Scheibe sitzt am Handgelenk und gehört in die Zeichenfläche
+    if (demo.props?.barbell) {
+      const w = j.wrist
+      points.push([w[0] - PLATE_RADIUS, w[1] - PLATE_RADIUS], [w[0] + PLATE_RADIUS, w[1] + PLATE_RADIUS])
     }
     for (const p of points) {
       minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]); minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1])
@@ -131,7 +183,7 @@ export function layout(demo) {
   }
   minX -= 0.3; maxX += 0.3; minY -= 0.3
   const width = DEMO_WIDTH
-  const height = bar ? BAR_HEIGHT : FLOOR_HEIGHT
+  const height = bar ? BAR_HEIGHT : demo.props?.tall ? TALL_HEIGHT : FLOOR_HEIGHT
   const bw = maxX - minX
   const bh = maxY - minY
   const topPad = bar ? 10 : 0
@@ -149,7 +201,7 @@ const toPx = (p, lay) => [lay.origin[0] + p[0] * lay.scale, lay.origin[1] + p[1]
 /** Ein Bild der Animation als reine Zeichendaten (Linien, Kopf, Gelenke, Szenenteile). */
 export function buildFrame(demo, lay, t, holding = false) {
   const anchor = anchorOf(demo)
-  const pose = poseAt(demo.keys, t)
+  const pose = poseAt(demo.keys, t, demo.smooth, demo.stops)
   const rel = relativeToAnchor(pose, anchor)
   const P = Object.fromEntries(Object.entries(rel).map(([k, p]) => [k, toPx(p, lay)]))
   const hot = new Set(demo.hot || [])
@@ -186,6 +238,11 @@ export function buildFrame(demo, lay, t, holding = false) {
     scene.lines.push({ cls: 'floor', x1: 20, y1: lay.floorY + 4, x2: lay.width - 20, y2: lay.floorY + 4 })
     if (lay.wallX != null) scene.lines.push({ cls: 'wall', x1: lay.wallX, y1: 6, x2: lay.wallX, y2: lay.floorY + 4 })
   }
+  // Hantel: Scheibe am Handgelenk (für alle Szenen, auch mit Stange)
+  if (demo.props?.barbell) {
+    scene.circles.push({ cls: 'plate', cx: P.wrist[0], cy: P.wrist[1], r: PLATE_RADIUS * lay.scale })
+    scene.circles.push({ cls: 'plate-hub', cx: P.wrist[0], cy: P.wrist[1], r: 0.09 * lay.scale })
+  }
   return {
     far, near,
     head: { cx: P.head[0], cy: P.head[1], r: LIMB.headRadius * lay.scale },
@@ -196,7 +253,7 @@ export function buildFrame(demo, lay, t, holding = false) {
 
 /** Lage eines Gelenks relativ zum Ankerpunkt in Einheiten (für Tests: Bodenkontakt, Kistenabstand). */
 export function jointUnits(demo, t, name) {
-  return relativeToAnchor(poseAt(demo.keys, t), anchorOf(demo))[name]
+  return relativeToAnchor(poseAt(demo.keys, t, demo.smooth, demo.stops), anchorOf(demo))[name]
 }
 
 /**
@@ -209,6 +266,9 @@ export function frameBounds(frame, margin = 12) {
   for (const s of [...frame.near, ...frame.far]) { xs.push(s.x1, s.x2); ys.push(s.y1, s.y2) }
   xs.push(frame.head.cx - frame.head.r, frame.head.cx + frame.head.r)
   ys.push(frame.head.cy - frame.head.r, frame.head.cy + frame.head.r)
+  for (const c of frame.scene.circles) {
+    if (c.cls === 'plate') { xs.push(c.cx - c.r, c.cx + c.r); ys.push(c.cy - c.r, c.cy + c.r) }
+  }
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys)
   const size = Math.max(maxX - minX, maxY - minY) + 2 * margin
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2
