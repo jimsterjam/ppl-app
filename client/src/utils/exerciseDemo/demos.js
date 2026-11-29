@@ -10,6 +10,7 @@
 //                 { barbell: true } Hantelscheibe am Handgelenk | { tall: true } höhere Zeichenfläche für stehende Bewegungen
 //   kind          'dynamic' = Bewegung mit Wdh./kg (kein Halten, keine Zeitmessung): Schleife ohne Haltephase, die letzte Haltung
 //                 muss der ersten entsprechen (Test), sonst springt die Schleife
+//   stops         Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (für eine Pause, siehe phases)
 //   smooth        true = fließende Bewegung: kubisch durch die Schlüsselhaltungen, ohne Geschwindigkeitssprung (nur für Bewegungen)
 //   restT         Zeitpunkt (0..1) des Ruhebilds für Standbild und "Bewegung reduzieren" (Standard 1 = Endhaltung)
 // Winkel: 0 = nach rechts, 90 = nach unten. Neue Demos nur mit Vorschaubild zur Freigabe (Genauigkeit der Haltung).
@@ -83,10 +84,16 @@ export const EXERCISE_DEMOS = Object.freeze([
   { id: '9029', name_en: 'advanced tuck back lever', hot: ['torso'], keys: [HANG, BL_ADV_TUCK], props: { bar: true }, phases: HOLD_PHASES },
   { id: '9030', name_en: 'straddle back lever', hot: ['torso'], keys: [HANG, BL_STRADDLE], props: { bar: true }, phases: HOLD_PHASES },
   {
-    id: '9009', name_en: 'clean', kind: 'dynamic', smooth: true, restT: 5 / 9, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    id: '9009', name_en: 'clean', kind: 'dynamic', smooth: true, stops: [6], restT: 5 / 9, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
     keys: [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP],
-    // Bewegung ohne Haltephase: gleichmäßig durch alle Haltungen, kurze Pause am Anfang
-    phases: [{ d: 0.8, from: 0, to: 0 }, { d: 8.0, from: 0, to: 1, linear: true }]
+    // Bewegung ohne Haltephase: kurze Pause am Anfang, gleichmäßig durch die Haltungen, oben (Stehen mit Stange auf den Schultern,
+    // Schlüsselhaltung 6) 1 Sekunde Pause, dann Ablegen. Gesamtdauer der Bewegung 8 s, aufgeteilt nach den Schritten.
+    phases: [
+      { d: 0.8, from: 0, to: 0 },
+      { d: 8.0 * (6 / 9), from: 0, to: 6 / 9, linear: true },
+      { d: 1.0, from: 6 / 9, to: 6 / 9 },
+      { d: 8.0 * (3 / 9), from: 6 / 9, to: 1, linear: true }
+    ]
   }
 ])
 

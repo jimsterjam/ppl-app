@@ -42,7 +42,8 @@ export function mixPose(a, b, t) {
 }
 
 /** Steigung an Stützstelle i (Fritsch-Carlson, gleichmäßige Abstände): am Richtungswechsel 0, sonst geglättet, überschwingt nie. */
-function tangent(values, i) {
+function tangent(values, i, stops) {
+  if (stops && stops.includes(i)) return 0 // Schlüsselhaltung mit Pause: die Bewegung läuft sanft aus und wieder an
   const n = values.length
   const dPrev = i > 0 ? values[i] - values[i - 1] : null
   const dNext = i < n - 1 ? values[i + 1] - values[i] : null
@@ -55,11 +56,11 @@ function tangent(values, i) {
 }
 
 /** Weicher Wert zwischen den Stützstellen (kubisch, Geschwindigkeit ohne Sprung an den Schlüsselhaltungen). */
-function smoothValue(values, i, f) {
+function smoothValue(values, i, f, stops) {
   const a = values[i]
   const b = values[i + 1]
-  const ma = tangent(values, i)
-  const mb = tangent(values, i + 1)
+  const ma = tangent(values, i, stops)
+  const mb = tangent(values, i + 1, stops)
   const f2 = f * f
   const f3 = f2 * f
   return (2 * f3 - 3 * f2 + 1) * a + (f3 - 2 * f2 + f) * ma + (-2 * f3 + 3 * f2) * b + (f3 - f2) * mb
@@ -67,9 +68,10 @@ function smoothValue(values, i, f) {
 
 /**
  * Haltung zum Zeitpunkt t (0..1) über mehrere gleichmäßig verteilte Schlüsselhaltungen.
+ * stops: Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (Geschwindigkeit 0), z. B. vor einer Pause.
  * smooth: fließende Bewegung ohne Knick in der Geschwindigkeit an den Schlüsselhaltungen (für Bewegungen wie den Clean).
  */
-export function poseAt(keys, t, smooth = false) {
+export function poseAt(keys, t, smooth = false, stops = null) {
   if (!Array.isArray(keys) || keys.length === 0) return null
   if (keys.length === 1) return keys[0]
   const x = Math.min(1, Math.max(0, t)) * (keys.length - 1)
@@ -77,9 +79,9 @@ export function poseAt(keys, t, smooth = false) {
   if (!smooth || keys.length < 3) return mixPose(keys[i], keys[i + 1], x - i)
   const f = x - i
   const out = {}
-  for (const k of POSE_KEYS) out[k] = smoothValue(keys.map((p) => p[k]), i, f)
+  for (const k of POSE_KEYS) out[k] = smoothValue(keys.map((p) => p[k]), i, f, stops)
   const spreads = keys.map((p) => p.spread || 0)
-  if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f)
+  if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f, stops)
   // Zwei getrennt geglättete Winkel können sich kurz überholen: der Unterarm darf den Oberarm nie in die Überstreckung führen
   const flex = out.farm - out.uarm
   if (flex > 0 && flex < 180) out.farm = out.uarm
@@ -136,7 +138,7 @@ export function layout(demo) {
   // gleichmäßig verteilte Zeitpunkte plus jede Schlüsselhaltung exakt (dort liegen die Extreme)
   const samples = keys.length === 1 ? [0] : [...Array.from({ length: 21 }, (_, i) => i / 20), ...keys.map((_, i) => i / (keys.length - 1))]
   for (const t of samples) {
-    const pose = poseAt(keys, t, demo.smooth)
+    const pose = poseAt(keys, t, demo.smooth, demo.stops)
     const j = relativeToAnchor(pose, anchor)
     const points = Object.values(j)
     // gespreiztes hinteres Bein (spread) gehört ebenfalls in die Zeichenfläche und zum Bodenabstand
@@ -196,7 +198,7 @@ const toPx = (p, lay) => [lay.origin[0] + p[0] * lay.scale, lay.origin[1] + p[1]
 /** Ein Bild der Animation als reine Zeichendaten (Linien, Kopf, Gelenke, Szenenteile). */
 export function buildFrame(demo, lay, t, holding = false) {
   const anchor = anchorOf(demo)
-  const pose = poseAt(demo.keys, t, demo.smooth)
+  const pose = poseAt(demo.keys, t, demo.smooth, demo.stops)
   const rel = relativeToAnchor(pose, anchor)
   const P = Object.fromEntries(Object.entries(rel).map(([k, p]) => [k, toPx(p, lay)]))
   const hot = new Set(demo.hot || [])
@@ -248,7 +250,7 @@ export function buildFrame(demo, lay, t, holding = false) {
 
 /** Lage eines Gelenks relativ zum Ankerpunkt in Einheiten (für Tests: Bodenkontakt, Kistenabstand). */
 export function jointUnits(demo, t, name) {
-  return relativeToAnchor(poseAt(demo.keys, t, demo.smooth), anchorOf(demo))[name]
+  return relativeToAnchor(poseAt(demo.keys, t, demo.smooth, demo.stops), anchorOf(demo))[name]
 }
 
 /**

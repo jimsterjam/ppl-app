@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '@/data/default-exercises.json'
 import { EXERCISE_DEMOS, findExerciseDemo } from '../demos'
-import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt } from '../engine'
+import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt, timelineAt } from '../engine'
 
 const byId = new Map(catalog.map((e) => [e.id, e]))
 const demo = (id) => EXERCISE_DEMOS.find((d) => d.id === id)
@@ -391,6 +391,35 @@ describe('Demos: Clean (Langhantel)', () => {
     const p = poseAt(d.keys, d.restT, d.smooth)
     for (const k of POSE_KEYS) expect(p[k], k).toBeCloseTo(d.keys[5][k], 5)
     for (const x of EXERCISE_DEMOS.filter((e) => e.restT != null)) { expect(x.restT).toBeGreaterThanOrEqual(0); expect(x.restT).toBeLessThanOrEqual(1) }
+  })
+
+  it('Pause oben: Stehen mit gestreckten Beinen und Stange auf den Schultern wird 1 Sekunde gehalten, bevor abgelegt wird (Jimmy 29.11.)', () => {
+    const d = clean()
+    const top = 6 / 9
+    // Zeitpunkt, an dem die Pause beginnt: Pause am Anfang + Weg bis zur Haltung 6
+    const start = d.phases[0].d + d.phases[1].d
+    const frame = (sec) => timelineAt(d.phases, sec).t
+    expect(frame(start - 0.01)).toBeLessThan(top)
+    for (const dt of [0, 0.25, 0.5, 0.75, 0.99]) expect(frame(start + dt), `+${dt}s`).toBeCloseTo(top, 9)
+    expect(frame(start + 1.01)).toBeGreaterThan(top)
+    expect(d.phases.find((p) => p.from === top && p.to === top).d).toBe(1)
+    // in der Pause: Beine gestreckt, Stange liegt auf den Schultern
+    const hip = J('9009', top, 'hip'), ankle = J('9009', top, 'ankle')
+    expect(Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1])).toBeGreaterThan(1.9)
+    const [sh, w] = [J('9009', top, 'shoulder'), J('9009', top, 'wrist')]
+    expect(Math.hypot(sh[0] - w[0], sh[1] - w[1])).toBeLessThan(0.6)
+    // die Pause liegt genau auf der Schlüsselhaltung Aufstehen (Index 6) und die Bewegung läuft dort ohne Geschwindigkeit aus und an
+    expect(d.stops).toEqual([6])
+    expect(d.keys.length - 1).toBe(9)
+    const e = 1e-4
+    const speed = (k, t) => (poseAt(d.keys, t + e, true, d.stops)[k] - poseAt(d.keys, t - e, true, d.stops)[k]) / (2 * e)
+    for (const k of ['thigh', 'shin', 'torso', 'uarm', 'farm']) { expect(Math.abs(speed(k, top - 1e-5)), k).toBeLessThan(5); expect(Math.abs(speed(k, top + 1e-5)), k).toBeLessThan(5) }
+    // Gegenprobe: ohne Pause-Haltung (stops) läuft ein Gelenk mit Geschwindigkeit durch diese Haltung
+    const free = (k, t) => (poseAt(d.keys, t + e, true)[k] - poseAt(d.keys, t - e, true)[k]) / (2 * e)
+    expect(['thigh', 'shin', 'torso', 'uarm', 'farm'].some((k) => Math.abs(free(k, top - 1e-5)) > 10)).toBe(true)
+    // übrige Phasen bleiben lückenlos: Ende der Bewegung = Ende des Zyklus
+    expect(d.phases.at(-1).to).toBe(1)
+    expect(d.phases.reduce((a, p) => a + p.d, 0)).toBeCloseTo(0.8 + 8 + 1, 9)
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {
