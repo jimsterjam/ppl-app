@@ -506,3 +506,64 @@ describe('findExerciseDemo', () => {
     }
   })
 })
+
+describe('Demos: Snatch (Langhantel über den Kopf)', () => {
+  const sn = () => demo('9010')
+  const at = (i) => i / (sn().keys.length - 1)
+  const len = (t) => { const [s, w] = [J('9010', t, 'shoulder'), J('9010', t, 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
+
+  it('Zug wie beim Clean: Stange liegt am Boden und wird an Schienbein, Knie und Oberschenkel entlang geführt (Kontakt, vor dem Bein)', () => {
+    expect(J('9010', 0, 'wrist')[1]).toBeCloseTo(-PLATE_RADIUS, 1)
+    for (let i = 0; i <= 200; i++) {
+      const t = (at(3) * i) / 200
+      const [w, a, k, h] = ['wrist', 'ankle', 'knee', 'hip'].map((n) => J('9010', t, n))
+      const dist = (p, x, y) => { const [dx, dy] = [y[0] - x[0], y[1] - x[1]]; const u = Math.max(0, Math.min(1, ((p[0] - x[0]) * dx + (p[1] - x[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - x[0] - u * dx, p[1] - x[1] - u * dy) }
+      expect(Math.min(dist(w, a, k), dist(w, k, h)), `t=${t.toFixed(3)}`).toBeLessThan(0.22)
+    }
+  })
+
+  it('Fangen (Haltung 5): tiefe Hocke, Arme gestreckt senkrecht über dem Kopf, Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk aber nicht weit', () => {
+    const [sh, w, hip, knee, ankle, toe] = ['shoulder', 'wrist', 'hip', 'knee', 'ankle', 'toe'].map((n) => J('9010', at(5), n))
+    expect(len(at(5))).toBeGreaterThan(1.4) // Arme gestreckt
+    expect(w[1]).toBeLessThan(sh[1] - 1.3) // Stange hoch über der Schulter
+    expect(Math.abs(w[0] - sh[0])).toBeLessThan(0.25) // Arme annähernd senkrecht
+    expect(w[0]).toBeGreaterThan(ankle[0] - 0.1) // Stange über dem Mittelfuß: nicht hinter dem Fußgelenk
+    expect(w[0]).toBeLessThan(toe[0] + 0.1) // und nicht vor den Zehen
+    expect(hip[1]).toBeGreaterThan(knee[1]) // Hüfte tiefer als das Knie (tiefe Hocke)
+    expect(Math.abs(hip[0] - ankle[0])).toBeLessThan(0.3)
+    expect(ankle[1]).toBeCloseTo(0, 1) // Füße flach
+  })
+
+  it('Aufstehen (Haltung 6): Beine gestreckt, Arme gestreckt über dem Kopf, 1 s Pause genau dort', () => {
+    const d = sn()
+    expect(d.stops).toEqual([6])
+    const [hip, ankle] = [J('9010', at(6), 'hip'), J('9010', at(6), 'ankle')]
+    expect(Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1])).toBeGreaterThan(1.9)
+    expect(len(at(6))).toBeGreaterThan(1.4)
+    expect(J('9010', at(6), 'wrist')[1]).toBeLessThan(J('9010', at(6), 'shoulder')[1] - 1.3)
+    const start = d.phases[0].d + d.phases[1].d
+    for (const dt of [0, 0.5, 0.99]) expect(timelineAt(d.phases, start + dt).t, `+${dt}s`).toBeCloseTo(6 / 9, 9)
+    expect(timelineAt(d.phases, start + 1.01).t).toBeGreaterThan(6 / 9)
+    expect(d.phases.reduce((a, p) => a + p.d, 0)).toBeCloseTo(9.8, 9)
+  })
+
+  it('Ellbogen beugt nie in die falsche Richtung und Arme überstrecken nie; Füße bleiben am Boden; Stange nie unter dem Boden', () => {
+    const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180
+    for (let i = 0; i <= 400; i++) {
+      const t = i / 400
+      const p = poseAt(sn().keys, t, true, sn().stops)
+      expect(wrap(p.farm - p.uarm), `t=${t}`).toBeLessThanOrEqual(2)
+      expect(len(t), `t=${t}`).toBeLessThanOrEqual(1.46)
+      expect(J('9010', t, 'toe')[1]).toBeCloseTo(0, 5)
+      expect(J('9010', t, 'wrist')[1] + PLATE_RADIUS, `t=${t}`).toBeLessThanOrEqual(0.03)
+    }
+  })
+
+  it('Ruhebild/Standbild zeigt das Fangen über dem Kopf; Gegenprobe: der Clean zeigt sein Fangen (Rack) an anderer Stelle', () => {
+    const d = sn()
+    expect(d.restT).toBeCloseTo(5 / 9, 9)
+    const rest = jointUnits(d, d.restT, 'wrist')
+    expect(rest[1]).toBeLessThan(-2.5) // Stange hoch
+    expect(jointUnits(demo('9009'), demo('9009').restT, 'wrist')[1]).toBeGreaterThan(rest[1]) // Clean-Rack tiefer als Überkopf
+  })
+})

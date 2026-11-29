@@ -63,6 +63,18 @@ const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shi
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 
+// --- Snatch (Reißen; Langhantel mit breitem Griff vom Boden über den Kopf; Zug wie beim Clean, Fangen im Überkopf-Kniebeugen) ---
+// Die ersten vier Haltungen (Setup, erster Zug, Power Position, Streckung) und das Untertauchen sind die des Clean (Stange am Bein entlang).
+// Neu: Fangen in der tiefen Hocke mit gestreckten Armen über dem Kopf (Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk, Oberkörper vorgeneigt)
+// und Aufstehen mit der Stange über dem Kopf; Ablegen mit gestreckten Armen vor dem Körper zurück an die Oberschenkel.
+const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
+const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
+const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
+const SNATCH_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
+const SNATCH_STEPS = SNATCH_KEYS.length - 1
+const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH)
+const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND)
+
 const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
 const CLEAN_STEPS = CLEAN_KEYS.length - 1
 const CLEAN_CATCH_INDEX = CLEAN_KEYS.indexOf(CLEAN_CATCH) // Ruhebild/Standbild
@@ -98,6 +110,17 @@ export const EXERCISE_DEMOS = Object.freeze([
       { d: 8.0 * (CLEAN_STAND_INDEX / CLEAN_STEPS), from: 0, to: CLEAN_STAND_INDEX / CLEAN_STEPS, linear: true },
       { d: 1.0, from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: CLEAN_STAND_INDEX / CLEAN_STEPS },
       { d: 8.0 * (1 - CLEAN_STAND_INDEX / CLEAN_STEPS), from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: 1, linear: true }
+    ]
+  },
+  {
+    id: '9010', name_en: 'snatch', kind: 'dynamic', smooth: true, stops: [SNATCH_STAND_INDEX], restT: SNATCH_CATCH_INDEX / SNATCH_STEPS, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    keys: SNATCH_KEYS,
+    // wie beim Clean: Pause am Anfang, 8 s Bewegung, 1 s Pause oben (Stehen mit der Stange über dem Kopf), dann Ablegen
+    phases: [
+      { d: 0.8, from: 0, to: 0 },
+      { d: 8.0 * (SNATCH_STAND_INDEX / SNATCH_STEPS), from: 0, to: SNATCH_STAND_INDEX / SNATCH_STEPS, linear: true },
+      { d: 1.0, from: SNATCH_STAND_INDEX / SNATCH_STEPS, to: SNATCH_STAND_INDEX / SNATCH_STEPS },
+      { d: 8.0 * (1 - SNATCH_STAND_INDEX / SNATCH_STEPS), from: SNATCH_STAND_INDEX / SNATCH_STEPS, to: 1, linear: true }
     ]
   }
 ])
