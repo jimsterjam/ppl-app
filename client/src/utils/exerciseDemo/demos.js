@@ -1,3 +1,5 @@
+import { keyPositions } from './engine.js'
+
 // Haltungen der Strichfiguren-Demos (siehe engine.js). Nur für Übungen OHNE Foto/Video im Katalog; Schlüssel ist die Katalog-ID.
 // Aufbau einer Demo:
 //   id, name_en   Katalogeintrag (Test gleicht beides mit default-exercises.json ab)
@@ -10,6 +12,8 @@
 //                 { barbell: true } Hantelscheibe am Handgelenk | { tall: true } höhere Zeichenfläche für stehende Bewegungen
 //   kind          'dynamic' = Bewegung mit Wdh./kg (kein Halten, keine Zeitmessung): Schleife ohne Haltephase, die letzte Haltung
 //                 muss der ersten entsprechen (Test), sonst springt die Schleife
+//   keyTimes      relative Dauer jedes Schritts zwischen den Schlüsselhaltungen (Länge = Haltungen - 1), sonst gleichmäßig; mit smooth
+//   lift          (in einer Haltung) Höhe über dem Ankerpunkt in Einheiten: Sprung, Füße verlassen den Boden
 //   stops         Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (für eine Pause, siehe phases)
 //   smooth        true = fließende Bewegung: kubisch durch die Schlüsselhaltungen, ohne Geschwindigkeitssprung (nur für Bewegungen)
 //   restT         Zeitpunkt (0..1) des Ruhebilds für Standbild und "Bewegung reduzieren" (Standard 1 = Endhaltung)
@@ -63,21 +67,28 @@ const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shi
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 
-// --- Snatch (Reißen; Langhantel mit breitem Griff vom Boden über den Kopf; Zug wie beim Clean, Fangen im Überkopf-Kniebeugen) ---
-// Die ersten vier Haltungen (Setup, erster Zug, Power Position, Streckung) und das Untertauchen sind die des Clean (Stange am Bein entlang).
-// Neu: Fangen in der tiefen Hocke mit gestreckten Armen über dem Kopf (Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk, Oberkörper vorgeneigt)
-// und Aufstehen mit der Stange über dem Kopf; Ablegen mit gestreckten Armen vor dem Körper zurück an die Oberschenkel.
-// Kopf in Zug und Setup neutral nach vorn (Video 29.11.: "look forward", Nacken verlängert statt nach unten geknickt)
+// --- Snatch (Reißen; Langhantel mit breitem Griff vom Boden über den Kopf) ---
+// Zug wie beim Clean (Stange am Bein entlang, Setup/erster Zug/Power Position/Streckung). Danach nach Jimmys Beschreibung (29.11.): die Hantel verlässt
+// die Hüfte und geht flüssig nach oben, der Athlet springt darunter (Füße verlassen kurz den Boden) und fängt sie mit gestreckten Armen über dem Kopf
+// in der tiefen Hocke (Überkopf-Kniebeuge, Stange über dem Mittelfuß). Dann Aufstehen mit der Stange über dem Kopf (1 s Pause) und Ablegen.
+// Kopf in Setup und Zug neutral nach vorn (Referenzvideo 29.11.: "look forward").
 const SNATCH_SETUP = { ...CLEAN_SETUP, head: -62 }
 const SNATCH_FIRST_PULL = { ...CLEAN_FIRST_PULL, head: -62 }
 const SNATCH_POWER = { ...CLEAN_POWER, head: -70 }
+// Hantel auf Brust-/Schulterhöhe, Beine beginnen zu beugen (Ellbogen beugen anatomisch richtig, die Stange wird nicht gecurlt: der Körper geht nach unten)
+const SNATCH_PULL = { torso: -88, head: -82, uarm: 76.3, farm: -75.8, thigh: 60, shin: 110, foot: 0 }
+// im Sprung: Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
+const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, shin: 138, foot: 0, lift: 0.22 }
 const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
 const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
-const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
-const SNATCH_STEPS = SNATCH_KEYS.length - 1
-const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH)
-const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND)
+const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
+// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
+const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.6, 0.45, 0.35, 1, 1, 1, 1]
+const SNATCH_POS = keyPositions({ keys: SNATCH_KEYS, keyTimes: SNATCH_KEY_TIMES })
+const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH) // Ruhebild/Standbild
+const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND) // 1 s Pause oben
+const SNATCH_STAND_T = SNATCH_POS[SNATCH_STAND_INDEX]
 
 const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
 const CLEAN_STEPS = CLEAN_KEYS.length - 1
@@ -117,14 +128,14 @@ export const EXERCISE_DEMOS = Object.freeze([
     ]
   },
   {
-    id: '9010', name_en: 'snatch', kind: 'dynamic', smooth: true, stops: [SNATCH_STAND_INDEX], restT: SNATCH_CATCH_INDEX / SNATCH_STEPS, hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    id: '9010', name_en: 'snatch', kind: 'dynamic', smooth: true, stops: [SNATCH_STAND_INDEX], keyTimes: SNATCH_KEY_TIMES, restT: SNATCH_POS[SNATCH_CATCH_INDEX], hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
     keys: SNATCH_KEYS,
     // wie beim Clean: Pause am Anfang, 8 s Bewegung, 1 s Pause oben (Stehen mit der Stange über dem Kopf), dann Ablegen
     phases: [
       { d: 0.8, from: 0, to: 0 },
-      { d: 8.0 * (SNATCH_STAND_INDEX / SNATCH_STEPS), from: 0, to: SNATCH_STAND_INDEX / SNATCH_STEPS, linear: true },
-      { d: 1.0, from: SNATCH_STAND_INDEX / SNATCH_STEPS, to: SNATCH_STAND_INDEX / SNATCH_STEPS },
-      { d: 8.0 * (1 - SNATCH_STAND_INDEX / SNATCH_STEPS), from: SNATCH_STAND_INDEX / SNATCH_STEPS, to: 1, linear: true }
+      { d: 8.0 * SNATCH_STAND_T, from: 0, to: SNATCH_STAND_T, linear: true },
+      { d: 1.0, from: SNATCH_STAND_T, to: SNATCH_STAND_T },
+      { d: 8.0 * (1 - SNATCH_STAND_T), from: SNATCH_STAND_T, to: 1, linear: true }
     ]
   }
 ])
