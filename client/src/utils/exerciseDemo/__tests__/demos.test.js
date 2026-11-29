@@ -522,6 +522,14 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     }
   })
 
+  it('Kopf: im Setup und Zug blickt die Figur neutral nach vorn (steiler als beim Clean), Rücken und Arme wie beim Clean', () => {
+    const [s, c] = [sn().keys[0], demo('9009').keys[0]]
+    expect(Math.abs(s.head)).toBeGreaterThan(Math.abs(c.head) + 8) // steilerer Kopf = Blick nach vorn statt nach unten
+    expect(s.torso).toBe(c.torso)
+    expect(s.uarm).toBe(c.uarm)
+    expect(sn().keys.at(-1)).toEqual(s) // Schleife schließt sich
+  })
+
   it('Fangen (Haltung 5): tiefe Hocke, Arme gestreckt senkrecht über dem Kopf, Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk aber nicht weit', () => {
     const [sh, w, hip, knee, ankle, toe] = ['shoulder', 'wrist', 'hip', 'knee', 'ankle', 'toe'].map((n) => J('9010', at(5), n))
     expect(len(at(5))).toBeGreaterThan(1.4) // Arme gestreckt

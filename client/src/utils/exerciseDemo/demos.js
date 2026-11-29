@@ -67,10 +67,14 @@ const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, 
 // Die ersten vier Haltungen (Setup, erster Zug, Power Position, Streckung) und das Untertauchen sind die des Clean (Stange am Bein entlang).
 // Neu: Fangen in der tiefen Hocke mit gestreckten Armen über dem Kopf (Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk, Oberkörper vorgeneigt)
 // und Aufstehen mit der Stange über dem Kopf; Ablegen mit gestreckten Armen vor dem Körper zurück an die Oberschenkel.
+// Kopf in Zug und Setup neutral nach vorn (Video 29.11.: "look forward", Nacken verlängert statt nach unten geknickt)
+const SNATCH_SETUP = { ...CLEAN_SETUP, head: -62 }
+const SNATCH_FIRST_PULL = { ...CLEAN_FIRST_PULL, head: -62 }
+const SNATCH_POWER = { ...CLEAN_POWER, head: -70 }
 const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
 const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
-const SNATCH_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
+const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
 const SNATCH_STEPS = SNATCH_KEYS.length - 1
 const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH)
 const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND)
