@@ -79,12 +79,15 @@ export function poseAt(keys, t, smooth = false, stops = null) {
   if (!smooth || keys.length < 3) return mixPose(keys[i], keys[i + 1], x - i)
   const f = x - i
   const out = {}
-  for (const k of POSE_KEYS) out[k] = smoothValue(keys.map((p) => p[k]), i, f, stops)
+  for (const k of POSE_KEYS) {
+    if (k === 'farm') continue
+    out[k] = smoothValue(keys.map((p) => p[k]), i, f, stops)
+  }
+  // Der Unterarm wird als Beugung zum Oberarm (farm - uarm) geglättet: so bleibt der Ellbogen in jeder Phase auf der Seite der Schlüsselhaltungen
+  // (keine Überstreckung) und Ober- und Unterarm haben dieselbe weiche Geschwindigkeit, wo sie sich gemeinsam bewegen
+  out.farm = out.uarm + smoothValue(keys.map((p) => p.farm - p.uarm), i, f, stops)
   const spreads = keys.map((p) => p.spread || 0)
   if (spreads.some(Boolean)) out.spread = smoothValue(spreads, i, f, stops)
-  // Zwei getrennt geglättete Winkel können sich kurz überholen: der Unterarm darf den Oberarm nie in die Überstreckung führen
-  const flex = out.farm - out.uarm
-  if (flex > 0 && flex < 180) out.farm = out.uarm
   return out
 }
 

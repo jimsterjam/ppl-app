@@ -301,8 +301,8 @@ describe('Demos: Clean (Langhantel)', () => {
   it('Erster Zug: Rückenwinkel bleibt gleich, Hüfte und Schultern steigen, Arme gestreckt', () => {
     const d = clean()
     expect(d.keys[1].torso).toBe(d.keys[0].torso)
-    expect(J('9009', at(1), 'hip')[1]).toBeLessThan(J('9009', 0, 'hip')[1] - 0.4)
-    expect(J('9009', at(1), 'shoulder')[1]).toBeLessThan(J('9009', 0, 'shoulder')[1] - 0.4)
+    expect(J('9009', at(1), 'hip')[1]).toBeLessThan(J('9009', 0, 'hip')[1] - 0.3)
+    expect(J('9009', at(1), 'shoulder')[1]).toBeLessThan(J('9009', 0, 'shoulder')[1] - 0.3)
     const [s, w] = [J('9009', at(1), 'shoulder'), J('9009', at(1), 'wrist')]
     expect(Math.hypot(s[0] - w[0], s[1] - w[1])).toBeGreaterThan(1.3)
   })
@@ -420,6 +420,25 @@ describe('Demos: Clean (Langhantel)', () => {
     // übrige Phasen bleiben lückenlos: Ende der Bewegung = Ende des Zyklus
     expect(d.phases.at(-1).to).toBe(1)
     expect(d.phases.reduce((a, p) => a + p.d, 0)).toBeCloseTo(0.8 + 8 + 1, 9)
+  })
+
+  it('Kontakt: beim Anheben vom Boden bis zur Streckung wird die Stange an Schienbein, Knie und Oberschenkel entlang geführt und verliert nie den Kontakt (Jimmy 29.11.)', () => {
+    const near = (p, a, b) => {
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+      const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
+      const q = [a[0] + u * dx, a[1] + u * dy]
+      return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), front: p[0] >= q[0] - 0.02 }
+    }
+    const end = at(3) // Streckung
+    for (let i = 0; i <= 300; i++) {
+      const t = (end * i) / 300
+      const w = J('9009', t, 'wrist'), a = J('9009', t, 'ankle'), k = J('9009', t, 'knee'), h = J('9009', t, 'hip')
+      const c = [near(w, a, k), near(w, k, h)].sort((x, y) => x.d - y.d)[0]
+      expect(c.d, `t=${t.toFixed(3)} Abstand Stange-Bein`).toBeLessThan(0.22)
+      expect(c.front, `t=${t.toFixed(3)} Stange vor dem Bein, nicht dahinter`).toBe(true)
+    }
+    // Gegenprobe: die Prüfung erkennt eine Stange, die vom Bein wegschwingt (Punkt 0,5 vor dem Oberschenkel)
+    expect(near([0.2, -1.5], [-0.28, -1.0], [-0.5, -2.0]).d).toBeGreaterThan(0.22)
   })
 
   it('Arme überstrecken nie: Schulter-Handgelenk ist höchstens so lang wie beide Armsegmente', () => {

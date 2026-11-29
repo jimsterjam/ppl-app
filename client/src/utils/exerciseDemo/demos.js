@@ -54,10 +54,10 @@ const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d
 // Schlüsselhaltungen nach der Bewegungsbeschreibung: Setup (Hüfte etwas höher als die Knie, Rücken flach, Schultern vor der Stange),
 // erster Zug (Rückenwinkel gleich, Hüfte und Schultern steigen zusammen, Arme gestreckt), Power Position, Streckung auf den Fußballen
 // (Arme noch gestreckt), Arme beugen, Untertauchen und Fangen (Stange liegt schon auf den Schultern, Oberkörper leicht nach vorn), Aufstehen, Ablegen.
-const CLEAN_SETUP = { torso: -42, head: -52, uarm: 102, farm: 86, thigh: 8, shin: 112, foot: 0 }
-const CLEAN_FIRST_PULL = { torso: -42, head: -52, uarm: 94, farm: 94.1, thigh: 43, shin: 100, foot: 0 }
-const CLEAN_POWER = { torso: -61, head: -72, uarm: 93.2, farm: 93.2, thigh: 84, shin: 93, foot: 0 }
-const CLEAN_EXTENSION = { torso: -92, head: -86, uarm: 69, farm: 69.2, thigh: 88, shin: 92, foot: 38 }
+const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 18, shin: 112, foot: 0 }
+const CLEAN_FIRST_PULL = { torso: -34, head: -48, uarm: 94.1, farm: 94.1, thigh: 37, shin: 100, foot: 0 }
+const CLEAN_POWER = { torso: -49, head: -66, uarm: 102.3, farm: 102.3, thigh: 51, shin: 94, foot: 0 }
+const CLEAN_EXTENSION = { torso: -92, head: -84, uarm: 84.4, farm: 84.4, thigh: 95, shin: 92, foot: 38 }
 const CLEAN_PULL_UNDER = { torso: -90, head: -84, uarm: 70, farm: -60, thigh: 50, shin: 118, foot: 0 }
 const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shin: 132, foot: 0 }
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
