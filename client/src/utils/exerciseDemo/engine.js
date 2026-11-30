@@ -49,6 +49,8 @@ function armTo(S, T, k = 1) {
  * Gelenkpositionen einer Haltung (Hüfte im Ursprung).
  * Hat die Haltung hx/hy (Hand relativ zur Schulter, Einheiten), wird der Arm daraus berechnet (uarm/farm entfallen): die Hand läuft
  * zwischen zwei Haltungen auf einer Geraden zur Schulter statt auf einem Bogen um den Ellbogen (kein Hochcurlen), der Ellbogen folgt.
+ * Mit ha/hr (Winkel in Grad und Abstand von der Schulter) läuft die Hand auf einem Kreisbogen um die Schulter: der Abstand bleibt gleich,
+ * die Arme bleiben gestreckt (Snatch: Arme sollen an keiner Stelle beugen).
  */
 export function joints(pose) {
   const hip = [0, 0]
@@ -61,8 +63,11 @@ export function joints(pose) {
   const k = Number.isFinite(pose.arm) ? pose.arm : 1
   let uarm = pose.uarm
   let farm = pose.farm
-  if (Number.isFinite(pose.hx) && Number.isFinite(pose.hy)) {
-    const arm = armTo(shoulder, [shoulder[0] + pose.hx, shoulder[1] + pose.hy], k)
+  const polar = Number.isFinite(pose.ha) && Number.isFinite(pose.hr)
+  if (polar || (Number.isFinite(pose.hx) && Number.isFinite(pose.hy))) {
+    const hx = polar ? pose.hr * Math.cos(rad(pose.ha)) : pose.hx
+    const hy = polar ? pose.hr * Math.sin(rad(pose.ha)) : pose.hy
+    const arm = armTo(shoulder, [shoulder[0] + hx, shoulder[1] + hy], k)
     uarm = arm.uarm
     farm = arm.farm
   }
@@ -86,7 +91,10 @@ export function mixPose(a, b, t) {
   // Optional: Armlängenfaktor (arm)
   if (Number.isFinite(a.arm) && Number.isFinite(b.arm)) out.arm = a.arm + (b.arm - a.arm) * t
   // Optional: Handziel (hx, hy, relativ zur Schulter) statt Armwinkel, siehe joints()
-  if (Number.isFinite(a.hx) && Number.isFinite(b.hx)) {
+  if (Number.isFinite(a.ha) && Number.isFinite(b.ha)) {
+    out.ha = a.ha + (b.ha - a.ha) * t
+    out.hr = a.hr + (b.hr - a.hr) * t
+  } else if (Number.isFinite(a.hx) && Number.isFinite(b.hx)) {
     out.hx = a.hx + (b.hx - a.hx) * t
     out.hy = a.hy + (b.hy - a.hy) * t
   }
@@ -190,7 +198,10 @@ export function poseAt(keys, t, smooth = false, stops = null, pos = null) {
   const spreads = keys.map((p) => p.spread || 0)
   if (spreads.some(Boolean)) out.spread = sm(spreads)
   if (keys.every((p) => Number.isFinite(p.arm))) out.arm = sm(keys.map((p) => p.arm))
-  if (keys.every((p) => Number.isFinite(p.hx))) {
+  if (keys.every((p) => Number.isFinite(p.ha))) {
+    out.ha = sm(keys.map((p) => p.ha))
+    out.hr = sm(keys.map((p) => p.hr))
+  } else if (keys.every((p) => Number.isFinite(p.hx))) {
     out.hx = sm(keys.map((p) => p.hx))
     out.hy = sm(keys.map((p) => p.hy))
   }
