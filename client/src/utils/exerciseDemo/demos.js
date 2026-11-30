@@ -1,3 +1,5 @@
+import { keyPositions, joints } from './engine.js'
+
 // Haltungen der Strichfiguren-Demos (siehe engine.js). Nur für Übungen OHNE Foto/Video im Katalog; Schlüssel ist die Katalog-ID.
 // Aufbau einer Demo:
 //   id, name_en   Katalogeintrag (Test gleicht beides mit default-exercises.json ab)
@@ -10,6 +12,9 @@
 //                 { barbell: true } Hantelscheibe am Handgelenk | { tall: true } höhere Zeichenfläche für stehende Bewegungen
 //   kind          'dynamic' = Bewegung mit Wdh./kg (kein Halten, keine Zeitmessung): Schleife ohne Haltephase, die letzte Haltung
 //                 muss der ersten entsprechen (Test), sonst springt die Schleife
+//   keyTimes      relative Dauer jedes Schritts zwischen den Schlüsselhaltungen (Länge = Haltungen - 1), sonst gleichmäßig; mit smooth
+//   lift          (in einer Haltung) Höhe über dem Ankerpunkt in Einheiten: Sprung, Füße verlassen den Boden
+//   flow          0..1, nur mit keyTimes: Anteil der Bewegung, der an Umkehrpunkten erhalten bleibt (0 = Gelenk hält dort kurz an), für fließende Abläufe
 //   stops         Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (für eine Pause, siehe phases)
 //   smooth        true = fließende Bewegung: kubisch durch die Schlüsselhaltungen, ohne Geschwindigkeitssprung (nur für Bewegungen)
 //   restT         Zeitpunkt (0..1) des Ruhebilds für Standbild und "Bewegung reduzieren" (Standard 1 = Endhaltung)
@@ -54,7 +59,7 @@ const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d
 // Schlüsselhaltungen nach der Bewegungsbeschreibung: Setup (Hüfte etwas höher als die Knie, Rücken flach, Schultern vor der Stange),
 // erster Zug (Rückenwinkel gleich, Hüfte und Schultern steigen zusammen, Arme gestreckt), Power Position, Streckung auf den Fußballen
 // (Arme noch gestreckt), Arme beugen, Untertauchen und Fangen (Stange liegt schon auf den Schultern, Oberkörper leicht nach vorn), Aufstehen, Ablegen.
-const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 18, shin: 112, foot: 0 }
+const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 7, shin: 109, foot: 0 }
 const CLEAN_FIRST_PULL = { torso: -34, head: -48, uarm: 94.1, farm: 94.1, thigh: 37, shin: 100, foot: 0 }
 const CLEAN_POWER = { torso: -49, head: -66, uarm: 102.3, farm: 102.3, thigh: 51, shin: 94, foot: 0 }
 const CLEAN_EXTENSION = { torso: -92, head: -84, uarm: 84.4, farm: 84.4, thigh: 95, shin: 92, foot: 38 }
@@ -62,6 +67,49 @@ const CLEAN_PULL_UNDER = { torso: -90, head: -84, uarm: 70, farm: -60, thigh: 50
 const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shin: 132, foot: 0 }
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
+
+// --- Snatch (Reißen; Langhantel mit sehr breitem Griff vom Boden über den Kopf) ---
+// Breiter Griff (Jimmy 30.11.): die Arme bleiben während der ganzen Bewegung möglichst gestreckt. Von vorn steht die Stange im Stehen auf Hüfthöhe
+// (Hüftbeuge); dadurch ist der Arm in der Seitenansicht nur so lang wie der Rumpf (Schulter bis Hüfte). Das bildet arm: 0.86 nach (Armlänge als Faktor).
+// Zug am Bein entlang (Stange hat Kontakt), Oberkörper beim Hochziehen leicht zurückgelehnt, dann Sprung unter die Hantel und Fangen mit gestreckten
+// Armen in der tiefen Überkopf-Hocke (Stange über dem Mittelfuß), Aufstehen (1 s Pause), Ablegen. Kopf neutral nach vorn (Referenzvideos 29./30.11.).
+const WIDE = 0.86
+// Start (Jimmy 30.11.): Knie 0,22 vor den Zehen, Schultern deutlich (0,21) vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte (48 %)
+const SNATCH_SETUP = { torso: -33, head: -54, uarm: 99.6, farm: 99.6, thigh: 3, shin: 125, foot: 0, arm: WIDE }
+const SNATCH_FIRST_PULL = { torso: -33, head: -56, uarm: 91.8, farm: 91.8, thigh: 31, shin: 99, foot: 0, arm: WIDE }
+// Ab oberhalb der Kniescheibe (Jimmy 30.11.): die Stange wandert nicht zur Hüfte, sondern die Hüfte schiebt sich unter die Stange (Kontakt am Oberschenkel bleibt),
+// die Knie gehen dabei nach vorn (bis 0,10 vor die Zehen); Stange steigt nahe senkrecht, Arme bleiben gestreckt (Armfaktor, Schulter vor der Stange).
+const SNATCH_HIP_A = { torso: -37, head: -60, uarm: 100.6, farm: 100.6, thigh: 38, shin: 105, foot: 0, arm: WIDE }
+const SNATCH_HIP_B = { torso: -40, head: -63, uarm: 110.3, farm: 110.3, thigh: 45, shin: 111, foot: 0, arm: WIDE }
+const SNATCH_HIP_C = { torso: -43, head: -66, uarm: 121.6, farm: 121.6, thigh: 57, shin: 117, foot: 0, arm: WIDE }
+const SNATCH_EXTENSION = { torso: -88, head: -84, uarm: 87, farm: 87, thigh: 88, shin: 92, foot: 38, arm: WIDE }
+// Hand (Stange) als Weg statt Armwinkel: ha/hr = Winkel und Abstand der Hand von der Schulter (siehe joints in engine.js). Zwischen den Haltungen läuft die Hand
+// auf einem Kreisbogen um die Schulter: der Abstand bleibt gleich, die Arme bleiben gestreckt (beim Snatch ist Beugen an keiner Stelle gewollt).
+const handNow = (pose) => { const j = joints(pose); const hx = j.wrist[0] - j.shoulder[0]; const hy = j.wrist[1] - j.shoulder[1]; return { ...pose, ha: (Math.atan2(hy, hx) * 180) / Math.PI, hr: Math.hypot(hx, hy) } }
+// Hochziehen (Bild 5): Oberkörper weit zurückgelehnt (35°), dadurch bleiben die Arme fast gestreckt (winzige Beuge), Stange auf Bauchhöhe nahe am Körper
+const SNATCH_PULL = (() => {
+  const body = { torso: -125, head: -118, uarm: 0, farm: 0, thigh: 80, shin: 96, foot: 28, arm: WIDE }
+  const j = joints(body)
+  const dx = -0.12 - (j.shoulder[0] - j.toe[0]) // Stange 0,12 hinter den Zehen
+  const hr = 1.235
+  return { ...body, ha: (Math.atan2(Math.sqrt(Math.max(0, hr * hr - dx * dx)), dx) * 180) / Math.PI, hr }
+})()
+// im Sprung (Bild 6): Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
+const SNATCH_JUMP = { torso: -78, head: -84, uarm: -91, farm: -91, thigh: 8, shin: 136, foot: 0, lift: 0.22, arm: WIDE }
+// Fangen (Bild 7): Beine so, dass die Person fast auf den Fersen sitzt (Hüfte 0,10 hinter dem Fußgelenk, nicht ganz so tief, Knie weit vorn); Oberkörper und Arme wie bisher
+const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: 18, shin: 154, foot: 0, arm: WIDE }
+// Endposition (Jimmy 30.11.): Beine gestreckt, Oberkörper ca. 10° nach vorn geneigt, Arme senkrecht zum Boden, der Kopf steht vor den Schultern
+const SNATCH_STAND = { torso: -80, head: -62, uarm: -90, farm: -90, thigh: 90, shin: 90, foot: 0, arm: WIDE }
+const SNATCH_LOWER = { torso: -88, head: -80, uarm: 90, farm: 90, thigh: 86, shin: 93, foot: 0, arm: WIDE }
+const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_HIP_A, SNATCH_HIP_B, SNATCH_HIP_C, SNATCH_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
+const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.ha) ? k : handNow(k)))
+// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
+// Dauer der Schritte so verteilt, dass die Geschwindigkeit stetig an- und abschwillt (Jimmy 30.11.: fließende Bewegung, nicht abgehackt)
+const SNATCH_KEY_TIMES = [1.1, 0.6, 0.55, 0.5, 0.5, 0.75, 0.6, 0.55, 1.1, 1, 1, 1]
+const SNATCH_POS = keyPositions({ keys: SNATCH_KEYS, keyTimes: SNATCH_KEY_TIMES })
+const SNATCH_CATCH_INDEX = SNATCH_RAW.indexOf(SNATCH_CATCH) // Ruhebild/Standbild
+const SNATCH_STAND_INDEX = SNATCH_RAW.indexOf(SNATCH_STAND) // 1 s Pause oben
+const SNATCH_STAND_T = SNATCH_POS[SNATCH_STAND_INDEX]
 
 const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]
 const CLEAN_STEPS = CLEAN_KEYS.length - 1
@@ -98,6 +146,17 @@ export const EXERCISE_DEMOS = Object.freeze([
       { d: 8.0 * (CLEAN_STAND_INDEX / CLEAN_STEPS), from: 0, to: CLEAN_STAND_INDEX / CLEAN_STEPS, linear: true },
       { d: 1.0, from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: CLEAN_STAND_INDEX / CLEAN_STEPS },
       { d: 8.0 * (1 - CLEAN_STAND_INDEX / CLEAN_STEPS), from: CLEAN_STAND_INDEX / CLEAN_STEPS, to: 1, linear: true }
+    ]
+  },
+  {
+    id: '9010', name_en: 'snatch', kind: 'dynamic', smooth: true, flow: 0.8, stops: [SNATCH_STAND_INDEX], keyTimes: SNATCH_KEY_TIMES, restT: SNATCH_POS[SNATCH_CATCH_INDEX], hot: ['legs'], anchor: 'toe', props: { barbell: true, tall: true },
+    keys: SNATCH_KEYS,
+    // wie beim Clean: Pause am Anfang, 8 s Bewegung, 1 s Pause oben (Stehen mit der Stange über dem Kopf), dann Ablegen
+    phases: [
+      { d: 0.8, from: 0, to: 0 },
+      { d: 8.0 * SNATCH_STAND_T, from: 0, to: SNATCH_STAND_T, linear: true },
+      { d: 1.0, from: SNATCH_STAND_T, to: SNATCH_STAND_T },
+      { d: 8.0 * (1 - SNATCH_STAND_T), from: SNATCH_STAND_T, to: 1, linear: true }
     ]
   }
 ])
