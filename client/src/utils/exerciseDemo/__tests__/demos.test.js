@@ -524,11 +524,16 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     }
   })
 
-  it('Kopf: im Setup und Zug blickt die Figur neutral nach vorn (steiler als beim Clean), Rücken und Arme wie beim Clean', () => {
+  it('Kopf und Griff: im Setup und Zug blickt die Figur neutral nach vorn, der breite Griff verkürzt den Arm, die Hüfte liegt etwa auf Kniehöhe', () => {
     const [s, c] = [sn().keys[0], demo('9009').keys[0]]
     expect(Math.abs(s.head)).toBeGreaterThan(Math.abs(c.head) + 8)
-    expect(s.torso).toBe(c.torso)
-    expect(s.uarm).toBe(c.uarm)
+    // breiter Griff (Jimmy 30.11.): Arm von der Seite so lang wie der Rumpf (Schulter bis Hüfte), in allen Haltungen
+    expect(sn().keys.every((k) => k.arm === 0.86)).toBe(true)
+    expect(0.86 * 1.45).toBeCloseTo(1.25, 1)
+    // Setup: Hüfte etwa auf Kniehöhe (höchstens 0,15 darüber), tiefer als beim Clean
+    const hk = (id) => J(id, 0, 'knee')[1] - J(id, 0, 'hip')[1]
+    expect(hk('9010')).toBeLessThan(0.15)
+    expect(hk('9010')).toBeLessThan(hk('9009'))
     expect(sn().keys.at(-1)).toEqual(s) // Schleife schließt sich
   })
 
@@ -609,8 +614,8 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
   it('Fangen: tiefe Hocke, Arme gestreckt senkrecht über dem Kopf, Stange über dem Mittelfuß, Hüfte hinter dem Fußgelenk aber nicht weit', () => {
     const t = at(K.CATCH)
     const [sh, w, hip, knee, ankle, toe] = ['shoulder', 'wrist', 'hip', 'knee', 'ankle', 'toe'].map((n) => J('9010', t, n))
-    expect(len(t)).toBeGreaterThan(1.4) // Arme gestreckt
-    expect(w[1]).toBeLessThan(sh[1] - 1.3)
+    expect(len(t)).toBeGreaterThan(1.2) // Arme gestreckt
+    expect(w[1]).toBeLessThan(sh[1] - 1.15)
     expect(Math.abs(w[0] - sh[0])).toBeLessThan(0.25)
     expect(w[0]).toBeGreaterThan(ankle[0] - 0.1)
     expect(w[0]).toBeLessThan(toe[0] + 0.1)
@@ -618,8 +623,8 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(Math.abs(hip[0] - ankle[0])).toBeLessThan(0.3)
     expect(ankle[1]).toBeCloseTo(0, 1)
     // auch im Sprung sind die Arme schon gestreckt über dem Kopf (Fangen mit gestreckten Armen)
-    expect(len(at(K.JUMP))).toBeGreaterThan(1.4)
-    expect(J('9010', at(K.JUMP), 'wrist')[1]).toBeLessThan(J('9010', at(K.JUMP), 'shoulder')[1] - 1.3)
+    expect(len(at(K.JUMP))).toBeGreaterThan(1.2)
+    expect(J('9010', at(K.JUMP), 'wrist')[1]).toBeLessThan(J('9010', at(K.JUMP), 'shoulder')[1] - 1.15)
   })
 
   it('Aufstehen: Beine gestreckt, Arme gestreckt über dem Kopf, 1 s Pause genau dort', () => {
@@ -628,8 +633,8 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     const t = at(K.STAND)
     const [hip, ankle] = [J('9010', t, 'hip'), J('9010', t, 'ankle')]
     expect(Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1])).toBeGreaterThan(1.9)
-    expect(len(t)).toBeGreaterThan(1.4)
-    expect(J('9010', t, 'wrist')[1]).toBeLessThan(J('9010', t, 'shoulder')[1] - 1.3)
+    expect(len(t)).toBeGreaterThan(1.2)
+    expect(J('9010', t, 'wrist')[1]).toBeLessThan(J('9010', t, 'shoulder')[1] - 1.15)
     const start = d.phases[0].d + d.phases[1].d
     for (const dt of [0, 0.5, 0.99]) expect(timelineAt(d.phases, start + dt).t, `+${dt}s`).toBeCloseTo(t, 9)
     expect(timelineAt(d.phases, start + 1.01).t).toBeGreaterThan(t)

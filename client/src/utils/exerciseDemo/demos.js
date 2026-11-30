@@ -67,26 +67,26 @@ const CLEAN_CATCH = { torso: -76, head: -70, uarm: 0, farm: -165, thigh: 25, shi
 const CLEAN_STAND = { torso: -88, head: -86, uarm: 0, farm: -165, thigh: 84, shin: 94, foot: 0 }
 const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, shin: 93, foot: 0 }
 
-// --- Snatch (Reißen; Langhantel mit breitem Griff vom Boden über den Kopf) ---
-// Zug wie beim Clean (Stange am Bein entlang, Setup/erster Zug/Power Position/Streckung). Danach nach Jimmys Beschreibung (29.11.): die Hantel verlässt
-// die Hüfte und geht flüssig nach oben, der Athlet springt darunter (Füße verlassen kurz den Boden) und fängt sie mit gestreckten Armen über dem Kopf
-// in der tiefen Hocke (Überkopf-Kniebeuge, Stange über dem Mittelfuß). Dann Aufstehen mit der Stange über dem Kopf (1 s Pause) und Ablegen.
-// Kopf in Setup und Zug neutral nach vorn (Referenzvideo 29.11.: "look forward").
-const SNATCH_SETUP = { ...CLEAN_SETUP, head: -62 }
-const SNATCH_FIRST_PULL = { ...CLEAN_FIRST_PULL, head: -62 }
-const SNATCH_POWER = { ...CLEAN_POWER, head: -70 }
-// im Sprung: Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
-const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, shin: 138, foot: 0, lift: 0.22 }
-const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
-const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
-const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
+// --- Snatch (Reißen; Langhantel mit sehr breitem Griff vom Boden über den Kopf) ---
+// Breiter Griff (Jimmy 30.11.): die Arme bleiben während der ganzen Bewegung möglichst gestreckt. Von vorn steht die Stange im Stehen auf Hüfthöhe
+// (Hüftbeuge); dadurch ist der Arm in der Seitenansicht nur so lang wie der Rumpf (Schulter bis Hüfte). Das bildet arm: 0.86 nach (Armlänge als Faktor).
+// Zug am Bein entlang (Stange hat Kontakt), Oberkörper beim Hochziehen leicht zurückgelehnt, dann Sprung unter die Hantel und Fangen mit gestreckten
+// Armen in der tiefen Überkopf-Hocke (Stange über dem Mittelfuß), Aufstehen (1 s Pause), Ablegen. Kopf neutral nach vorn (Referenzvideos 29./30.11.).
+const WIDE = 0.86
+const SNATCH_SETUP = { torso: -34, head: -62, uarm: 90.3, farm: 90.3, thigh: 4, shin: 106, foot: 0, arm: WIDE }
+const SNATCH_FIRST_PULL = { torso: -34, head: -62, uarm: 90.1, farm: 90.1, thigh: 27, shin: 100, foot: 0, arm: WIDE }
+const SNATCH_POWER = { torso: -44, head: -66, uarm: 118.3, farm: 118.3, thigh: 53, shin: 92, foot: 0, arm: WIDE }
+const SNATCH_EXTENSION = { torso: -88, head: -84, uarm: 87, farm: 87, thigh: 88, shin: 92, foot: 38, arm: WIDE }
 // Hand (Stange) nach Weg statt nach Armwinkeln: hx/hy = Hand relativ zur Schulter (siehe joints in engine.js)
 const handNow = (pose) => { const j = joints(pose); return { ...pose, hx: j.wrist[0] - j.shoulder[0], hy: j.wrist[1] - j.shoulder[1] } }
-const handNearChest = (pose, dx, dy) => ({ ...pose, hx: dx, hy: dy })
-// Bar-Path nach Referenzvideo (Seitenansicht 30.11.): die Stange bleibt beim Hochziehen eng am Körper (Oberschenkel, Bauch, Brust), die Ellbogen beugen,
-// der Körper geht schon nach unten; erst über Brust-/Kopfhöhe streckt sich der Arm über dem Kopf, der Athlet springt darunter und fängt tief.
-const SNATCH_PULL = handNearChest({ torso: -88, head: -82, uarm: 0, farm: 0, thigh: 70, shin: 100, foot: 20 }, 0.32, 0.12)
-const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
+// Hochziehen: Oberkörper zurückgelehnt (die Schulter geht nach hinten, der Ellbogen muss kaum beugen), Stange eng am Körper auf Brusthöhe
+const SNATCH_PULL = { torso: -106, head: -98, uarm: 0, farm: 0, thigh: 80, shin: 96, foot: 28, arm: WIDE, hx: 0.5, hy: 0.3 }
+// im Sprung: Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
+const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, shin: 138, foot: 0, lift: 0.22, arm: WIDE }
+const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0, arm: WIDE }
+const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0, arm: WIDE }
+const SNATCH_LOWER = { torso: -88, head: -80, uarm: 90, farm: 90, thigh: 86, shin: 93, foot: 0, arm: WIDE }
+const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, SNATCH_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
 const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.hx) ? k : handNow(k)))
 // relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
 const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.55, 0.4, 0.35, 1, 1, 1, 1]
