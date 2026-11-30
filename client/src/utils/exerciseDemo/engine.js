@@ -47,10 +47,10 @@ function armTo(S, T, k = 1) {
 
 /**
  * Gelenkpositionen einer Haltung (Hüfte im Ursprung).
- * Hat die Haltung hx/hy (Hand relativ zur Schulter, Einheiten), wird der Arm daraus berechnet (uarm/farm entfallen): die Hand läuft
- * zwischen zwei Haltungen auf einer Geraden zur Schulter statt auf einem Bogen um den Ellbogen (kein Hochcurlen), der Ellbogen folgt.
- * Mit ha/hr (Winkel in Grad und Abstand von der Schulter) läuft die Hand auf einem Kreisbogen um die Schulter: der Abstand bleibt gleich,
- * die Arme bleiben gestreckt (Snatch: Arme sollen an keiner Stelle beugen).
+ * Hat die Haltung ha/hr (Winkel in Grad und Abstand der Hand von der Schulter), wird der Arm daraus berechnet (uarm/farm entfallen): die Hand läuft
+ * zwischen zwei Haltungen auf einem Kreisbogen um die Schulter, der Abstand bleibt gleich, die Arme bleiben gestreckt (Snatch: Beugen ist an keiner
+ * Stelle gewollt). Der Ellbogen beugt nur zum Oberarm hin (nie überstreckt). Hinweis: ha wird linear interpoliert ohne Umbruch bei ±180°; aufeinanderfolgende
+ * Haltungen dürfen sich um höchstens 180° unterscheiden (Test).
  */
 export function joints(pose) {
   const hip = [0, 0]
@@ -63,11 +63,8 @@ export function joints(pose) {
   const k = Number.isFinite(pose.arm) ? pose.arm : 1
   let uarm = pose.uarm
   let farm = pose.farm
-  const polar = Number.isFinite(pose.ha) && Number.isFinite(pose.hr)
-  if (polar || (Number.isFinite(pose.hx) && Number.isFinite(pose.hy))) {
-    const hx = polar ? pose.hr * Math.cos(rad(pose.ha)) : pose.hx
-    const hy = polar ? pose.hr * Math.sin(rad(pose.ha)) : pose.hy
-    const arm = armTo(shoulder, [shoulder[0] + hx, shoulder[1] + hy], k)
+  if (Number.isFinite(pose.ha) && Number.isFinite(pose.hr)) {
+    const arm = armTo(shoulder, [shoulder[0] + pose.hr * Math.cos(rad(pose.ha)), shoulder[1] + pose.hr * Math.sin(rad(pose.ha))], k)
     uarm = arm.uarm
     farm = arm.farm
   }
@@ -90,13 +87,10 @@ export function mixPose(a, b, t) {
   if (la || lb) out.lift = la + (lb - la) * t
   // Optional: Armlängenfaktor (arm)
   if (Number.isFinite(a.arm) && Number.isFinite(b.arm)) out.arm = a.arm + (b.arm - a.arm) * t
-  // Optional: Handziel (hx, hy, relativ zur Schulter) statt Armwinkel, siehe joints()
+  // Optional: Handziel (ha, hr) statt Armwinkel, siehe joints()
   if (Number.isFinite(a.ha) && Number.isFinite(b.ha)) {
     out.ha = a.ha + (b.ha - a.ha) * t
     out.hr = a.hr + (b.hr - a.hr) * t
-  } else if (Number.isFinite(a.hx) && Number.isFinite(b.hx)) {
-    out.hx = a.hx + (b.hx - a.hx) * t
-    out.hy = a.hy + (b.hy - a.hy) * t
   }
   return out
 }
@@ -132,7 +126,8 @@ function smoothValue(values, i, f, stops) {
  */
 export function keyPositions(demo) {
   const n = demo.keys.length
-  const w = Array.isArray(demo.keyTimes) && demo.keyTimes.length === n - 1 ? demo.keyTimes : null
+  // nur gültige Dauern (Länge passt, alle > 0); sonst gleichmäßig. Ein Test prüft, dass jede Demo mit keyTimes gültige hat.
+  const w = Array.isArray(demo.keyTimes) && demo.keyTimes.length === n - 1 && demo.keyTimes.every((x) => Number.isFinite(x) && x > 0) ? demo.keyTimes : null
   if (!w) return Array.from({ length: n }, (_, i) => (n === 1 ? 0 : i / (n - 1)))
   const sum = w.reduce((a, b) => a + b, 0)
   const out = [0]
@@ -150,7 +145,9 @@ function tangentUneven(values, pos, i, stops, flow = 0) {
   const d0 = (values[i] - values[i - 1]) / h0
   const d1 = (values[i + 1] - values[i]) / h1
   // flow (0..1): an Richtungswechseln (Umkehrpunkt einer Haltung) bleibt ein Teil der Bewegung erhalten statt Stillstand: das Gelenk läuft weich durch
-  if (d0 * d1 <= 0) return flow ? flow * ((h1 * d0 + h0 * d1) / (h0 + h1)) : 0
+  // ein ruhender Schritt (Steigung 0) bleibt ruhend: nur bei echter Umkehr (d0 * d1 < 0) läuft das Gelenk durch
+  if (Math.abs(d0) < 1e-9 || Math.abs(d1) < 1e-9) return 0
+  if (d0 * d1 < 0) return flow ? flow * ((h1 * d0 + h0 * d1) / (h0 + h1)) : 0
   const w0 = 2 * h1 + h0
   const w1 = h1 + 2 * h0
   return (w0 + w1) / (w0 / d0 + w1 / d1)
@@ -203,9 +200,6 @@ export function poseAt(keys, t, smooth = false, stops = null, pos = null, flow =
   if (keys.every((p) => Number.isFinite(p.ha))) {
     out.ha = sm(keys.map((p) => p.ha))
     out.hr = sm(keys.map((p) => p.hr))
-  } else if (keys.every((p) => Number.isFinite(p.hx))) {
-    out.hx = sm(keys.map((p) => p.hx))
-    out.hy = sm(keys.map((p) => p.hy))
   }
   const lifts = keys.map((p) => p.lift || 0)
   if (lifts.some(Boolean)) out.lift = Math.max(0, sm(lifts))
@@ -275,7 +269,7 @@ export function layout(demo) {
     if (pose.spread) {
       const base = joints(pose)[anchor]
       const far = joints({ ...pose, thigh: pose.thigh + pose.spread, shin: pose.shin + pose.spread, foot: pose.foot + pose.spread })
-      points.push(...['knee', 'ankle', 'toe'].map((k) => [far[k][0] - base[0], far[k][1] - base[1]]))
+      points.push(...['knee', 'ankle', 'toe'].map((k) => [far[k][0] - base[0], far[k][1] - base[1] - (pose.lift || 0)]))
     }
     // Hantel: die Scheibe sitzt am Handgelenk und gehört in die Zeichenfläche
     if (demo.props?.barbell) {
@@ -347,7 +341,7 @@ export function buildFrame(demo, lay, t, holding = false) {
   if (pose.spread) {
     const spreadJoints = joints({ ...pose, thigh: pose.thigh + pose.spread, shin: pose.shin + pose.spread, foot: pose.foot + pose.spread })
     const base = joints(pose)[anchor]
-    legSrc = Object.fromEntries(Object.entries(spreadJoints).map(([k, p]) => [k, toPx([p[0] - base[0], p[1] - base[1]], lay)]))
+    legSrc = Object.fromEntries(Object.entries(spreadJoints).map(([k, p]) => [k, toPx([p[0] - base[0], p[1] - base[1] - (pose.lift || 0)], lay)]))
   }
   far.push(...[['hip', 'knee'], ['knee', 'ankle'], ['ankle', 'toe']].map(([a, b]) => farLine(a, b, legSrc)))
   const scene = { lines: [], rects: [], circles: [] }

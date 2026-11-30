@@ -92,7 +92,7 @@ const SNATCH_PULL = (() => {
   const j = joints(body)
   const dx = -0.12 - (j.shoulder[0] - j.toe[0]) // Stange 0,12 hinter den Zehen
   const hr = 1.235
-  return { ...body, ha: (Math.atan2(Math.sqrt(hr * hr - dx * dx), dx) * 180) / Math.PI, hr }
+  return { ...body, ha: (Math.atan2(Math.sqrt(Math.max(0, hr * hr - dx * dx)), dx) * 180) / Math.PI, hr }
 })()
 // im Sprung (Bild 6): Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
 const SNATCH_JUMP = { torso: -78, head: -84, uarm: -91, farm: -91, thigh: 8, shin: 136, foot: 0, lift: 0.22, arm: WIDE }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '@/data/default-exercises.json'
 import { EXERCISE_DEMOS, findExerciseDemo } from '../demos'
-import { jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt, timelineAt, keyPositions } from '../engine'
+import { joints, jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt, timelineAt, keyPositions } from '../engine'
 
 const byId = new Map(catalog.map((e) => [e.id, e]))
 const demo = (id) => EXERCISE_DEMOS.find((d) => d.id === id)
@@ -577,6 +577,45 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(w[0]).toBeGreaterThan(ankle[0])
     expect(w[0]).toBeLessThan(toe[0])
     expect(Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1])).toBeGreaterThan(1.95)
+  })
+
+  it('Review: Handziel, Zeitschritte und ruhende Gelenke sind gültig', () => {
+    // alle Haltungen mit Handziel haben endliche ha/hr, aufeinanderfolgende ha unterscheiden sich um höchstens 180° (kein Umbruch bei ±180°)
+    for (const d of EXERCISE_DEMOS.filter((x) => x.keys.some((k) => k.ha !== undefined))) {
+      d.keys.forEach((k, i) => {
+        expect(Number.isFinite(k.ha) && Number.isFinite(k.hr), `${d.name_en} Haltung ${i}`).toBe(true)
+        if (i > 0) expect(Math.abs(k.ha - d.keys[i - 1].ha), `${d.name_en} Haltung ${i}`).toBeLessThanOrEqual(180)
+      })
+    }
+    // keyTimes: passende Länge und nur Werte > 0 (sonst fiele die Zeitachse stillschweigend auf gleichmäßig zurück)
+    for (const d of EXERCISE_DEMOS.filter((x) => x.keyTimes)) {
+      expect(d.keyTimes, d.name_en).toHaveLength(d.keys.length - 1)
+      expect(d.keyTimes.every((x) => Number.isFinite(x) && x > 0), d.name_en).toBe(true)
+      expect(keyPositions(d).at(-1)).toBe(1)
+    }
+    // Gegenprobe: ungültige Dauer (0) wird nicht verwendet, kein NaN
+    const bad = { ...sn(), keyTimes: sn().keyTimes.map((x, i) => (i === 3 ? 0 : x)) }
+    expect(keyPositions(bad).every(Number.isFinite)).toBe(true)
+    // ein ruhendes Gelenk (Fuß 0, 0, dann 38) bewegt sich nicht vor seinem Schritt: nie unter 0 (kein Vorschwingen), Sprunghöhe nie negativ
+    let minFoot = 9
+    let minLift = 9
+    for (let i = 0; i <= 800; i++) {
+      const p = poseAt(sn().keys, i / 800, true, sn().stops, keyPositions(sn()), sn().flow)
+      minFoot = Math.min(minFoot, p.foot)
+      minLift = Math.min(minLift, p.lift || 0)
+    }
+    expect(minFoot).toBeGreaterThanOrEqual(-1e-6)
+    expect(minLift).toBeGreaterThanOrEqual(0)
+  })
+
+  it('Review: die Armwinkel der Haltungen bleiben erhalten, wenn die Hand als Weg (ha/hr) berechnet wird', () => {
+    // handNow rechnet aus den Armwinkeln ein Handziel; das Ergebnis darf davon nur wenig abweichen (außer Bild 5, dort ist das Handziel vorgegeben)
+    sn().keys.forEach((k, i) => {
+      if (i === K.PULL) return
+      const authored = joints({ ...k, ha: undefined, hr: undefined })
+      const built = joints(k)
+      expect(Math.hypot(authored.wrist[0] - built.wrist[0], authored.wrist[1] - built.wrist[1]), `Haltung ${i}`).toBeLessThan(0.05)
+    })
   })
 
   it('Start (Jimmy 30.11.): Knie deutlich vor den Zehen, Schultern deutlich vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte', () => {
