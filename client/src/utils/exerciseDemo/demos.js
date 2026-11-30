@@ -58,7 +58,7 @@ const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d
 // Schlüsselhaltungen nach der Bewegungsbeschreibung: Setup (Hüfte etwas höher als die Knie, Rücken flach, Schultern vor der Stange),
 // erster Zug (Rückenwinkel gleich, Hüfte und Schultern steigen zusammen, Arme gestreckt), Power Position, Streckung auf den Fußballen
 // (Arme noch gestreckt), Arme beugen, Untertauchen und Fangen (Stange liegt schon auf den Schultern, Oberkörper leicht nach vorn), Aufstehen, Ablegen.
-const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 18, shin: 112, foot: 0 }
+const CLEAN_SETUP = { torso: -34, head: -48, uarm: 93.4, farm: 93.4, thigh: 7, shin: 109, foot: 0 }
 const CLEAN_FIRST_PULL = { torso: -34, head: -48, uarm: 94.1, farm: 94.1, thigh: 37, shin: 100, foot: 0 }
 const CLEAN_POWER = { torso: -49, head: -66, uarm: 102.3, farm: 102.3, thigh: 51, shin: 94, foot: 0 }
 const CLEAN_EXTENSION = { torso: -92, head: -84, uarm: 84.4, farm: 84.4, thigh: 95, shin: 92, foot: 38 }
@@ -73,8 +73,9 @@ const CLEAN_LOWER = { torso: -88, head: -80, uarm: 88.4, farm: 68.3, thigh: 86, 
 // Zug am Bein entlang (Stange hat Kontakt), Oberkörper beim Hochziehen leicht zurückgelehnt, dann Sprung unter die Hantel und Fangen mit gestreckten
 // Armen in der tiefen Überkopf-Hocke (Stange über dem Mittelfuß), Aufstehen (1 s Pause), Ablegen. Kopf neutral nach vorn (Referenzvideos 29./30.11.).
 const WIDE = 0.86
-const SNATCH_SETUP = { torso: -34, head: -62, uarm: 90.3, farm: 90.3, thigh: 4, shin: 106, foot: 0, arm: WIDE }
-const SNATCH_FIRST_PULL = { torso: -34, head: -62, uarm: 90.1, farm: 90.1, thigh: 27, shin: 100, foot: 0, arm: WIDE }
+// Start (Jimmy 30.11.): Knie 0,22 vor den Zehen, Schultern deutlich (0,21) vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte (48 %)
+const SNATCH_SETUP = { torso: -33, head: -54, uarm: 99.6, farm: 99.6, thigh: 3, shin: 125, foot: 0, arm: WIDE }
+const SNATCH_FIRST_PULL = { torso: -33, head: -56, uarm: 91.8, farm: 91.8, thigh: 31, shin: 99, foot: 0, arm: WIDE }
 // Ab oberhalb der Kniescheibe (Jimmy 30.11.): die Stange wandert nicht zur Hüfte, sondern die Hüfte schiebt sich unter die Stange (Kontakt am Oberschenkel bleibt),
 // die Knie gehen dabei nach vorn (bis 0,10 vor die Zehen); Stange steigt nahe senkrecht, Arme bleiben gestreckt (Armfaktor, Schulter vor der Stange).
 const SNATCH_HIP_A = { torso: -44, head: -62, uarm: 91.2, farm: 91.2, thigh: 30, shin: 105, foot: 0, arm: WIDE }

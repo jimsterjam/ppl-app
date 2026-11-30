@@ -247,7 +247,7 @@ function relativeToAnchor(pose, anchor) {
 }
 
 /** Radius der Hantelscheibe in Einheiten (Hantel folgt dem Handgelenk, props.barbell). */
-export const PLATE_RADIUS = 0.5
+export const PLATE_RADIUS = 0.33
 /** Höhe der Kiste (Einheiten) bei Hang-Übungen mit Einstiegskiste. */
 export const BOX_HEIGHT = 0.5
 export const BOX_HALF_WIDTH = 0.55

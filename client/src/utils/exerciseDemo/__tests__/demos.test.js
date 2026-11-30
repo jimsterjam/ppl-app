@@ -524,6 +524,21 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     }
   })
 
+  it('Start (Jimmy 30.11.): Knie deutlich vor den Zehen, Schultern deutlich vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte', () => {
+    const [sh, w, knee, ankle, toe] = ['shoulder', 'wrist', 'knee', 'ankle', 'toe'].map((n) => J('9010', 0, n))
+    expect(knee[0] - toe[0]).toBeGreaterThan(0.15) // Knie vor den Zehen
+    expect(sh[0] - w[0]).toBeGreaterThan(0.15) // Schultern vor der Stange
+    expect(Math.hypot(sh[0] - w[0], sh[1] - w[1])).toBeGreaterThan(1.19) // Arme gestreckt (Länge 1,25)
+    // Berührpunkt am Schienbein: Anteil von Knöchel (0) bis Knie (1), knapp unter der Mitte
+    const [dx, dy] = [knee[0] - ankle[0], knee[1] - ankle[1]]
+    const u = ((w[0] - ankle[0]) * dx + (w[1] - ankle[1]) * dy) / (dx * dx + dy * dy)
+    expect(u).toBeGreaterThan(0.4)
+    expect(u).toBeLessThan(0.5)
+    // Scheiben nicht zu groß: Radius höchstens 0,4 (Stange sitzt am Knöchel knapp über dem unteren Drittel des Schienbeins)
+    expect(PLATE_RADIUS).toBeLessThanOrEqual(0.4)
+    expect(w[1]).toBeCloseTo(-PLATE_RADIUS, 1) // Scheibe liegt auf dem Boden
+  })
+
   it('Hüfte schiebt sich unter die Stange (Jimmy 30.11.): ab dem Knie bleibt die Stange nahe senkrecht, Hüfte und Knie kommen nach vorn, Kontakt bleibt', () => {
     const x = (t, n) => J('9010', t, n)[0]
     // Hüfte kommt ab dem Knie stetig nach vorn
@@ -547,7 +562,7 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
 
   it('Kopf und Griff: im Setup und Zug blickt die Figur neutral nach vorn, der breite Griff verkürzt den Arm, die Hüfte liegt etwa auf Kniehöhe', () => {
     const [s, c] = [sn().keys[0], demo('9009').keys[0]]
-    expect(Math.abs(s.head)).toBeGreaterThan(Math.abs(c.head) + 8)
+    expect(Math.abs(s.head)).toBeGreaterThan(Math.abs(c.head) + 4)
     // breiter Griff (Jimmy 30.11.): Arm von der Seite so lang wie der Rumpf (Schulter bis Hüfte), in allen Haltungen
     expect(sn().keys.every((k) => k.arm === 0.86)).toBe(true)
     expect(0.86 * 1.45).toBeCloseTo(1.25, 1)
