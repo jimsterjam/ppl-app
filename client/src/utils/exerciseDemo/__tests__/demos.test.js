@@ -512,7 +512,7 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
   const pos = () => keyPositions(sn())
   const at = (i) => pos()[i]
   const len = (t) => { const [s, w] = [J('9010', t, 'shoulder'), J('9010', t, 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
-  const K = { SETUP: 0, EXT: 3, JUMP: 4, CATCH: 5, STAND: 6 }
+  const K = { SETUP: 0, EXT: 3, PULL: 4, JUMP: 5, CATCH: 6, STAND: 7 }
 
   it('Zug wie beim Clean: Stange liegt am Boden und wird an Schienbein, Knie und Oberschenkel entlang geführt (Kontakt, vor dem Bein)', () => {
     expect(J('9010', 0, 'wrist')[1]).toBeCloseTo(-PLATE_RADIUS, 1)
@@ -546,31 +546,36 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(peakT).toBeGreaterThan(at(K.EXT))
     expect(peakT).toBeLessThanOrEqual(at(K.CATCH))
     expect(y(at(K.JUMP))).toBeLessThan(y(at(K.CATCH)) - 0.2) // höchster Punkt über dem Fangpunkt
-    expect(sn().keys.length).toBe(10) // keine Zwischenhaltung zwischen Streckung und Sprung: sie ließ die Hand stocken (Jimmy 29.11.)
+  })
+
+  it('Bar-Path (Referenzvideo 30.11.): nach der Hüfte steigt die Stange eng am Körper hoch (nicht im Bogen nach vorn), Spitze über dem Fangpunkt, dann Fangen', () => {
+    // vom Oberschenkel bis zum Sprung bleibt die Hand dicht an der Körperlinie (Schulter): nie weiter als 0,6 vor und 0,6 hinter der Schulter
+    for (let i = 0; i <= 400; i++) {
+      const t = at(K.EXT) + ((at(K.JUMP) - at(K.EXT)) * i) / 400
+      const [w, sh] = [J('9010', t, 'wrist'), J('9010', t, 'shoulder')]
+      expect(w[0] - sh[0], `t=${t.toFixed(3)} Hand vor der Schulter`).toBeLessThan(0.6)
+      expect(w[0] - sh[0], `t=${t.toFixed(3)} Hand hinter der Schulter`).toBeGreaterThan(-0.6)
+      expect(w[0], `t=${t.toFixed(3)} Stange nicht vor den Zehen`).toBeLessThan(0.1)
+    }
+    // Zug nach oben: Ellbogen gebeugt (Hand nah an der Schulter) bei noch aufrechtem Körper, die Stange auf Brusthöhe oder höher
+    const pull = (n) => J('9010', at(K.PULL), n)
+    expect(Math.hypot(pull('wrist')[0] - pull('shoulder')[0], pull('wrist')[1] - pull('shoulder')[1])).toBeLessThan(0.6)
+    expect(pull('wrist')[1]).toBeLessThan(J('9010', at(K.EXT), 'wrist')[1] - 0.8) // Stange deutlich höher als an der Hüfte
   })
 
   it('Fließend: zwischen Streckung und Fangen gibt es keinen Ruck in der Handbewegung (Beschleunigung der Stange begrenzt)', () => {
-    const maxAcc = (demoObj) => {
-      const pp = keyPositions(demoObj)
-      const [a, b] = [pp[K.EXT], pp[K.CATCH + (demoObj.keys.length - sn().keys.length)]]
-      const N = 400
-      const dt = (b - a) / N
-      let prev = null
-      let m = 0
-      for (let i = 0; i <= N; i++) {
-        const w = jointUnits(demoObj, a + dt * i, 'wrist')
-        const v = prev ? [(w[0] - prev.w[0]) / dt, (w[1] - prev.w[1]) / dt] : null
-        if (v && prev.v) m = Math.max(m, Math.hypot(v[0] - prev.v[0], v[1] - prev.v[1]) / dt)
-        prev = { w, v }
-      }
-      return m
+    const [a, b] = [at(K.EXT), at(K.CATCH)]
+    const N = 400
+    const dt = (b - a) / N
+    let prev = null
+    let m = 0
+    for (let i = 0; i <= N; i++) {
+      const w = jointUnits(sn(), a + dt * i, 'wrist')
+      const v = prev ? [(w[0] - prev.w[0]) / dt, (w[1] - prev.w[1]) / dt] : null
+      if (v && prev.v) m = Math.max(m, Math.hypot(v[0] - prev.v[0], v[1] - prev.v[1]) / dt)
+      prev = { w, v }
     }
-    expect(maxAcc(sn())).toBeLessThan(4000)
-    // Gegenprobe: mit einer Zwischenhaltung mit gebeugtem Ellbogen (frühere Fassung) stockt die Hand deutlich stärker
-    const waypoint = { torso: -84, head: -82, uarm: 10, farm: -110, thigh: 40, shin: 118, foot: 0 }
-    const keys = [...sn().keys.slice(0, K.JUMP), waypoint, ...sn().keys.slice(K.JUMP)]
-    const kt = [...sn().keyTimes.slice(0, K.EXT), 0.55, 0.4, ...sn().keyTimes.slice(K.EXT + 1)]
-    expect(maxAcc({ ...sn(), keys, keyTimes: kt })).toBeGreaterThan(maxAcc(sn()) * 1.3)
+    expect(m).toBeLessThan(4000)
   })
 
   it('Sprung: im Sprung sind die Füße kurz in der Luft, sonst immer am Boden; Fangen und Zug am Boden', () => {
@@ -635,8 +640,10 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180
     for (let i = 0; i <= 600; i++) {
       const t = i / 600
+      const [sh, el, w] = ['shoulder', 'elbow', 'wrist'].map((n) => J('9010', t, n))
+      const ang = (p, q) => (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI
+      expect(wrap(ang(el, w) - ang(sh, el)), `t=${t}`).toBeLessThanOrEqual(2) // Beugung negativ, nie überstreckt
       const p = poseAt(sn().keys, t, true, sn().stops, pos())
-      expect(wrap(p.farm - p.uarm), `t=${t}`).toBeLessThanOrEqual(2)
       expect(len(t), `t=${t}`).toBeLessThanOrEqual(1.46)
       expect(J('9010', t, 'wrist')[1] + PLATE_RADIUS, `t=${t}`).toBeLessThanOrEqual(0.03 - (p.lift || 0))
     }

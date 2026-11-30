@@ -1,4 +1,4 @@
-import { keyPositions } from './engine.js'
+import { keyPositions, joints } from './engine.js'
 
 // Haltungen der Strichfiguren-Demos (siehe engine.js). Nur für Übungen OHNE Foto/Video im Katalog; Schlüssel ist die Katalog-ID.
 // Aufbau einer Demo:
@@ -80,14 +80,19 @@ const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, sh
 const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0 }
 const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0 }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 94, farm: 94, thigh: 86, shin: 93, foot: 0 }
-const SNATCH_KEYS = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
-// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger.
-// Zwischen Streckung und Fangen gibt es bewusst keine Zwischenhaltung (Jimmy 29.11.: darf nichts abgehackt sein): die Arme bleiben gestreckt und
-// schwingen in einer einzigen Bewegung nach oben, der Körper geht gleichzeitig nach unten. Jede Zwischenhaltung mit gebeugtem Ellbogen ließ die Hand stocken.
-const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.9, 0.35, 1, 1, 1, 1]
+// Hand (Stange) nach Weg statt nach Armwinkeln: hx/hy = Hand relativ zur Schulter (siehe joints in engine.js)
+const handNow = (pose) => { const j = joints(pose); return { ...pose, hx: j.wrist[0] - j.shoulder[0], hy: j.wrist[1] - j.shoulder[1] } }
+const handNearChest = (pose, dx, dy) => ({ ...pose, hx: dx, hy: dy })
+// Bar-Path nach Referenzvideo (Seitenansicht 30.11.): die Stange bleibt beim Hochziehen eng am Körper (Oberschenkel, Bauch, Brust), die Ellbogen beugen,
+// der Körper geht schon nach unten; erst über Brust-/Kopfhöhe streckt sich der Arm über dem Kopf, der Athlet springt darunter und fängt tief.
+const SNATCH_PULL = handNearChest({ torso: -88, head: -82, uarm: 0, farm: 0, thigh: 70, shin: 100, foot: 20 }, 0.32, 0.12)
+const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, CLEAN_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
+const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.hx) ? k : handNow(k)))
+// relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
+const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.55, 0.4, 0.35, 1, 1, 1, 1]
 const SNATCH_POS = keyPositions({ keys: SNATCH_KEYS, keyTimes: SNATCH_KEY_TIMES })
-const SNATCH_CATCH_INDEX = SNATCH_KEYS.indexOf(SNATCH_CATCH) // Ruhebild/Standbild
-const SNATCH_STAND_INDEX = SNATCH_KEYS.indexOf(SNATCH_STAND) // 1 s Pause oben
+const SNATCH_CATCH_INDEX = SNATCH_RAW.indexOf(SNATCH_CATCH) // Ruhebild/Standbild
+const SNATCH_STAND_INDEX = SNATCH_RAW.indexOf(SNATCH_STAND) // 1 s Pause oben
 const SNATCH_STAND_T = SNATCH_POS[SNATCH_STAND_INDEX]
 
 const CLEAN_KEYS = [CLEAN_SETUP, CLEAN_FIRST_PULL, CLEAN_POWER, CLEAN_EXTENSION, CLEAN_PULL_UNDER, CLEAN_CATCH, CLEAN_STAND, CLEAN_LOWER, CLEAN_FIRST_PULL, CLEAN_SETUP]

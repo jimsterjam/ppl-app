@@ -17,16 +17,53 @@ const rad = (deg) => (deg * Math.PI) / 180
 const step = (p, len, deg) => [p[0] + len * Math.cos(rad(deg)), p[1] + len * Math.sin(rad(deg))]
 const ease = (x) => x * x * (3 - 2 * x)
 
-/** Gelenkpositionen einer Haltung (Hüfte im Ursprung). */
+/**
+ * Zwei-Segment-Arm von der Schulter S zum Ziel T: Ellbogen so, dass der Unterarm nur zum Oberarm hin beugt (nie überstreckt).
+ * Ist T weiter weg als beide Segmente lang sind, streckt sich der Arm in Richtung T (Hand erreicht T nicht ganz).
+ */
+function armTo(S, T) {
+  const dx = T[0] - S[0]
+  const dy = T[1] - S[1]
+  const reach = LIMB.uarm + LIMB.farm
+  const dist = Math.min(Math.hypot(dx, dy), reach - 1e-6)
+  const base = Math.atan2(dy, dx)
+  if (dist < 1e-6) return { uarm: 0, farm: 0 }
+  const cosPhi = (LIMB.uarm * LIMB.uarm + dist * dist - LIMB.farm * LIMB.farm) / (2 * LIMB.uarm * dist)
+  const phi = Math.acos(Math.max(-1, Math.min(1, cosPhi)))
+  let best = null
+  for (const sign of [1, -1]) {
+    const ua = base + sign * phi
+    const E = [S[0] + LIMB.uarm * Math.cos(ua), S[1] + LIMB.uarm * Math.sin(ua)]
+    const W = [S[0] + dist * Math.cos(base), S[1] + dist * Math.sin(base)]
+    const fa = Math.atan2(W[1] - E[1], W[0] - E[0])
+    let flex = (fa - ua) * (180 / Math.PI)
+    flex = ((((flex + 180) % 360) + 360) % 360) - 180 // -180..180, negativ = Beugung
+    if (flex <= 1e-6 && (!best || flex < best.flex)) best = { uarm: ua * (180 / Math.PI), farm: fa * (180 / Math.PI), flex }
+  }
+  return best || { uarm: base * (180 / Math.PI), farm: base * (180 / Math.PI) }
+}
+
+/**
+ * Gelenkpositionen einer Haltung (Hüfte im Ursprung).
+ * Hat die Haltung hx/hy (Hand relativ zur Schulter, Einheiten), wird der Arm daraus berechnet (uarm/farm entfallen): die Hand läuft
+ * zwischen zwei Haltungen auf einer Geraden zur Schulter statt auf einem Bogen um den Ellbogen (kein Hochcurlen), der Ellbogen folgt.
+ */
 export function joints(pose) {
   const hip = [0, 0]
   const shoulder = step(hip, LIMB.torso, pose.torso)
   const head = step(shoulder, LIMB.head, pose.head)
-  const elbow = step(shoulder, LIMB.uarm, pose.uarm)
-  const wrist = step(elbow, LIMB.farm, pose.farm)
   const knee = step(hip, LIMB.thigh, pose.thigh)
   const ankle = step(knee, LIMB.shin, pose.shin)
   const toe = step(ankle, LIMB.foot, pose.foot)
+  let uarm = pose.uarm
+  let farm = pose.farm
+  if (Number.isFinite(pose.hx) && Number.isFinite(pose.hy)) {
+    const arm = armTo(shoulder, [shoulder[0] + pose.hx, shoulder[1] + pose.hy])
+    uarm = arm.uarm
+    farm = arm.farm
+  }
+  const elbow = step(shoulder, LIMB.uarm, uarm)
+  const wrist = step(elbow, LIMB.farm, farm)
   return { hip, shoulder, head, elbow, wrist, knee, ankle, toe }
 }
 
@@ -42,6 +79,11 @@ export function mixPose(a, b, t) {
   const la = a.lift || 0
   const lb = b.lift || 0
   if (la || lb) out.lift = la + (lb - la) * t
+  // Optional: Handziel (hx, hy, relativ zur Schulter) statt Armwinkel, siehe joints()
+  if (Number.isFinite(a.hx) && Number.isFinite(b.hx)) {
+    out.hx = a.hx + (b.hx - a.hx) * t
+    out.hy = a.hy + (b.hy - a.hy) * t
+  }
   return out
 }
 
@@ -141,6 +183,10 @@ export function poseAt(keys, t, smooth = false, stops = null, pos = null) {
   out.farm = out.uarm + sm(keys.map((p) => p.farm - p.uarm))
   const spreads = keys.map((p) => p.spread || 0)
   if (spreads.some(Boolean)) out.spread = sm(spreads)
+  if (keys.every((p) => Number.isFinite(p.hx))) {
+    out.hx = sm(keys.map((p) => p.hx))
+    out.hy = sm(keys.map((p) => p.hy))
+  }
   const lifts = keys.map((p) => p.lift || 0)
   if (lifts.some(Boolean)) out.lift = Math.max(0, sm(lifts))
   return out
