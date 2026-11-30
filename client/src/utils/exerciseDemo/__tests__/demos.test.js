@@ -524,6 +524,43 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     }
   })
 
+  it('Fließend über den ganzen Ablauf (Jimmy 30.11.): keine Wackelbewegungen im Oberkörper, Geschwindigkeit schwillt stetig an und ab', () => {
+    const d = sn()
+    // Oberkörper richtet sich vom ersten Zug bis zur Streckung stetig auf (kein Hin und Her wie -44, -37, -44)
+    const torso = d.keys.slice(K.FP, K.EXT + 1).map((k) => k.torso)
+    for (let i = 1; i < torso.length; i++) expect(torso[i], `Haltung ${K.FP + i}`).toBeLessThanOrEqual(torso[i - 1])
+    // Beschleunigung der Gelenke über den ganzen Zyklus begrenzt (Einheiten pro s²), Messung in 20-ms-Schritten
+    const total = d.phases.reduce((a, p) => a + p.d, 0)
+    const dt = 0.02
+    const limits = { wrist: 60, hip: 35, head: 45, shoulder: 45 }
+    for (const [n, limit] of Object.entries(limits)) {
+      let prev = null
+      let max = 0
+      for (let i = 0; i <= Math.floor(total / dt); i++) {
+        const { t } = timelineAt(d.phases, i * dt)
+        const p = jointUnits(d, t, n)
+        const v = prev ? Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1]) / dt : null
+        if (v !== null && prev.v !== null) max = Math.max(max, Math.abs(v - prev.v) / dt)
+        prev = { p, v }
+      }
+      expect(max, `${n}: größte Beschleunigung`).toBeLessThan(limit)
+    }
+    // Gegenprobe: ohne die Dehnung der Zeitschritte (alle Schritte gleich lang) ist die größte Beschleunigung des Kopfes mindestens 25 % höher
+    const uniform = { ...d, keyTimes: d.keys.slice(1).map(() => 1), flow: 0 }
+    const peak = (demoObj) => {
+      let prev = null
+      let max = 0
+      for (let i = 0; i <= Math.floor(total / dt); i++) {
+        const p = jointUnits(demoObj, timelineAt(demoObj.phases, i * dt).t, 'head')
+        const v = prev ? Math.hypot(p[0] - prev.p[0], p[1] - prev.p[1]) / dt : null
+        if (v !== null && prev.v !== null) max = Math.max(max, Math.abs(v - prev.v) / dt)
+        prev = { p, v }
+      }
+      return max
+    }
+    expect(peak(d)).toBeLessThan(peak(uniform) * 0.8)
+  })
+
   it('Start (Jimmy 30.11.): Knie deutlich vor den Zehen, Schultern deutlich vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte', () => {
     const [sh, w, knee, ankle, toe] = ['shoulder', 'wrist', 'knee', 'ankle', 'toe'].map((n) => J('9010', 0, n))
     expect(knee[0] - toe[0]).toBeGreaterThan(0.15) // Knie vor den Zehen

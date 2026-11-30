@@ -142,23 +142,24 @@ export function keyPositions(demo) {
 }
 
 /** Steigung bei ungleichen Schrittweiten (Fritsch-Butland: nie Überschwingen); Richtungswechsel und Stopp-Haltungen: 0. */
-function tangentUneven(values, pos, i, stops) {
+function tangentUneven(values, pos, i, stops, flow = 0) {
   const n = values.length
   if (i === 0 || i === n - 1 || (stops && stops.includes(i))) return 0
   const h0 = pos[i] - pos[i - 1]
   const h1 = pos[i + 1] - pos[i]
   const d0 = (values[i] - values[i - 1]) / h0
   const d1 = (values[i + 1] - values[i]) / h1
-  if (d0 * d1 <= 0) return 0
+  // flow (0..1): an Richtungswechseln (Umkehrpunkt einer Haltung) bleibt ein Teil der Bewegung erhalten statt Stillstand: das Gelenk läuft weich durch
+  if (d0 * d1 <= 0) return flow ? flow * ((h1 * d0 + h0 * d1) / (h0 + h1)) : 0
   const w0 = 2 * h1 + h0
   const w1 = h1 + 2 * h0
   return (w0 + w1) / (w0 / d0 + w1 / d1)
 }
 
-function smoothUneven(values, pos, i, f, stops) {
+function smoothUneven(values, pos, i, f, stops, flow = 0) {
   const h = pos[i + 1] - pos[i]
-  const ma = tangentUneven(values, pos, i, stops)
-  const mb = tangentUneven(values, pos, i + 1, stops)
+  const ma = tangentUneven(values, pos, i, stops, flow)
+  const mb = tangentUneven(values, pos, i + 1, stops, flow)
   const f2 = f * f
   const f3 = f2 * f
   return (2 * f3 - 3 * f2 + 1) * values[i] + (f3 - 2 * f2 + f) * h * ma + (-2 * f3 + 3 * f2) * values[i + 1] + (f3 - f2) * h * mb
@@ -169,8 +170,9 @@ function smoothUneven(values, pos, i, f, stops) {
  * stops: Indizes von Schlüsselhaltungen, an denen die Bewegung anhält (Geschwindigkeit 0), z. B. vor einer Pause.
  * smooth: fließende Bewegung ohne Knick in der Geschwindigkeit an den Schlüsselhaltungen (für Bewegungen wie den Clean).
  * pos: Zeitpunkte der Schlüsselhaltungen (keyPositions); nur sinnvoll mit smooth.
+ * flow: 0..1, Anteil der Bewegung, der an Umkehrpunkten erhalten bleibt (nur mit pos); 0 = Gelenk hält dort kurz an
  */
-export function poseAt(keys, t, smooth = false, stops = null, pos = null) {
+export function poseAt(keys, t, smooth = false, stops = null, pos = null, flow = 0) {
   if (!Array.isArray(keys) || keys.length === 0) return null
   if (keys.length === 1) return keys[0]
   const tt = Math.min(1, Math.max(0, t))
@@ -186,7 +188,7 @@ export function poseAt(keys, t, smooth = false, stops = null, pos = null) {
     f = x - i
   }
   if (!smooth || keys.length < 3) return mixPose(keys[i], keys[i + 1], f)
-  const sm = (values) => (pos ? smoothUneven(values, pos, i, f, stops) : smoothValue(values, i, f, stops))
+  const sm = (values) => (pos ? smoothUneven(values, pos, i, f, stops, flow) : smoothValue(values, i, f, stops))
   const out = {}
   for (const k of POSE_KEYS) {
     if (k === 'farm') continue
@@ -212,7 +214,7 @@ export function poseAt(keys, t, smooth = false, stops = null, pos = null) {
 
 /** Haltung einer Demo zum Zeitpunkt t (berücksichtigt smooth, stops und keyTimes). */
 export function poseOf(demo, t) {
-  return poseAt(demo.keys, t, demo.smooth, demo.stops, Array.isArray(demo.keyTimes) ? keyPositions(demo) : null)
+  return poseAt(demo.keys, t, demo.smooth, demo.stops, Array.isArray(demo.keyTimes) ? keyPositions(demo) : null, demo.flow || 0)
 }
 
 export function cycleDuration(phases) {
