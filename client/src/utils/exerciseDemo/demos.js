@@ -98,7 +98,8 @@ const SNATCH_PULL = (() => {
 const SNATCH_JUMP = { torso: -78, head: -84, uarm: -91, farm: -91, thigh: 8, shin: 136, foot: 0, lift: 0.22, arm: WIDE }
 // Fangen (Bild 7): Beine so, dass die Person fast auf den Fersen sitzt (Hüfte 0,10 hinter dem Fußgelenk, nicht ganz so tief, Knie weit vorn); Oberkörper und Arme wie bisher
 const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: 18, shin: 154, foot: 0, arm: WIDE }
-const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0, arm: WIDE }
+// Endposition (Jimmy 30.11.): Beine gestreckt, Oberkörper ca. 10° nach vorn geneigt, Arme senkrecht zum Boden, der Kopf steht vor den Schultern
+const SNATCH_STAND = { torso: -80, head: -62, uarm: -90, farm: -90, thigh: 90, shin: 90, foot: 0, arm: WIDE }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 90, farm: 90, thigh: 86, shin: 93, foot: 0, arm: WIDE }
 const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_HIP_A, SNATCH_HIP_B, SNATCH_HIP_C, SNATCH_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
 const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.ha) ? k : handNow(k)))

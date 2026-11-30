@@ -561,6 +561,24 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(peak(d)).toBeLessThan(peak(uniform) * 0.8)
   })
 
+  it('Endposition (Jimmy 30.11.): Oberkörper ca. 10° nach vorn geneigt, Arme senkrecht zum Boden, der Kopf steht vor den Schultern', () => {
+    const t = at(K.STAND)
+    const [hip, sh, w, head, ankle, toe] = ['hip', 'shoulder', 'wrist', 'head', 'ankle', 'toe'].map((n) => J('9010', t, n))
+    // Oberkörper: Winkel zur Senkrechten zwischen 7° und 13° nach vorn (Schulter vor der Hüfte)
+    const lean = (Math.atan2(sh[0] - hip[0], hip[1] - sh[1]) * 180) / Math.PI
+    expect(lean).toBeGreaterThan(7)
+    expect(lean).toBeLessThan(13)
+    // Arme senkrecht: Hand genau über der Schulter
+    expect(Math.abs(w[0] - sh[0])).toBeLessThan(0.03)
+    expect(w[1]).toBeLessThan(sh[1] - 1.15)
+    // Kopf vor den Schultern (und damit vor den Armen)
+    expect(head[0] - sh[0]).toBeGreaterThan(0.1)
+    // Gleichgewicht: Stange über dem Mittelfuß (zwischen Fußgelenk und Zehen), Beine gestreckt
+    expect(w[0]).toBeGreaterThan(ankle[0])
+    expect(w[0]).toBeLessThan(toe[0])
+    expect(Math.hypot(hip[0] - ankle[0], hip[1] - ankle[1])).toBeGreaterThan(1.95)
+  })
+
   it('Start (Jimmy 30.11.): Knie deutlich vor den Zehen, Schultern deutlich vor der Stange, Arme gestreckt, Stange berührt das Schienbein knapp unter der Mitte', () => {
     const [sh, w, knee, ankle, toe] = ['shoulder', 'wrist', 'knee', 'ankle', 'toe'].map((n) => J('9010', 0, n))
     expect(knee[0] - toe[0]).toBeGreaterThan(0.15) // Knie vor den Zehen
