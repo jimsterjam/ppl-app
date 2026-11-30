@@ -512,7 +512,7 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
   const pos = () => keyPositions(sn())
   const at = (i) => pos()[i]
   const len = (t) => { const [s, w] = [J('9010', t, 'shoulder'), J('9010', t, 'wrist')]; return Math.hypot(s[0] - w[0], s[1] - w[1]) }
-  const K = { SETUP: 0, EXT: 3, PULL: 4, JUMP: 5, CATCH: 6, STAND: 7 }
+  const K = { SETUP: 0, FP: 1, HIP_A: 2, HIP_C: 4, EXT: 5, PULL: 6, JUMP: 7, CATCH: 8, STAND: 9 }
 
   it('Zug wie beim Clean: Stange liegt am Boden und wird an Schienbein, Knie und Oberschenkel entlang geführt (Kontakt, vor dem Bein)', () => {
     expect(J('9010', 0, 'wrist')[1]).toBeCloseTo(-PLATE_RADIUS, 1)
@@ -522,6 +522,27 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
       const dist = (p, x, y) => { const [dx, dy] = [y[0] - x[0], y[1] - x[1]]; const u = Math.max(0, Math.min(1, ((p[0] - x[0]) * dx + (p[1] - x[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - x[0] - u * dx, p[1] - x[1] - u * dy) }
       expect(Math.min(dist(w, a, k), dist(w, k, h)), `t=${t.toFixed(3)}`).toBeLessThan(0.22)
     }
+  })
+
+  it('Hüfte schiebt sich unter die Stange (Jimmy 30.11.): ab dem Knie bleibt die Stange nahe senkrecht, Hüfte und Knie kommen nach vorn, Kontakt bleibt', () => {
+    const x = (t, n) => J('9010', t, n)[0]
+    // Hüfte kommt ab dem Knie stetig nach vorn
+    let prev = x(at(K.FP), 'hip')
+    for (let i = 1; i <= 200; i++) {
+      const t = at(K.FP) + ((at(K.EXT) - at(K.FP)) * i) / 200
+      expect(x(t, 'hip'), `t=${t.toFixed(3)}`).toBeGreaterThanOrEqual(prev - 0.02)
+      prev = x(t, 'hip')
+      // die Stange wandert nicht zur Hüfte zurück: höchstens 0,2 hinter ihrer Lage am Knie
+      expect(x(t, 'wrist'), `t=${t.toFixed(3)} Stange`).toBeGreaterThan(x(at(K.FP), 'wrist') - 0.2)
+    }
+    expect(x(at(K.EXT), 'hip') - x(at(K.FP), 'hip')).toBeGreaterThan(0.7)
+    // Knie gehen nach vorn (mindestens 0,2) und kommen bis vor die Zehen
+    expect(x(at(K.HIP_C), 'knee') - x(at(K.FP), 'knee')).toBeGreaterThan(0.2)
+    expect(x(at(K.HIP_C), 'knee')).toBeGreaterThan(x(at(K.HIP_C), 'toe'))
+    // Gegenprobe: die frühere Fassung (Stange bis 0,5 hinter dem Knie) ist damit ausgeschlossen
+    let minBar = 9
+    for (let i = 0; i <= 200; i++) minBar = Math.min(minBar, x(at(K.FP) + ((at(K.EXT) - at(K.FP)) * i) / 200, 'wrist'))
+    expect(minBar).toBeGreaterThan(-0.3)
   })
 
   it('Kopf und Griff: im Setup und Zug blickt die Figur neutral nach vorn, der breite Griff verkürzt den Arm, die Hüfte liegt etwa auf Kniehöhe', () => {
