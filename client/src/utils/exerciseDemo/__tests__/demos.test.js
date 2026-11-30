@@ -553,19 +553,22 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(y(at(K.JUMP))).toBeLessThan(y(at(K.CATCH)) - 0.2) // höchster Punkt über dem Fangpunkt
   })
 
-  it('Bar-Path (Referenzvideo 30.11.): nach der Hüfte steigt die Stange eng am Körper hoch (nicht im Bogen nach vorn), Spitze über dem Fangpunkt, dann Fangen', () => {
-    // vom Oberschenkel bis zum Sprung bleibt die Hand dicht an der Körperlinie (Schulter): nie weiter als 0,6 vor und 0,6 hinter der Schulter
-    for (let i = 0; i <= 400; i++) {
-      const t = at(K.EXT) + ((at(K.JUMP) - at(K.EXT)) * i) / 400
+  it('Arme bleiben von der Streckung bis zum Fangen nahezu gestreckt (Beugen ist beim Snatch an keiner Stelle gewollt); Bar-Path über dem Körper (Jimmy 30.11.)', () => {
+    for (let i = 0; i <= 600; i++) {
+      const t = at(K.EXT) + ((at(K.CATCH) - at(K.EXT)) * i) / 600
       const [w, sh] = [J('9010', t, 'wrist'), J('9010', t, 'shoulder')]
-      expect(w[0] - sh[0], `t=${t.toFixed(3)} Hand vor der Schulter`).toBeLessThan(0.6)
-      expect(w[0] - sh[0], `t=${t.toFixed(3)} Hand hinter der Schulter`).toBeGreaterThan(-0.6)
-      expect(w[0], `t=${t.toFixed(3)} Stange nicht vor den Zehen`).toBeLessThan(0.1)
+      // Abstand Schulter-Hand = Armlänge (1,25 bei Armfaktor 0,86): höchstens 0,06 darunter (winzige Beuge)
+      expect(Math.hypot(w[0] - sh[0], w[1] - sh[1]), `t=${t.toFixed(3)} Arm gestreckt`).toBeGreaterThan(1.19)
+      expect(w[0], `t=${t.toFixed(3)} Stange nicht weit vor den Zehen`).toBeLessThan(0.35)
     }
-    // Zug nach oben: Ellbogen gebeugt (Hand nah an der Schulter) bei noch aufrechtem Körper, die Stange auf Brusthöhe oder höher
-    const pull = (n) => J('9010', at(K.PULL), n)
-    expect(Math.hypot(pull('wrist')[0] - pull('shoulder')[0], pull('wrist')[1] - pull('shoulder')[1])).toBeLessThan(0.6)
-    expect(pull('wrist')[1]).toBeLessThan(J('9010', at(K.EXT), 'wrist')[1] - 0.8) // Stange deutlich höher als an der Hüfte
+    // Bild 5: Oberkörper weit zurückgelehnt (mindestens 30° hinter der Senkrechten), Stange auf Bauchhöhe zwischen Hüfte und Schulter
+    const k = sn().keys[K.PULL]
+    expect(k.torso).toBeLessThanOrEqual(-120)
+    const [hip, sh, w] = ['hip', 'shoulder', 'wrist'].map((n) => J('9010', at(K.PULL), n))
+    expect(w[1]).toBeLessThan(hip[1]) // Stange über der Hüfte
+    expect(w[1]).toBeGreaterThan(sh[1]) // aber unter der Schulter
+    // Gegenprobe: im Setup und beim Zug am Bein ist der Oberkörper nicht zurückgelehnt
+    expect(sn().keys[K.SETUP].torso).toBeGreaterThan(-60)
   })
 
   it('Fließend: zwischen Streckung und Fangen gibt es keinen Ruck in der Handbewegung (Beschleunigung der Stange begrenzt)', () => {
@@ -580,7 +583,7 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
       if (v && prev.v) m = Math.max(m, Math.hypot(v[0] - prev.v[0], v[1] - prev.v[1]) / dt)
       prev = { w, v }
     }
-    expect(m).toBeLessThan(4000)
+    expect(m).toBeLessThan(7000) // Spitze am höchsten Punkt der Stange (Umkehr), sonst deutlich darunter
   })
 
   it('Sprung: im Sprung sind die Füße kurz in der Luft, sonst immer am Boden; Fangen und Zug am Boden', () => {
@@ -618,9 +621,12 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     expect(w[1]).toBeLessThan(sh[1] - 1.15)
     expect(Math.abs(w[0] - sh[0])).toBeLessThan(0.25)
     expect(w[0]).toBeGreaterThan(ankle[0] - 0.1)
-    expect(w[0]).toBeLessThan(toe[0] + 0.1)
-    expect(hip[1]).toBeGreaterThan(knee[1])
-    expect(Math.abs(hip[0] - ankle[0])).toBeLessThan(0.3)
+    expect(w[0]).toBeLessThan(toe[0] + 0.1) // Stange zwischen Fußgelenk und Zehen
+    // nicht ganz so tief: die Hüfte liegt etwa auf Kniehöhe (höchstens 0,2 darunter), aber fast auf den Fersen (höchstens 0,15 hinter dem Fußgelenk)
+    expect(hip[1]).toBeLessThan(knee[1] + 0.2)
+    expect(hip[0]).toBeLessThan(ankle[0] + 0.01)
+    expect(ankle[0] - hip[0]).toBeLessThan(0.15)
+    expect(knee[0]).toBeGreaterThan(toe[0]) // Knie weit vorn
     expect(ankle[1]).toBeCloseTo(0, 1)
     // auch im Sprung sind die Arme schon gestreckt über dem Kopf (Fangen mit gestreckten Armen)
     expect(len(at(K.JUMP))).toBeGreaterThan(1.2)

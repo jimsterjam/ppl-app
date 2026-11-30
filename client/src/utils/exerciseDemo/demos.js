@@ -77,17 +77,25 @@ const SNATCH_SETUP = { torso: -34, head: -62, uarm: 90.3, farm: 90.3, thigh: 4, 
 const SNATCH_FIRST_PULL = { torso: -34, head: -62, uarm: 90.1, farm: 90.1, thigh: 27, shin: 100, foot: 0, arm: WIDE }
 const SNATCH_POWER = { torso: -44, head: -66, uarm: 118.3, farm: 118.3, thigh: 53, shin: 92, foot: 0, arm: WIDE }
 const SNATCH_EXTENSION = { torso: -88, head: -84, uarm: 87, farm: 87, thigh: 88, shin: 92, foot: 38, arm: WIDE }
-// Hand (Stange) nach Weg statt nach Armwinkeln: hx/hy = Hand relativ zur Schulter (siehe joints in engine.js)
-const handNow = (pose) => { const j = joints(pose); return { ...pose, hx: j.wrist[0] - j.shoulder[0], hy: j.wrist[1] - j.shoulder[1] } }
-// Hochziehen: Oberkörper zurückgelehnt (die Schulter geht nach hinten, der Ellbogen muss kaum beugen), Stange eng am Körper auf Brusthöhe
-const SNATCH_PULL = { torso: -106, head: -98, uarm: 0, farm: 0, thigh: 80, shin: 96, foot: 28, arm: WIDE, hx: 0.5, hy: 0.3 }
-// im Sprung: Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
-const SNATCH_JUMP = { torso: -70, head: -80, uarm: -91, farm: -91, thigh: -5, shin: 138, foot: 0, lift: 0.22, arm: WIDE }
-const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: -14, shin: 142, foot: 0, arm: WIDE }
+// Hand (Stange) als Weg statt Armwinkel: ha/hr = Winkel und Abstand der Hand von der Schulter (siehe joints in engine.js). Zwischen den Haltungen läuft die Hand
+// auf einem Kreisbogen um die Schulter: der Abstand bleibt gleich, die Arme bleiben gestreckt (beim Snatch ist Beugen an keiner Stelle gewollt).
+const handNow = (pose) => { const j = joints(pose); const hx = j.wrist[0] - j.shoulder[0]; const hy = j.wrist[1] - j.shoulder[1]; return { ...pose, ha: (Math.atan2(hy, hx) * 180) / Math.PI, hr: Math.hypot(hx, hy) } }
+// Hochziehen (Bild 5): Oberkörper weit zurückgelehnt (35°), dadurch bleiben die Arme fast gestreckt (winzige Beuge), Stange auf Bauchhöhe nahe am Körper
+const SNATCH_PULL = (() => {
+  const body = { torso: -125, head: -118, uarm: 0, farm: 0, thigh: 80, shin: 96, foot: 28, arm: WIDE }
+  const j = joints(body)
+  const dx = -0.12 - (j.shoulder[0] - j.toe[0]) // Stange 0,12 hinter den Zehen
+  const hr = 1.235
+  return { ...body, ha: (Math.atan2(Math.sqrt(hr * hr - dx * dx), dx) * 180) / Math.PI, hr }
+})()
+// im Sprung (Bild 6): Füße knapp über dem Boden (lift), Körper schon fast in der Hocke, Arme gestreckt über dem Kopf, Stange auf ihrer höchsten Stelle
+const SNATCH_JUMP = { torso: -78, head: -84, uarm: -91, farm: -91, thigh: 8, shin: 136, foot: 0, lift: 0.22, arm: WIDE }
+// Fangen (Bild 7): Beine so, dass die Person fast auf den Fersen sitzt (Hüfte 0,10 hinter dem Fußgelenk, nicht ganz so tief, Knie weit vorn); Oberkörper und Arme wie bisher
+const SNATCH_CATCH = { torso: -66, head: -75, uarm: -95, farm: -95, thigh: 18, shin: 154, foot: 0, arm: WIDE }
 const SNATCH_STAND = { torso: -88, head: -86, uarm: -92, farm: -92, thigh: 84, shin: 94, foot: 0, arm: WIDE }
 const SNATCH_LOWER = { torso: -88, head: -80, uarm: 90, farm: 90, thigh: 86, shin: 93, foot: 0, arm: WIDE }
 const SNATCH_RAW = [SNATCH_SETUP, SNATCH_FIRST_PULL, SNATCH_POWER, SNATCH_EXTENSION, SNATCH_PULL, SNATCH_JUMP, SNATCH_CATCH, SNATCH_STAND, SNATCH_LOWER, SNATCH_FIRST_PULL, SNATCH_SETUP]
-const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.hx) ? k : handNow(k)))
+const SNATCH_KEYS = SNATCH_RAW.map((k) => (Number.isFinite(k.ha) ? k : handNow(k)))
 // relative Dauer jedes Schritts: der Zug nach oben, der Sprung und das Fangen laufen schnell, der Rest ruhiger
 const SNATCH_KEY_TIMES = [1, 1, 0.9, 0.55, 0.4, 0.35, 1, 1, 1, 1]
 const SNATCH_POS = keyPositions({ keys: SNATCH_KEYS, keyTimes: SNATCH_KEY_TIMES })
