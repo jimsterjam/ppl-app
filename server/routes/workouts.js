@@ -2568,7 +2568,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
       } catch (e) {
         logger.warn('⚠️ Fokus-Zeile konnte nicht gebaut werden', { requestId, error: e.message });
       }
-      // Erste Einordnung: fester Ausblick der App (Empfehlungen kommen künftig von der App, Ausführung in Eigenverantwortung).
+      // Erste Einordnung: fester Hinweis der App (Ausführung in Eigenverantwortung).
       if (isFirstLookFeedback) aiResult.feedback = applyFirstLookOutlook(aiResult.feedback, feedbackLanguage);
 
       // Fragen in den Notizen dieser Einheit beantworten (eigener Abschnitt "Deine Frage"). Nur wenn eine Frage erkannt

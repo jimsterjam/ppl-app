@@ -14,24 +14,26 @@ test('Schwelle: 1.-3. gleiches Workout = Erste Einordnung, ab dem 4. Vergleich',
   assert.equal(isFirstLook(8), false)
 })
 
-test('Ausblick (fester App-Text): Empfehlungen kommen von der App, Ausführung in Eigenverantwortung', () => {
+test('Hinweis (fester App-Text): nur die Eigenverantwortung bei der Ausführung, keine Ankündigung von Empfehlungen (Absprache 01.12.)', () => {
   const de = buildFirstLookOutlook('de')
-  assert.match(de, /gibt dir die App Empfehlungen/)
-  assert.match(de, /3×10 auf 3×11, bis 3×12/)
-  assert.match(de, /Ab dem 4\. gleichen Workout/)
+  assert.match(de, /Achte immer auf saubere Ausführung/)
   assert.match(de, /Die App kann das nicht prüfen/)
   assert.match(de, /Verantwortung/)
+  // Gegenprobe: die frühere Ankündigung ist weg (Empfehlungen, Zahlenbeispiel, Vergleich ab dem 4. Workout, "So geht es weiter")
+  for (const old of [/So geht es weiter/, /gibt dir die App Empfehlungen/, /3×10 auf 3×11/, /Ab dem 4\. gleichen Workout/]) assert.doesNotMatch(de, old)
+  assert.equal(de.includes('\n'), false, 'ein einziger Absatz')
   const en = buildFirstLookOutlook('en')
-  assert.match(en, /gives you recommendations/)
+  assert.match(en, /Always keep your form clean/)
   assert.match(en, /cannot check that/)
   assert.match(en, /responsibility/)
+  for (const old of [/What comes next/, /gives you recommendations/, /3×10 to 3×11/, /4th identical workout/]) assert.doesNotMatch(en, old)
   assert.equal(buildFirstLookOutlook('fr'), de)
 })
 
-test('Ausblick wird nach dem KI-Text angehängt; ohne KI-Text steht er allein', () => {
+test('Hinweis wird nach dem KI-Text angehängt; ohne KI-Text steht er allein', () => {
   const text = applyFirstLookOutlook('Starker Start! 💪', 'de')
-  assert.ok(text.startsWith('Starker Start! 💪\n\nSo geht es weiter:'))
-  assert.ok(applyFirstLookOutlook('', 'de').startsWith('So geht es weiter:'))
+  assert.ok(text.startsWith('Starker Start! 💪\n\nAchte immer auf saubere Ausführung'))
+  assert.ok(applyFirstLookOutlook('', 'de').startsWith('Achte immer auf saubere Ausführung'))
 })
 
 test('Prompt-Modus: keine Vergleiche, keine Empfehlungen, keine Ausführungsaussagen; Vorrang vor dem Output-Format', () => {
