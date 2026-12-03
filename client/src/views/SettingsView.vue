@@ -1133,7 +1133,7 @@ async function confirmDeleteAccount() {
 .toggle { margin-left: auto; background: var(--accent); color: var(--accent-contrast, #060606); border: none; border-radius: 10px; padding: 10px 12px; }
 
 .goal-stepper { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 6px 0; }
-.goal-step { width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+.goal-step { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 1.4rem; font-weight: 700; cursor: pointer; }
 .goal-step:disabled { opacity: 0.35; cursor: default; }
 .goal-value { margin: 0; display: grid; justify-items: center; min-width: 84px; }
 .goal-value strong { font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
