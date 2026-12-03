@@ -105,20 +105,12 @@
 
       <SettingsSectionCard class="card card--app" :title="$t('settings.weeklyGoal')">
         <p class="hint">{{ $t('settings.weeklyGoalHint') }}</p>
-        <div class="goal-row">
-          <input
-            type="range"
-            min="1"
-            max="14"
-            :value="weeklyGoal"
-            @input="onRange($event)"
-          />
-          <div class="goal-input">
-            <button class="step" @click="dec">−</button>
-            <input type="number" min="1" max="14" :value="weeklyGoal" @input="onInput($event)"/>
-            <button class="step" @click="inc">+</button>
-          </div>
-          <span class="goal-badge">{{ weeklyGoal }} {{ $t('settings.perWeek') }}</span>
+        <div class="goal-stepper">
+          <button type="button" class="goal-step" :aria-label="$t('trainingReminder.askDecrease')" :disabled="weeklyGoal <= GOAL_MIN" @click="dec">−</button>
+          <p class="goal-value" role="status" aria-live="polite">
+            <strong>{{ weeklyGoal }}</strong><small>{{ $t('settings.perWeek') }}</small>
+          </p>
+          <button type="button" class="goal-step" :aria-label="$t('trainingReminder.askIncrease')" :disabled="weeklyGoal >= GOAL_MAX" @click="inc">+</button>
         </div>
       </SettingsSectionCard>
 
@@ -544,9 +536,9 @@ const { weeklyGoal } = storeToRefs(settings)
 // components/AvatarEditor.vue, components/NameEditModal.vue, DashboardView.vue) - die komplette
 // bisherige Avatar-/Crop-/Username-Logik wurde von hier dorthin verschoben, nicht dupliziert.
 
+const GOAL_MIN = 1
+const GOAL_MAX = 14
 function setGoal(v) { settings.setWeeklyGoal(v) }
-function onInput(e) { setGoal(e.target.value) }
-function onRange(e) { setGoal(e.target.value) }
 function inc() { setGoal((weeklyGoal.value || 4) + 1) }
 function dec() { setGoal((weeklyGoal.value || 4) - 1) }
 
@@ -1140,11 +1132,12 @@ async function confirmDeleteAccount() {
 .opt { display: inline-flex; gap: 8px; align-items: center; background: var(--surface); border: 1px solid var(--card-border); padding: 8px 10px; border-radius: 10px; }
 .toggle { margin-left: auto; background: var(--accent); color: var(--accent-contrast, #060606); border: none; border-radius: 10px; padding: 10px 12px; }
 
-.goal-row { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
-.goal-input { display: inline-flex; align-items: center; border: 1px solid var(--card-border); border-radius: 10px; overflow: hidden; }
-.goal-input input { width: 72px; text-align: center; border: none; padding: 10px; background: var(--surface); color: var(--fg); }
-.goal-input .step { background: var(--surface); color: var(--fg); border: none; padding: 10px 12px; cursor: pointer; }
-.goal-badge { background: var(--surface); border: 1px solid var(--card-border); padding: 6px 10px; border-radius: 999px; color: var(--muted); font-size: 0.9rem; }
+.goal-stepper { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 6px 0; }
+.goal-step { width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 1.4rem; font-weight: 700; cursor: pointer; }
+.goal-step:disabled { opacity: 0.35; cursor: default; }
+.goal-value { margin: 0; display: grid; justify-items: center; min-width: 84px; }
+.goal-value strong { font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.goal-value small { color: var(--muted); font-size: 0.85rem; }
 
 /* Danger Zone */
 .danger-zone {
