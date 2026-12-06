@@ -1,6 +1,6 @@
 import express from 'express';
 import { OAuth2Client } from 'google-auth-library';
-import { admin } from '../utils/firebaseAdmin.js';
+import { adminAuth } from '../utils/firebaseAdmin.js';
 import { logger } from '../utils/logger.js';
 import rateLimit from 'express-rate-limit';
 
@@ -61,11 +61,11 @@ async function sendVerificationEmailThroughFirebase(email, continueUrl) {
     return { sent: false, reason: 'missing-api-key' };
   }
   try {
-    const userRecord = await admin.auth().getUserByEmail(email);
+    const userRecord = await adminAuth().getUserByEmail(email);
     if (!userRecord?.uid) {
       return { sent: false, reason: 'user-not-found' };
     }
-    const customToken = await admin.auth().createCustomToken(userRecord.uid);
+    const customToken = await adminAuth().createCustomToken(userRecord.uid);
     const tokenResp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=${firebaseWebApiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -164,14 +164,14 @@ router.post('/resend-verification', resendLimiterMiddleware, async (req, res) =>
     const warnings = [];
     let link;
     try {
-      link = await admin.auth().generateEmailVerificationLink(email, actionCodeSettings);
+      link = await adminAuth().generateEmailVerificationLink(email, actionCodeSettings);
     } catch (linkErr) {
       const msg = linkErr?.message || String(linkErr);
       const continueUrlRejected = Boolean(actionCodeSettings && msg && msg.includes('continue URL'));
       if (continueUrlRejected) {
         warnings.push('continue-url-rejected');
         logger.warn('resend-verification: continueUrl rejected by Firebase, retrying without it', { continueUrl });
-        link = await admin.auth().generateEmailVerificationLink(email).catch((fallbackErr) => {
+        link = await adminAuth().generateEmailVerificationLink(email).catch((fallbackErr) => {
           logger.error('resend-verification: fallback without continueUrl failed', fallbackErr?.message || fallbackErr);
           throw fallbackErr;
         });
@@ -280,7 +280,7 @@ async function verifyGoogleIdToken(idToken) {
     logger.warn('google-auth-library verifyIdToken failed, trying Firebase admin.verifyIdToken...', err?.message || err)
     // Fallback: token might be a Firebase ID token (issued by securetoken.google.com)
     try {
-      const decoded = await admin.auth().verifyIdToken(idToken);
+      const decoded = await adminAuth().verifyIdToken(idToken);
       // Normalize decoded firebase token into a payload-like object
       const payload = {
         sub: decoded.uid,
@@ -412,11 +412,11 @@ router.post('/google-native', async (req, res) => {
     // firebaseAuthMiddleware.js jeden weiteren Request dieses Nutzers blockieren.
     if (payload?.email_verified && resolvedEmail) {
       try {
-        await admin.auth().updateUser(canonicalUid, { email: resolvedEmail, emailVerified: true });
+        await adminAuth().updateUser(canonicalUid, { email: resolvedEmail, emailVerified: true });
       } catch (err) {
         if (err?.code === 'auth/user-not-found') {
           try {
-            await admin.auth().createUser({ uid: canonicalUid, email: resolvedEmail, emailVerified: true });
+            await adminAuth().createUser({ uid: canonicalUid, email: resolvedEmail, emailVerified: true });
           } catch (createErr) {
             logger.warn('[auth] could not create Firebase user record for google-native sign-in', createErr?.message || createErr);
           }
@@ -426,7 +426,7 @@ router.post('/google-native', async (req, res) => {
       }
     }
 
-    const customToken = await admin.auth().createCustomToken(canonicalUid, additionalClaims);
+    const customToken = await adminAuth().createCustomToken(canonicalUid, additionalClaims);
 
     res.json({
       customToken,

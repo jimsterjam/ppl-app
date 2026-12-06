@@ -1,5 +1,5 @@
 import express from 'express';
-import { admin } from '../utils/firebaseAdmin.js';
+import { adminAuth, adminAppOptions, adminAppCount } from '../utils/firebaseAdmin.js';
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -142,7 +142,7 @@ router.post('/delete', firebaseAuthMiddleware, async (req, res) => {
   }
 
   // Warnung, falls Google OAuth Audience abweicht
-  const adminOpts = admin.apps?.[0]?.options || {};
+  const adminOpts = adminAppOptions();
   const adminProjectId = adminOpts.projectId || 'unknown';
   if (typeof audience === 'string' && audience.includes('.apps.googleusercontent.com')) {
     console.warn(`[account/delete] Google OAuth audience detected (${audience}). Ensure iOS app uses Firebase project matching adminProjectId (${adminProjectId})`);
@@ -328,7 +328,7 @@ router.post('/delete', firebaseAuthMiddleware, async (req, res) => {
 
     // --- Step 5: Delete Firebase Auth account (best effort) ---
     try {
-      await admin.auth().deleteUser(tokenUid);
+      await adminAuth().deleteUser(tokenUid);
       report.deletedAuth = true;
     } catch (e) {
       const code = e?.code || '<no-code>';
@@ -576,18 +576,17 @@ router.post('/profile/avatar', firebaseAuthMiddleware, avatarUpload.single('imag
 // per requireAdminKey geschützt.
 router.get('/admin-status', requireAdminKey, async (req, res) => {
   try {
-    const apps = admin.apps || [];
-    const opts = apps[0]?.options || {};
+    const opts = adminAppOptions();
     const projectId = opts.projectId || 'unknown';
     // Try a lightweight call
     let canListUsers = false;
     try {
       // Do not actually list, just call with limit 1 to validate credentials
-      const it = await admin.auth().listUsers(1);
+      const it = await adminAuth().listUsers(1);
       canListUsers = Array.isArray(it?.users);
     } catch {}
     res.json({
-      apps: apps.length,
+      apps: adminAppCount(),
       projectId,
       canListUsers
     });

@@ -6,8 +6,8 @@
 
 /** Registrierungszeitpunkt aus Firebase (Admin-SDK wird erst bei Bedarf geladen). */
 export async function firebaseCreationTime(uid) {
-  const { admin } = await import('./firebaseAdmin.js');
-  const user = await admin.auth().getUser(uid);
+  const { adminAuth } = await import('./firebaseAdmin.js');
+  const user = await adminAuth().getUser(uid);
   return user?.metadata?.creationTime || null;
 }
 
