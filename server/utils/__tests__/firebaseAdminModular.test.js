@@ -1,6 +1,9 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // firebase-admin 14: die alte Schreibweise (admin.auth(), admin.apps, admin.credential.cert()) gibt es nicht mehr.
 // Dieser Test startet das Admin-SDK mit einem frisch erzeugten Schlüssel (kein echtes Konto, kein Netz) und prüft
@@ -75,5 +78,27 @@ describe('firebaseAdmin (modulare API)', () => {
     await middleware.firebaseAuthMiddleware({ headers: {}, method: 'GET', originalUrl: '/x' }, res, () => { nextCalled = true; });
     assert.equal(res.code, 401);
     assert.equal(nextCalled, false);
+  });
+});
+
+// Gegenfall zum Umbau: Der Export `admin` ist weg. Skripte (auch .mjs) dürfen ihn nicht mehr importieren, sonst
+// brechen sie beim Laden (Fund im Review von PR 227: scripts/test-delete-user.mjs).
+describe('keine Reste der alten firebase-admin-Schreibweise', () => {
+  const serverDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+  function sources(dir) {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      if (e.name === 'node_modules' || e.name === '__tests__') return [];
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) return sources(full);
+      return /\.(js|mjs|cjs)$/.test(e.name) ? [full] : [];
+    });
+  }
+  it('importiert nirgends { admin } aus firebaseAdmin.js und nutzt weder admin.auth() noch admin.apps', () => {
+    const offenders = sources(serverDir).filter((f) => {
+      const src = fs.readFileSync(f, 'utf8');
+      return /import\s*\{[^}]*\badmin\b[^}]*\}\s*from\s*['"][^'"]*firebaseAdmin(\.js)?['"]/.test(src)
+        || /\badmin\.(auth\(|apps\b|credential\b)/.test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''));
+    }).map((f) => path.relative(serverDir, f));
+    assert.deepEqual(offenders, []);
   });
 });
