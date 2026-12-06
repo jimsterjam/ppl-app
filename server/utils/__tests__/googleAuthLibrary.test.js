@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 
-// Vertrag der Bibliothek, wie routes/auth.js (verifyGoogleIdToken) sie nutzt: OAuth2Client mit einer Liste erlaubter
-// Audiences und Google als Aussteller. Der Test signiert ein Token mit einem frisch erzeugten Schlüssel und prüft die
-// Signaturprüfung offline (ohne Google-Zertifikate aus dem Netz). Damit fällt ein Major-Upgrade auf, das die
-// Prüfung von Empfänger, Aussteller oder Ablauf ändert.
+// Vertrag der Bibliothek, wie routes/auth.js (verifyGoogleIdToken) sie nutzt: derselbe Aufruf
+// `oauthClient.verifyIdToken({ idToken, audience: audiences })` mit einer Liste erlaubter Audiences. Der Test signiert
+// ein Token mit einem frisch erzeugten Schlüssel und liefert dem Client die Google-Zertifikate aus einer Attrappe
+// (`getFederatedSignonCertsAsync`), damit nichts ins Netz geht. Der Aussteller kommt aus der Bibliothek selbst
+// (Google). Damit fällt ein Major-Upgrade auf, das die Prüfung von Empfänger, Aussteller oder Ablauf ändert.
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const certs = { k1: publicKey.export({ type: 'spki', format: 'pem' }) };
-const ISSUERS = ['accounts.google.com', 'https://accounts.google.com'];
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const now = Math.floor(Date.now() / 1000);
 
@@ -24,7 +24,10 @@ function token(overrides = {}, key = privateKey) {
 }
 
 const client = new OAuth2Client();
-const verify = (t, audiences = ['client-a', 'client-b']) => client.verifySignedJwtWithCertsAsync(t, certs, audiences, ISSUERS);
+// Zertifikate wie sie Google liefert, aber lokal (kein Netz).
+client.getFederatedSignonCertsAsync = async () => ({ certs, format: 'PEM' });
+// Aufruf wie in routes/auth.js: verifyIdToken({ idToken, audience: audiences })
+const verify = (idToken, audiences = ['client-a', 'client-b']) => client.verifyIdToken({ idToken, audience: audiences });
 
 describe('google-auth-library: ID-Token-Prüfung wie im Google-Login', () => {
   it('nimmt ein gültiges Token an und liefert die Nutzdaten', async () => {
