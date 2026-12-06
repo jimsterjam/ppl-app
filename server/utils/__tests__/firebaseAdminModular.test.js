@@ -48,6 +48,15 @@ describe('firebaseAdmin (modulare API)', () => {
     }
   });
 
+  it('createCustomToken signiert lokal mit dem Dienstkonto (Login-Pfad für Google-Native)', async () => {
+    const token = await mod.adminAuth().createCustomToken('uid-123', { emailVerified: true });
+    const [, payloadB64] = token.split('.');
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    assert.equal(payload.uid, 'uid-123');
+    assert.equal(payload.iss, 'test@test-projekt-ohne-konto.iam.gserviceaccount.com');
+    assert.equal(payload.claims.emailVerified, true);
+  });
+
   it('verifyIdToken weist ein ungültiges Token ab', async () => {
     await assert.rejects(() => mod.adminAuth().verifyIdToken('kein.gueltiges.token'));
   });
