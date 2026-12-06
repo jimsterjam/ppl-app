@@ -1,5 +1,5 @@
 // server/middleware/firebaseAuth.js
-import { admin } from '../utils/firebaseAdmin.js';
+import { adminAuth } from '../utils/firebaseAdmin.js';
 // Reine Logik ausgelagert nach utils/emailVerification.js (kein Firebase-Admin-SDK-Import dort),
 // damit sie ohne Firebase-Zugangsdaten testbar ist - siehe Kommentar dort für den Hintergrund.
 // Lokal importiert (für die Nutzung unten in firebaseAuthMiddleware) UND re-exportiert, damit
@@ -22,7 +22,7 @@ export async function firebaseAuthMiddleware(req, res, next) {
 
   const token = authHeader.replace('Bearer ', '');
   try {
-    const decodedToken = await admin.auth().verifyIdToken(token)
+    const decodedToken = await adminAuth().verifyIdToken(token)
 
     // Sicherheitslücke geschlossen: bisher wurde hier nirgends geprüft, ob die E-Mail des
     // Accounts bestätigt ist - die Bestätigung wurde nur clientseitig durchgesetzt

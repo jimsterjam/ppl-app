@@ -45,8 +45,8 @@ try {
 
 // Optional: Firebase Admin Logging
 try {
-  const { admin } = await import("./utils/firebaseAdmin.js");
-  if (admin?.app) {
+  const { adminAppCount } = await import("./utils/firebaseAdmin.js");
+  if (adminAppCount() > 0) {
     logger.info("Firebase Admin initialisiert");
   }
 } catch (e) {
