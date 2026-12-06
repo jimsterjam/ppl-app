@@ -1,4 +1,4 @@
-import { admin } from '../utils/firebaseAdmin.js';
+import { adminAuth } from '../utils/firebaseAdmin.js';
 
 const uid = process.argv[2];
 if (!uid) {
@@ -8,8 +8,8 @@ if (!uid) {
 
 (async () => {
   try {
-    console.log('Attempting admin.auth().deleteUser for', uid);
-    await admin.auth().deleteUser(uid);
+    console.log('Attempting adminAuth().deleteUser for', uid);
+    await adminAuth().deleteUser(uid);
     console.log('deleteUser succeeded');
     process.exit(0);
   } catch (e) {
