@@ -222,4 +222,7 @@ describe('Konto-Export und -Löschung kennen WodLog', () => {
   test('Löschung entfernt WodLog des Nutzers', () => {
     assert.match(src, /WodLog\.deleteMany\(\{ userId: tokenUid \}\)/)
   })
+  test('Löschbericht enthält wodLogs von Anfang an (auch wenn das Löschen fehlschlägt)', () => {
+    assert.match(src, /monthlyReports: 0,\s*\n\s*wodLogs: 0\s*\n\s*\}/)
+  })
 })

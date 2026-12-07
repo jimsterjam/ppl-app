@@ -201,7 +201,8 @@ router.post('/delete', firebaseAuthMiddleware, async (req, res) => {
         feedbackRatings: 0,
         exerciseNotes: 0,
         appFeedback: 0,
-        monthlyReports: 0
+        monthlyReports: 0,
+        wodLogs: 0
       },
       deletedAuth: false,
       errors: []
