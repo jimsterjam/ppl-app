@@ -6,7 +6,7 @@
       <span class="wod-text">
         <span class="wod-eyebrow">{{ t('wod.title') }}</span>
         <span class="wod-name">{{ name }}</span>
-        <span class="wod-meta">{{ meta }}</span>
+        <span class="wod-meta" :class="{ 'wod-meta--live': timerLine }" data-testid="wod-row-meta">{{ timerLine || meta }}</span>
       </span>
       <ChevronRight class="wod-chev" aria-hidden="true" />
     </button>
@@ -32,6 +32,8 @@ import WodDetailModal from '@/components/WodDetailModal.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodStore } from '@/stores/wodStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { formatClock } from '@/utils/wodTimerPlan'
 import { wodAccessState } from '@/utils/wodAccess'
 import { wodForDate } from '@/utils/wodDaily'
 import { wodMetaLine } from '@/utils/wodDisplay'
@@ -40,12 +42,22 @@ const { t } = useI18n()
 const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 const store = useWodStore()
+const timer = useWodTimerStore()
 
 const show = ref(false)
 const today = ref(new Date())
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
-const wod = computed(() => wodForDate(today.value))
+// Läuft ein Timer für ein anderes Workout (z. B. über Mitternacht), zeigt und öffnet die Zeile dieses statt des heutigen
+const wod = computed(() => (timer.status === 'active' && timer.wod ? timer.wod : wodForDate(today.value)))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+// Läuft ein Timer (auch bei geschlossenem Fenster): Stand direkt in der Zeile, Tippen führt zurück
+const timerLine = computed(() => {
+  if (access.value !== 'enabled' || timer.status !== 'active') return ''
+  const v = timer.view
+  if (v.phase === 'prep') return t('wod.timer.rowPrep')
+  const time = formatClock(v.displaySec)
+  return v.phase === 'paused' ? t('wod.timer.rowPaused', { time }) : t('wod.timer.rowRunning', { time })
+})
 const meta = computed(() => (wod.value ? wodMetaLine(wod.value, t) : ''))
 
 // Nach Mitternacht (App im Hintergrund) beim Zurückkehren auf das neue Tages-Workout wechseln – ein offenes Fenster bleibt.
@@ -69,7 +81,11 @@ onBeforeUnmount(() => {
 watch(show, (open) => { if (!open) refreshDay() })
 
 // Nur für freigeschaltete Konten laden (und offene Änderungen nachsenden); sonst gar keine Anfrage.
-watch(access, (state) => { if (state === 'enabled') store.refresh().catch(() => {}) }, { immediate: true })
+watch(access, (state) => {
+  if (state !== 'enabled') return
+  store.refresh().catch(() => {})
+  timer.hydrate()
+}, { immediate: true })
 </script>
 
 <style scoped>
@@ -106,6 +122,7 @@ watch(access, (state) => { if (state === 'enabled') store.refresh().catch(() => 
 .wod-eyebrow { font-size: 0.66rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-text, var(--accent)); font-weight: 700; }
 .wod-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .wod-meta { font-size: 0.78rem; color: var(--muted); }
+.wod-meta--live { color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }
 .wod-lock { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--card-border); font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 </style>

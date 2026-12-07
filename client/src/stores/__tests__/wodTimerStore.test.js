@@ -1,0 +1,165 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+
+const m = vi.hoisted(() => ({
+  emit: vi.fn(), unlock: vi.fn(), schedule: vi.fn().mockResolvedValue('alarm'), cancel: vi.fn().mockResolvedValue(undefined),
+  acquire: vi.fn().mockResolvedValue(undefined), release: vi.fn().mockResolvedValue(undefined)
+}))
+vi.mock('@/utils/timerAudio', () => ({ emitTimerSignal: m.emit, ensureAudioUnlocked: m.unlock }))
+vi.mock('@/utils/restEndSignal', () => ({ scheduleRestEndSignal: m.schedule, cancelRestEndSignal: m.cancel }))
+vi.mock('@/utils/keepAwakeGuard', () => ({ acquireKeepAwake: m.acquire, releaseKeepAwake: m.release }))
+vi.mock('@/stores/timerStore', () => ({ useTimerStore: () => ({ config: { countdownSoundType: 'box-gong' } }) }))
+vi.mock('@/stores/restTimerStore', () => ({ useRestTimerStore: () => ({ soundId: 'default' }) }))
+
+import { useWodTimerStore } from '../wodTimerStore'
+import { __resetUserScopedStorageForTests, readPref, setActiveUid } from '@/utils/userScopedStorage'
+
+const T0 = 1_000_000
+const kinds = () => m.emit.mock.calls.map((c) => c[0].kind)
+let store
+
+describe('wodTimerStore', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    const mem = new Map()
+    vi.stubGlobal('localStorage', { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) })
+    __resetUserScopedStorageForTests()
+    setActiveUid('uid-a')
+    Object.values(m).forEach((fn) => fn.mockClear())
+    setActivePinia(createPinia())
+    store = useWodTimerStore()
+    store.clear()
+    Object.values(m).forEach((fn) => fn.mockClear())
+  })
+  afterEach(() => { store.clearMemory(); vi.useRealTimers() })
+
+  it('Start: 10 s Vorlauf, Wecker für das Ende (Ende = Start + Vorlauf + Dauer), Bildschirm bleibt an, Stand gespeichert', () => {
+    expect(store.start('wod-01', 12 * 60, T0)).toBe(true)
+    expect(store.view.phase).toBe('prep')
+    expect(store.view.prepRemainingSec).toBe(10)
+    expect(m.schedule).toHaveBeenCalledTimes(1)
+    expect(m.schedule.mock.calls[0][0]).toBe(T0 + 10_000 + 12 * 60_000)
+    expect(m.acquire).toHaveBeenCalledWith('wod-timer')
+    expect(readPref('wod-timer-v1')).toContain('wod-01')
+  })
+
+  it('Vorlauf: Signal bei 3, 2, 1, dann Startsignal; jedes Signal nur einmal', () => {
+    store.start('wod-01', 720, T0)
+    for (let ms = 0; ms <= 10_600; ms += 250) store.tick(T0 + ms)
+    expect(kinds()).toEqual(['countdown-3', 'countdown-2', 'countdown-1', 'round-start'])
+  })
+
+  it('EMOM: zu jeder neuen Minute ein Signal; Ende mit Abschluss-Signal und Zustand "done"', () => {
+    store.start('wod-02', 3 * 60, T0)
+    const start = T0 + 10_000
+    store.tick(start + 500) // Start
+    m.emit.mockClear()
+    store.tick(start + 59_000)
+    expect(m.emit).not.toHaveBeenCalled()
+    store.tick(start + 60_200)
+    expect(kinds()).toEqual(['round-start'])
+    m.emit.mockClear()
+    store.tick(start + 3 * 60_000 + 100)
+    expect(kinds()).toContain('session-end')
+    expect(store.status).toBe('done')
+    expect(store.finalElapsedMs).toBe(3 * 60_000)
+    expect(m.cancel).toHaveBeenCalled() // Wecker zurückgenommen, sonst klingelt er zusätzlich
+    expect(m.release).toHaveBeenCalledWith('wod-timer')
+  })
+
+  it('Tabata: Wechsel Arbeit -> Pause gibt ein leises Signal, Arbeit -> Startsignal', () => {
+    store.start('wod-04', 540, T0)
+    const start = T0 + 10_000
+    store.tick(start + 100)
+    m.emit.mockClear()
+    store.tick(start + 20_100) // Pause
+    store.tick(start + 30_100) // Arbeit
+    expect(kinds()).toEqual(['rest-warn', 'round-start'])
+  })
+
+  it('Pause: Zeit steht, Wecker zurückgenommen; Weiter: verstrichene Zeit bleibt, Wecker neu für das spätere Ende', () => {
+    store.start('wod-01', 720, T0)
+    const start = T0 + 10_000
+    store.tick(start + 60_000)
+    store.pause(start + 60_000)
+    expect(store.view.phase).toBe('paused')
+    expect(m.cancel).toHaveBeenCalled()
+    store.tick(start + 300_000) // läuft nichts weiter
+    expect(store.view.elapsedSec).toBe(60)
+    m.schedule.mockClear()
+    store.resume(start + 300_000)
+    store.tick(start + 300_000)
+    expect(store.view.elapsedSec).toBe(60)
+    expect(m.schedule.mock.calls[0][0]).toBe(start + 300_000 + 660_000)
+  })
+
+  it('For time: "Fertig" hält die Zeit fest (ohne Abschluss-Signal); Zeitlimit beendet mit Signal', () => {
+    store.start('wod-03', 15 * 60, T0)
+    const start = T0 + 10_000
+    store.tick(start + 1_000)
+    m.emit.mockClear()
+    store.finish(start + 431_000)
+    expect(store.status).toBe('done')
+    expect(store.finalElapsedMs).toBe(431_000)
+    expect(kinds()).not.toContain('session-end')
+    store.clear()
+    store.start('wod-03', 60, T0)
+    store.tick(T0 + 10_000 + 61_000)
+    expect(store.status).toBe('done')
+    expect(store.finalElapsedMs).toBe(60_000)
+    expect(kinds()).toContain('session-end')
+  })
+
+  it('Gegenfall: läuft schon ein Timer, startet kein zweiter; ohne Konto startet nichts; Tabata-Dauer bleibt fest', () => {
+    expect(store.start('wod-01', 720, T0)).toBe(true)
+    expect(store.start('wod-03', 900, T0)).toBe(false)
+    store.clear()
+    store.start('wod-04', 5 * 60, T0)
+    expect(store.durationSec).toBe(540)
+    store.clear()
+    setActiveUid('')
+    expect(store.start('wod-01', 720, T0)).toBe(false)
+  })
+
+  it('Wiederherstellen: laufender Timer wird fortgesetzt; war das Ende schon vorbei, wird er still beendet', () => {
+    const now = Date.now()
+    store.start('wod-01', 600, now)
+    store.clearMemory()
+    store.hydrate()
+    expect(store.status).toBe('active')
+    expect(store.wodId).toBe('wod-01')
+    // App war zu: nach dem Ende wiederherstellen -> done, ohne Signal
+    store.clearMemory()
+    vi.setSystemTime(now + 11 * 60_000 + 10_000)
+    m.emit.mockClear()
+    store.hydrate()
+    expect(store.status).toBe('done')
+    expect(m.emit).not.toHaveBeenCalled()
+  })
+
+  it('Gegenfall Kontowechsel: ein zweites Konto sieht den Timer nicht, der Wecker des ersten wird zurückgenommen', () => {
+    store.start('wod-01', 600, Date.now())
+    m.cancel.mockClear()
+    setActiveUid('uid-b')
+    store.resetForUserChange()
+    expect(store.status).toBe('idle')
+    expect(m.cancel).toHaveBeenCalled()
+    store.hydrate()
+    expect(store.status).toBe('idle')
+    expect(readPref('wod-timer-v1')).toBe(null)
+    // Das erste Konto hat seinen Stand weiter
+    setActiveUid('uid-a')
+    expect(readPref('wod-timer-v1')).toContain('wod-01')
+    store.hydrate()
+    expect(store.status).toBe('active')
+  })
+
+  it('Abbrechen (clear): Timer weg, Wecker zurückgenommen, gespeicherter Stand gelöscht', () => {
+    store.start('wod-01', 600, T0)
+    m.cancel.mockClear()
+    store.clear()
+    expect(store.status).toBe('idle')
+    expect(m.cancel).toHaveBeenCalled()
+    expect(readPref('wod-timer-v1')).toBe(null)
+  })
+})
