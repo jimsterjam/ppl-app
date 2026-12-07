@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { WODS, getWodById } from '@/data/wods'
-import { clampDurationSec, defaultDurationSec, describeTimer, formatClock, isDurationAdjustable, segmentAt, tabataTotalSec, timerDirection } from '../wodTimerPlan'
+import { clampDurationSec, defaultDurationSec, describeTimer, formatClock, isDurationAdjustable, ringShare, segmentAt, tabataTotalSec, timerDirection } from '../wodTimerPlan'
 
 const AMRAP = getWodById('wod-01')
 const EMOM = getWodById('wod-02')
@@ -71,5 +71,30 @@ describe('wodTimerPlan', () => {
     expect(formatClock(0)).toBe('0:00')
     expect(formatClock(725)).toBe('12:05')
     expect(formatClock(3725)).toBe('1:02:05')
+  })
+
+  it('Ring: Vorlauf zählt 10 s herunter, AMRAP den Rest der Gesamtzeit, EMOM/Tabata den Rest der Phase, For time den vergangenen Anteil', () => {
+    const st = (over) => ({ status: 'active', startedAt: 10_000, pausedAt: null, ...over })
+    // Vorlauf: 5 s von 10 übrig
+    expect(ringShare(AMRAP, describeTimer(AMRAP, st({ durationSec: 720 }), 5_000), 720)).toBeCloseTo(0.5)
+    // AMRAP: 180 s von 720 vorbei -> 75 % übrig
+    expect(ringShare(AMRAP, describeTimer(AMRAP, st({ durationSec: 720 }), 190_000), 720)).toBeCloseTo(0.75)
+    // EMOM: 15 s der Minute vorbei -> 75 %
+    expect(ringShare(EMOM, describeTimer(EMOM, st({ durationSec: 720 }), 10_000 + 75_000), 720)).toBeCloseTo(0.75)
+    // Tabata: 5 s Arbeit von 20 vorbei -> 75 %; in der Pause (25 s) 5 s von 10 -> 50 %
+    expect(ringShare(TABATA, describeTimer(TABATA, st({ durationSec: 540 }), 10_000 + 5_000), 540)).toBeCloseTo(0.75)
+    expect(ringShare(TABATA, describeTimer(TABATA, st({ durationSec: 540 }), 10_000 + 25_000), 540)).toBeCloseTo(0.5)
+    // For time wächst: 450 s von 900 -> 50 %
+    expect(ringShare(FOR_TIME, describeTimer(FOR_TIME, st({ durationSec: 900 }), 10_000 + 450_000), 900)).toBeCloseTo(0.5)
+  })
+
+  it('Ring: Pause friert ein, Ende ist voll, ungültige Werte bleiben im Bereich 0..1', () => {
+    const paused = { status: 'active', startedAt: 0, pausedAt: 180_000, durationSec: 720 }
+    expect(ringShare(AMRAP, describeTimer(AMRAP, paused, 9e9), 720)).toBeCloseTo(0.75)
+    expect(ringShare(AMRAP, describeTimer(AMRAP, { status: 'done', durationSec: 720, finalElapsedMs: 720_000 }, 0), 720)).toBe(1)
+    expect(ringShare(AMRAP, null, 720)).toBe(0)
+    const huge = ringShare(FOR_TIME, describeTimer(FOR_TIME, { status: 'active', startedAt: 0, pausedAt: null, durationSec: 900 }, 9e9), 900)
+    expect(huge).toBeLessThanOrEqual(1)
+    expect(huge).toBeGreaterThanOrEqual(0)
   })
 })

@@ -112,8 +112,9 @@ watch(access, (state) => {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
-  padding: 6px 12px;
+  /* Wächst mit der Bildschirmhöhe (Wunsch Jimmy 07.12.: nicht gequetscht): 64px auf kleinen, bis 76px auf großen iPhones */
+  min-height: clamp(64px, 8dvh, 76px);
+  padding: 10px 12px;
   margin: 0;
   border-radius: var(--card-radius);
   border: 1px solid var(--card-border);
@@ -129,9 +130,9 @@ watch(access, (state) => {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   color: var(--accent-text, var(--accent));
@@ -139,7 +140,7 @@ watch(access, (state) => {
 .wod-text { display: grid; gap: 0; min-width: 0; flex: 1; }
 .wod-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
 .wod-eyebrow { font-size: 0.64rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-text, var(--accent)); font-weight: 700; }
-.wod-name { flex: 1 1 auto; min-width: 0; font-size: 1rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wod-name { flex: 1 1 auto; min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wod-meta { flex: 0 0 auto; font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
 .wod-meta--live { color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }

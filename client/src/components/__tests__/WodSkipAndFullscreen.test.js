@@ -269,4 +269,23 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(row.find('[data-testid="wod-timer-reset"]').exists()).toBe(true)
     expect(timer.expanded).toBe(false)
   })
+
+  it('Großansicht: Ring läuft ringsherum um die Zeit (Rest der Phase), Pause friert ihn ein', async () => {
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    timer.start('wod-02', 12 * 60)
+    await flushPromises()
+    const L = 2 * Math.PI * 46
+    const offset = () => Number(full.find('.ft-ring-progress').attributes('stroke-dashoffset'))
+    expect(tid(full, 'wod-timer-full-ring').attributes('role')).toBe('timer')
+    expect(offset()).toBeCloseTo(0, 1) // Vorlauf: Ring noch voll
+    vi.setSystemTime(T0 + 10_000 + 15_000) // 15 s der ersten Minute vorbei -> 75 % übrig
+    timer.tick()
+    await flushPromises()
+    expect(offset()).toBeCloseTo(L * 0.25, 1)
+    await tid(full, 'wod-timer-full-pause').trigger('click')
+    vi.setSystemTime(T0 + 10_000 + 40_000)
+    timer.tick()
+    await flushPromises()
+    expect(offset()).toBeCloseTo(L * 0.25, 1) // Gegenfall: pausiert bewegt sich nichts
+  })
 })
