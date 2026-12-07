@@ -50,7 +50,7 @@
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
       <WodDailyRow v-if="!showStartOptions && !hasDraft" />
 
-      <section class="quick-start">
+      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-hint': !showStartOptions && !!lastTypeHint, 'qs-first': !showStartOptions && isFirstUse }">
         <div v-if="!showStartOptions" class="quick-area">
           <p class="quick-section-label">{{ $t('dashboard.freeTrainingTitle') }}</p>
           <div class="type-grid">
@@ -70,7 +70,7 @@
               <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t('dashboard.plansButton') }}</span>
             </button>
           </div>
-          <p v-if="isFirstUse && !todayPlan" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
+          <p v-if="isFirstUse" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
           <TimerMenu v-if="showTimerMenu" @close="showTimerMenu = false" @select="onTimerMenuSelect" />
           <RestTimerSettings v-if="showRestSettings" @close="showRestSettings = false" />
           <Teleport to="body"><WorkoutTimerConfig v-if="showTimerConfig" @close="showTimerConfig = false" /></Teleport>
@@ -1389,9 +1389,12 @@ onActivated(async () => {
   flex-direction: column;
   gap: 10px;
   padding: 12px clamp(12px, 3vw, 32px);
-  /* Die Höhe unten endet schon über der Navigation (siehe height): hier nur ein kleiner Rand. Vorher 78px + Sicherheitsrand
-     doppelt reserviert (Messung 07.12.: ~100px Leerraum unten, deshalb scrollte das Dashboard mit der Zeile „Workout des Tages“). */
-  padding-bottom: 10px;
+  /* Die Höhe endet schon fast über der Navigation (siehe height): hier nur der Rest. Die Pille der Navigation beginnt
+     72px + max(10px, Sicherheitsrand) über dem Fensterrand, die Höhe lässt 64px + Sicherheitsrand frei: die Box ragt also
+     8px (mit Home-Indikator) bis 18px (ohne) in den Navigationsbereich; 26px Rand halten den Inhalt davon frei.
+     Vorher 78px + Sicherheitsrand doppelt reserviert (Messung 07.12.: ~100px Leerraum, deshalb scrollte das Dashboard
+     mit der Zeile „Workout des Tages“). */
+  padding-bottom: 26px;
   height: calc(100dvh - var(--header-height) - var(--safe-top) - 64px - var(--safe-bottom, 0px));
   overflow-y: auto;
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
@@ -1438,6 +1441,9 @@ onActivated(async () => {
   gap: 8px;
   min-height: 96px;
 }
+
+/* Mit laufendem Workout: ohne Überschrift, Kacheln 2×44 + 8, Schnellleiste 2×46 + 8 */
+.dashboard-content.has-draft .quick-start--home { min-height: 204px; }
 
 .dashboard-content.has-draft .type-tile {
   padding: 4px 8px;
@@ -1608,8 +1614,8 @@ onActivated(async () => {
 .quick-start {
   display: flex;
   flex-direction: column;
-  /* Nicht unter die Mindesthöhe der Kacheln schrumpfen: sonst ragt der Inhalt über die Nachbarn (laufende Gym-Zeit,
-     Entwurfs-Hinweis). Reicht der Platz nicht, scrollt der Bereich. */
+  /* Schrumpft mit dem Platz (Kacheln bis 64px, Untergrenze .type-grid). Der Bereich ist das letzte Element: reicht der Platz
+     trotzdem nicht, läuft der Inhalt über seine Box hinaus und die Seite scrollt (siehe min-height unten). */
   flex: 1 1 auto;
   /* In Blockrichtung ist „min-content“ gleich „max-content“ (die Kacheln zählen mit 120px): ohne diese 0 schrumpft der Bereich nie.
      Die Untergrenze setzt .type-grid (min-height). Der Bereich ist das letzte Element: reicht der Platz nicht, scrollt nur die Seite. */
@@ -1617,6 +1623,13 @@ onActivated(async () => {
   gap: 10px;
 }
 
+/* Untergrenze der Startansicht (Messung 07.12.): Überschrift 18 + Abstand 8 + Kacheln 2×64 + 10 + Abstand 8 + Schnellleiste
+   2×48 + 8 = 276px; die Hinweiszeilen kommen dazu. Darunter läuft der Inhalt über die Box hinaus und wäre nicht mehr
+   weit genug scrollbar (der Rand unten zählt dann nicht mit). */
+.quick-start--home { min-height: 276px; }
+.quick-start--home.qs-hint { min-height: 304px; }
+.quick-start--home.qs-first { min-height: 360px; }
+.quick-start--home.qs-hint.qs-first { min-height: 388px; }
 
 .quick-area {
   display: flex;

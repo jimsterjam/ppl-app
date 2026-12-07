@@ -40,7 +40,6 @@ import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { formatClock } from '@/utils/wodTimerPlan'
 import { wodAccessState } from '@/utils/wodAccess'
 import { wodForDate } from '@/utils/wodDaily'
-import { wodShortMetaLine } from '@/utils/wodDisplay'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -62,7 +61,8 @@ const timerLine = computed(() => {
   const time = formatClock(v.displaySec)
   return v.phase === 'paused' ? t('wod.timer.rowPaused', { time }) : t('wod.timer.rowRunning', { time })
 })
-const meta = computed(() => (wod.value ? wodShortMetaLine(wod.value, t) : ''))
+// Nur das Format („AMRAP“, „For time“ …): so bleibt für den Namen Platz (längster Name: 21 Zeichen); Umfang und Gerät stehen im Fenster
+const meta = computed(() => (wod.value ? t(`wod.formats.${wod.value.format}.name`) : ''))
 
 // Nach Mitternacht (App im Hintergrund) beim Zurückkehren auf das neue Tages-Workout wechseln – ein offenes Fenster bleibt.
 function refreshDay() {
