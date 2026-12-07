@@ -152,6 +152,10 @@ describe('WODs: Benchmark-Wächter', () => {
     expect(BENCHMARKS.Fran.every((x) => have.has(x))).toBe(true)
   })
 
+  it('Workout-Namen sind in beiden Sprachen englisch und gleich (wie die Übungsnamen, Absprache 07.12.)', () => {
+    for (const w of WODS) expect(messages.de.wod.items[w.key].name, w.key).toBe(messages.en.wod.items[w.key].name)
+  })
+
   it('keine Markennamen und keine Namen benannter Workouts in Texten oder Daten', () => {
     const own = fs.readFileSync(path.resolve(here, '../wods.js'), 'utf8')
     const texts = JSON.stringify(messages.de.wod) + JSON.stringify(messages.en.wod) + own
