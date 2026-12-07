@@ -152,7 +152,7 @@ function applyPresets() {
   const w = wod.value
   if (!w) return
   if (w.resultType === 'time') {
-    const fromTimer = timer.status === 'done' && timer.wodId === w.id && timer.uid === getActiveUid() ? Math.round(timer.finalElapsedMs / 1000) : null
+    const fromTimer = timer.status === 'done' && timer.wodId === w.id && timer.uid === getActiveUid() ? Math.floor(timer.finalElapsedMs / 1000) : null
     const lastSec = store.lastFor(w.id, '')?.timeSeconds
     const sec = fromTimer ?? (Number.isFinite(lastSec) ? lastSec : defaultDurationSec(w))
     const ms = minSecFromSeconds(sec)

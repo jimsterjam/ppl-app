@@ -21,7 +21,7 @@
 
     <template v-else-if="phase === 'prep'">
       <p class="wt-label">{{ t('wod.timer.getReady') }}</p>
-      <p class="wt-big wt-big--xl" role="status" aria-live="polite" data-testid="wod-timer-prep">{{ view.prepRemainingSec }}</p>
+      <p class="wt-big wt-big--xl" role="timer" aria-live="off" data-testid="wod-timer-prep">{{ view.prepRemainingSec }}</p>
       <div class="wt-actions">
         <button type="button" class="wt-btn" data-testid="wod-timer-pause" @click="timer.pause()">{{ t('wod.timer.pause') }}</button>
         <button type="button" class="wt-btn wt-btn--ghost" data-testid="wod-timer-end" @click="askEnd = true">{{ t('wod.timer.end') }}</button>
@@ -30,7 +30,7 @@
 
     <template v-else-if="phase === 'running' || phase === 'paused'">
       <p class="wt-label">{{ phaseLabel }}</p>
-      <p class="wt-big wt-big--xl" :class="{ 'wt-big--paused': phase === 'paused' }" data-testid="wod-timer-time">{{ clock(view.displaySec) }}</p>
+      <p class="wt-big wt-big--xl" :class="{ 'wt-big--paused': phase === 'paused' }" role="timer" aria-live="off" data-testid="wod-timer-time">{{ clock(view.displaySec) }}</p>
       <p v-if="view.direction === 'up'" class="wt-hint">{{ t('wod.timer.timeCap', { time: clock(timer.durationSec) }) }}</p>
       <p v-else class="wt-hint">{{ t('wod.timer.elapsed', { time: clock(view.elapsedSec) }) }}</p>
 
@@ -51,7 +51,7 @@
       <p v-if="phase === 'paused'" class="wt-hint" data-testid="wod-timer-paused-note">{{ t('wod.timer.pausedNote') }}</p>
 
       <div v-if="!askEnd" class="wt-actions">
-        <button v-if="wod.format === 'forTime' && phase === 'running'" type="button" class="wt-btn wt-btn--primary" data-testid="wod-timer-done" @click="timer.finish()">{{ t('wod.timer.finished') }}</button>
+        <button v-if="wod.format === 'forTime' && (phase === 'running' || (phase === 'paused' && !view.prepRemainingSec))" type="button" class="wt-btn wt-btn--primary" data-testid="wod-timer-done" @click="timer.finish()">{{ t('wod.timer.finished') }}</button>
         <button v-if="phase === 'running'" type="button" class="wt-btn" data-testid="wod-timer-pause" @click="timer.pause()">{{ t('wod.timer.pause') }}</button>
         <button v-else type="button" class="wt-btn wt-btn--primary" data-testid="wod-timer-resume" @click="timer.resume()">{{ t('wod.timer.resume') }}</button>
         <button type="button" class="wt-btn wt-btn--ghost" data-testid="wod-timer-end" @click="askEnd = true">{{ t('wod.timer.end') }}</button>

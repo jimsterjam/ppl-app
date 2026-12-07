@@ -220,4 +220,28 @@ describe('WodTimerPanel (Timer im Workout-Fenster)', () => {
     expect(scheduleRestEndSignal).toHaveBeenCalled()
     expect(scheduleRestEndSignal.mock.calls[0][1].title).toBe('Workout beendet')
   })
+
+  it('For time: "Fertig" gibt es auch pausiert (Zeit übernehmen), aber nicht im pausierten Vorlauf', async () => {
+    const w = await panel('wod-03')
+    await tid(w, 'wod-timer-start').trigger('click')
+    vi.setSystemTime(T0 + 4_000)
+    timer.pause()
+    await flushPromises()
+    expect(tid(w, 'wod-timer-done').exists()).toBe(false) // noch im Vorlauf
+    await tid(w, 'wod-timer-resume').trigger('click')
+    vi.setSystemTime(T0 + 4_000 + 6_000 + 120_000)
+    timer.tick()
+    await tid(w, 'wod-timer-pause').trigger('click')
+    expect(tid(w, 'wod-timer-done').exists()).toBe(true)
+    await tid(w, 'wod-timer-done').trigger('click')
+    expect(timer.status).toBe('done')
+    expect(timer.finalElapsedMs).toBe(120_000)
+  })
+
+  it('Zeitanzeige hat Timer-Semantik ohne automatische Ansage', async () => {
+    const w = await panel('wod-01')
+    await tid(w, 'wod-timer-start').trigger('click')
+    expect(tid(w, 'wod-timer-prep').attributes('role')).toBe('timer')
+    expect(tid(w, 'wod-timer-prep').attributes('aria-live')).toBe('off')
+  })
 })

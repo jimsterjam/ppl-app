@@ -17,6 +17,7 @@ import { useWodTimerStore } from '../wodTimerStore'
 import { __resetUserScopedStorageForTests, readPref, setActiveUid } from '@/utils/userScopedStorage'
 
 const T0 = 1_000_000
+const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
 const kinds = () => m.emit.mock.calls.map((c) => c[0].kind)
 let store
 
@@ -36,10 +37,11 @@ describe('wodTimerStore', () => {
   })
   afterEach(() => { store.clearMemory(); vi.useRealTimers() })
 
-  it('Start: 10 s Vorlauf, Wecker für das Ende (Ende = Start + Vorlauf + Dauer), Bildschirm bleibt an, Stand gespeichert', () => {
+  it('Start: 10 s Vorlauf, Wecker für das Ende (Ende = Start + Vorlauf + Dauer), Bildschirm bleibt an, Stand gespeichert', async () => {
     expect(store.start('wod-01', 12 * 60, T0)).toBe(true)
     expect(store.view.phase).toBe('prep')
     expect(store.view.prepRemainingSec).toBe(10)
+    await settle()
     expect(m.schedule).toHaveBeenCalledTimes(1)
     expect(m.schedule.mock.calls[0][0]).toBe(T0 + 10_000 + 12 * 60_000)
     expect(m.acquire).toHaveBeenCalledWith('wod-timer')
@@ -52,7 +54,7 @@ describe('wodTimerStore', () => {
     expect(kinds()).toEqual(['countdown-3', 'countdown-2', 'countdown-1', 'round-start'])
   })
 
-  it('EMOM: zu jeder neuen Minute ein Signal; Ende mit Abschluss-Signal und Zustand "done"', () => {
+  it('EMOM: zu jeder neuen Minute ein Signal; Ende mit Abschluss-Signal und Zustand "done"', async () => {
     store.start('wod-02', 3 * 60, T0)
     const start = T0 + 10_000
     store.tick(start + 500) // Start
@@ -63,6 +65,7 @@ describe('wodTimerStore', () => {
     expect(kinds()).toEqual(['round-start'])
     m.emit.mockClear()
     store.tick(start + 3 * 60_000 + 100)
+    await settle()
     expect(kinds()).toContain('session-end')
     expect(store.status).toBe('done')
     expect(store.finalElapsedMs).toBe(3 * 60_000)
@@ -80,11 +83,12 @@ describe('wodTimerStore', () => {
     expect(kinds()).toEqual(['rest-warn', 'round-start'])
   })
 
-  it('Pause: Zeit steht, Wecker zurückgenommen; Weiter: verstrichene Zeit bleibt, Wecker neu für das spätere Ende', () => {
+  it('Pause: Zeit steht, Wecker zurückgenommen; Weiter: verstrichene Zeit bleibt, Wecker neu für das spätere Ende', async () => {
     store.start('wod-01', 720, T0)
     const start = T0 + 10_000
     store.tick(start + 60_000)
     store.pause(start + 60_000)
+    await settle()
     expect(store.view.phase).toBe('paused')
     expect(m.cancel).toHaveBeenCalled()
     store.tick(start + 300_000) // läuft nichts weiter
@@ -92,6 +96,7 @@ describe('wodTimerStore', () => {
     m.schedule.mockClear()
     store.resume(start + 300_000)
     store.tick(start + 300_000)
+    await settle()
     expect(store.view.elapsedSec).toBe(60)
     expect(m.schedule.mock.calls[0][0]).toBe(start + 300_000 + 660_000)
   })
@@ -140,11 +145,12 @@ describe('wodTimerStore', () => {
     expect(m.emit).not.toHaveBeenCalled()
   })
 
-  it('Gegenfall Kontowechsel: ein zweites Konto sieht den Timer nicht, der Wecker des ersten wird zurückgenommen', () => {
+  it('Gegenfall Kontowechsel: ein zweites Konto sieht den Timer nicht, der Wecker des ersten wird zurückgenommen', async () => {
     store.start('wod-01', 600, Date.now())
     m.cancel.mockClear()
     setActiveUid('uid-b')
     store.resetForUserChange()
+    await settle()
     expect(store.status).toBe('idle')
     expect(m.cancel).toHaveBeenCalled()
     store.hydrate()
@@ -157,10 +163,11 @@ describe('wodTimerStore', () => {
     expect(store.status).toBe('active')
   })
 
-  it('Abbrechen (clear): Timer weg, Wecker zurückgenommen, gespeicherter Stand gelöscht', () => {
+  it('Abbrechen (clear): Timer weg, Wecker zurückgenommen, gespeicherter Stand gelöscht', async () => {
     store.start('wod-01', 600, T0)
     m.cancel.mockClear()
     store.clear()
+    await settle()
     expect(store.status).toBe('idle')
     expect(m.cancel).toHaveBeenCalled()
     expect(readPref('wod-timer-v1')).toBe(null)
@@ -178,7 +185,7 @@ describe('wodTimerStore', () => {
     expect(m.emit.mock.calls.every((c) => c[0].dueAt > start)).toBe(true)
   })
 
-  it('Gegenfall Pausentimer: läuft die Satzpause, wird ihr Wecker nicht überschrieben und beim Pausieren nicht zurückgenommen', () => {
+  it('Gegenfall Pausentimer: läuft die Satzpause, wird ihr Wecker nicht überschrieben und beim Pausieren nicht zurückgenommen', async () => {
     rest.isRunning = true
     store.start('wod-01', 720, T0)
     expect(m.schedule).not.toHaveBeenCalled()
@@ -204,7 +211,7 @@ describe('wodTimerStore', () => {
     expect(store.view.timedOut).toBe(false)
   })
 
-  it('Gegenfall Satzpause nach dem Start: Pause/Abbruch des Workout-Timers nimmt den Wecker der Satzpause nicht zurück', () => {
+  it('Gegenfall Satzpause nach dem Start: Pause/Abbruch des Workout-Timers nimmt den Wecker der Satzpause nicht zurück', async () => {
     store.start('wod-01', 720, T0)
     rest.isRunning = true // Satzpause hat den Wecker inzwischen übernommen
     m.cancel.mockClear()
@@ -212,12 +219,31 @@ describe('wodTimerStore', () => {
     expect(m.cancel).not.toHaveBeenCalled()
   })
 
-  it('Hintergrund: beim Verlassen der App wird der Ende-Wecker frisch gesetzt (falls eine Satzpause ihn ersetzt hat)', () => {
+  it('Hintergrund: beim Verlassen der App wird der Ende-Wecker frisch gesetzt (falls eine Satzpause ihn ersetzt hat)', async () => {
     store.start('wod-01', 720, T0)
+    await settle()
     m.schedule.mockClear()
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
     document.dispatchEvent(new Event('visibilitychange'))
+    await settle()
     expect(m.schedule).toHaveBeenCalledTimes(1)
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+  })
+
+  it('Abbrechen und sofort neu starten: die alte Stornierung wird vor dem neuen Planen fertig (nie danach)', async () => {
+    const order = []
+    let releaseCancel
+    m.cancel.mockImplementationOnce(() => new Promise((resolve) => { releaseCancel = () => { order.push('cancel-done'); resolve() } }))
+    m.schedule.mockImplementation(async () => { order.push('schedule'); return 'alarm' })
+    store.start('wod-01', 720, T0)
+    await settle()
+    order.length = 0
+    store.clear() // Stornierung hängt noch
+    store.start('wod-03', 900, T0 + 1000)
+    await settle()
+    expect(order).toEqual([]) // Planen wartet auf die Stornierung
+    releaseCancel()
+    await settle()
+    expect(order).toEqual(['cancel-done', 'schedule'])
   })
 })

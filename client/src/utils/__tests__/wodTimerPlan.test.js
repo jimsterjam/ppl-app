@@ -61,6 +61,8 @@ describe('wodTimerPlan', () => {
     const done = { status: 'done', durationSec: 900, finalElapsedMs: 431_000 }
     expect(describeTimer(FOR_TIME, done, 9e9)).toMatchObject({ phase: 'done', displaySec: 431, timedOut: false })
     expect(describeTimer(FOR_TIME, { ...done, finalElapsedMs: 900_000 }, 0).timedOut).toBe(true)
+    // Wie die laufende Anzeige abgerundet: 7:11,9 bleibt 7:11 (springt nach dem Stoppen nicht auf 7:12)
+    expect(describeTimer(FOR_TIME, { ...done, finalElapsedMs: 431_900 }, 0).displaySec).toBe(431)
   })
 
   it('Gegenfall: ohne Timer (idle) ist alles leer; Uhrformat', () => {

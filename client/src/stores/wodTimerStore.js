@@ -23,6 +23,12 @@ let tickHandle = null
 let lastSegmentKey = null
 // Nur zurücknehmen, was dieser Timer selbst geplant hat: Wecker und Mitteilung teilt er sich mit dem Pausentimer
 let endScheduled = false
+// Planen und Zurücknehmen laufen nacheinander: eine alte Stornierung darf nie nach dem Planen eines neueren Laufs fertig werden
+let signalQueue = Promise.resolve()
+function enqueueSignal(operation) {
+  signalQueue = signalQueue.then(operation).catch(() => {})
+  return signalQueue
+}
 function restTimerRunning() {
   try { return !!useRestTimerStore().isRunning } catch { return false }
 }
@@ -31,7 +37,7 @@ function cancelOwnEnd() {
   endScheduled = false
   // Hat inzwischen die Satzpause den Wecker übernommen (sie ersetzt ihn beim Start), gehört er ihr: nicht zurücknehmen
   if (restTimerRunning()) return
-  cancelRestEndSignal().catch(() => {})
+  enqueueSignal(() => cancelRestEndSignal())
 }
 let backgroundHooked = false
 let hookedStore = null
@@ -207,10 +213,9 @@ export const useWodTimerStore = defineStore('wodTimer', {
         soundId = rest.soundId
       } catch {}
       endScheduled = true
-      scheduleRestEndSignal(this.startedAt + this.durationSec * 1000, {
-        title: this.alarmTexts.title, body: this.alarmTexts.body, stopLabel: this.alarmTexts.stopLabel,
-        alarmSound: soundId ? alarmSoundFile(soundId) : null
-      }).catch(() => {})
+      const at = this.startedAt + this.durationSec * 1000
+      const texts = { title: this.alarmTexts.title, body: this.alarmTexts.body, stopLabel: this.alarmTexts.stopLabel }
+      enqueueSignal(() => scheduleRestEndSignal(at, { ...texts, alarmSound: soundId ? alarmSoundFile(soundId) : null }))
       acquireKeepAwake(KEEP_AWAKE_TAG).catch(() => {})
     },
     resumeTicking() {

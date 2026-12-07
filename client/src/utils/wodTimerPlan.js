@@ -102,7 +102,7 @@ export function describeTimer(wod, state, now) {
   const base = { prepRemainingSec: 0, elapsedSec: 0, remainingSec: durationSec, displaySec: direction === 'down' ? durationSec : 0, direction, segment: null, endAt: null, timedOut: false }
   if (!state || state.status === 'idle') return { phase: 'idle', ...base }
   if (state.status === 'done') {
-    const elapsed = Math.max(0, Math.min(durationSec, Math.round((Number(state.finalElapsedMs) || 0) / 1000)))
+    const elapsed = Math.max(0, Math.min(durationSec, Math.floor((Number(state.finalElapsedMs) || 0) / 1000)))
     return {
       ...base, phase: 'done', elapsedSec: elapsed, remainingSec: Math.max(0, durationSec - elapsed),
       displaySec: direction === 'down' ? Math.max(0, durationSec - elapsed) : elapsed, timedOut: (Number(state.finalElapsedMs) || 0) >= durationSec * 1000
