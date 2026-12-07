@@ -2,10 +2,10 @@
   <!-- Großansicht des Workout-Timers (Absprache 07.12.): öffnet sich beim Start, wie der Fokus-Modus beim Workout. „Übersicht“ minimiert
        sie (der Timer läuft weiter, die Dashboard-Zeile zeigt „Läuft · 10:59“ und führt zurück hierher). Modal-Muster: Teleport + Scroll-Sperre. -->
   <Teleport to="body">
-    <div v-if="visible" class="ft" :class="phaseClass" role="dialog" aria-modal="true" :aria-label="t('wod.timer.fullscreenAria')" data-testid="wod-timer-full">
+    <div v-if="visible" class="ft" :class="phaseClass" role="dialog" @keydown.esc="timer.minimize()" aria-modal="true" :aria-label="t('wod.timer.fullscreenAria')" data-testid="wod-timer-full">
       <div class="ft-top">
         <span class="ft-name">{{ name }}</span>
-        <button type="button" class="ft-chip" :aria-label="t('focus.overviewAria')" data-testid="wod-timer-full-minimize" @click="timer.minimize()">
+        <button ref="minimizeBtn" type="button" class="ft-chip" :aria-label="t('focus.overviewAria')" data-testid="wod-timer-full-minimize" @click="timer.minimize()">
           <span aria-hidden="true">⌄</span> {{ t('focus.overview') }}
         </button>
       </div>
@@ -46,7 +46,7 @@
       <div v-else class="ft-actions">
         <template v-if="view.phase === 'done'">
           <button type="button" class="ft-btn ft-btn--primary" data-testid="wod-timer-full-result" @click="enterResult">{{ t('wod.timer.enterResult') }}</button>
-          <button type="button" class="ft-btn" data-testid="wod-timer-full-reset" @click="timer.clear()">{{ t('wod.timer.reset') }}</button>
+          <button type="button" class="ft-btn ft-btn--ghost" data-testid="wod-timer-full-reset" @click="askEnd = true">{{ t('wod.timer.reset') }}</button>
         </template>
         <template v-else>
           <button v-if="wod.format === 'forTime' && canFinish" type="button" class="ft-btn ft-btn--primary" data-testid="wod-timer-full-done" @click="timer.finish()">{{ t('wod.timer.finished') }}</button>
@@ -63,7 +63,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WodDetailModal from '@/components/WodDetailModal.vue'
 import { useAuthStore } from '@/stores/authStore'
@@ -81,6 +81,7 @@ const subscription = useSubscriptionStore()
 const { lock, unlock } = useScrollLock()
 
 const askEnd = ref(false)
+const minimizeBtn = ref(null)
 const showDetail = ref(false)
 
 // Nur für freigeschaltete Konten (wie die Dashboard-Zeile); der Timer gehört ohnehin zum Konto
@@ -140,7 +141,10 @@ function enterResult() {
   showDetail.value = true
 }
 
-watch(visible, (open) => { if (open) lock(); else { unlock(); askEnd.value = false } }, { immediate: true })
+// Beim Öffnen den Fokus in die Ansicht holen (VoiceOver/Tastatur bleiben nicht auf dem verdeckten Start-Knopf)
+watch(visible, (open) => {
+  if (open) { lock(); nextTick(() => minimizeBtn.value?.focus?.()) } else { unlock(); askEnd.value = false }
+}, { immediate: true })
 onBeforeUnmount(unlock)
 </script>
 

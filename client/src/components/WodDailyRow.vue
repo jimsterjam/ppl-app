@@ -24,7 +24,7 @@
       <span class="wod-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.lockedBadge') }}</span>
     </div>
 
-    <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" allow-skip />
+    <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" allow-skip :skip-date="today" />
   </template>
 </template>
 
@@ -63,7 +63,10 @@ function onRowClick() {
 
 // Läuft ein Timer (auch bei geschlossenem Fenster): Stand direkt in der Zeile, Tippen führt zurück
 const timerLine = computed(() => {
-  if (access.value !== 'enabled' || timer.status !== 'active') return ''
+  if (access.value !== 'enabled') return ''
+  // Fertig, aber noch nicht gespeichert: die Zeile sagt es (sonst weiß man nicht, dass ein Ergebnis wartet)
+  if (timer.status === 'done') return timer.wodId === wod.value?.id ? t('wod.timer.rowDone') : ''
+  if (timer.status !== 'active') return ''
   const v = timer.view
   if (v.phase === 'prep') return t('wod.timer.rowPrep')
   const time = formatClock(v.displaySec)

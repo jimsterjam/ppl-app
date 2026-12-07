@@ -183,4 +183,40 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     await flushPromises()
     expect(tid(full, 'wod-timer-full').exists()).toBe(false)
   })
+
+  it('Mitternacht bei offenem Fenster: Zeile und Fenster meinen denselben Tag, Anderes vorschlagen wirkt sofort', async () => {
+    const row = mount(WodDailyRow, mountOptions(env))
+    await flushPromises()
+    await tid(row, 'wod-row').trigger('click')
+    await flushPromises()
+    vi.setSystemTime(new Date(2026, 11, 8, 0, 1, 0)) // Tageswechsel, während das Fenster offen ist
+    await tid(row, 'wod-skip').trigger('click')
+    await flushPromises()
+    // Zeile zeigt weiter den (alten) Tag, die Verschiebung gilt für diesen Tag: das Workout wechselt, der Zurück-Knopf passt dazu
+    const dayBefore = new Date(2026, 11, 7, 12)
+    expect(row.text()).toContain(env.i18n.global.t(`wod.items.${wodForDateWithOffset(dayBefore, 1).key}.name`))
+    expect(tid(row, 'wod-skip-back').exists()).toBe(true)
+  })
+
+  it('Fertig, aber Ergebnis offen: die Zeile sagt es; Gegenfall: Timer eines anderen Workouts zeigt dort nichts; Zurücksetzen fragt nach', async () => {
+    const row = mount(WodDailyRow, mountOptions(env))
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    await flushPromises()
+    const id = wodForDate(new Date()).id
+    const other = id === 'wod-01' ? 'wod-02' : 'wod-01'
+    timer.start(other, 600)
+    timer.finish()
+    await flushPromises()
+    expect(tid(row, 'wod-row-meta').text()).not.toContain('Ergebnis')
+    timer.clear()
+    timer.start(id, 600)
+    timer.finish()
+    await flushPromises()
+    expect(tid(row, 'wod-row-meta').text()).toBe('Fertig · Ergebnis eintragen')
+    await tid(full, 'wod-timer-full-reset').trigger('click')
+    expect(tid(full, 'wod-timer-full-confirm').exists()).toBe(true)
+    expect(timer.status).toBe('done') // noch nichts verloren
+    await tid(full, 'wod-timer-full-confirm-yes').trigger('click')
+    expect(timer.status).toBe('idle')
+  })
 })

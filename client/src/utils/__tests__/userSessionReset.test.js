@@ -16,6 +16,14 @@ describe('Kontowechsel: konto-gebundene Speicher leeren', () => {
     expect(wod.reset).toHaveBeenCalledTimes(1)
   })
 
+  it('leert Workout-Timer und "Anderes vorschlagen" des bisherigen Kontos (Konto-Wechsel)', () => {
+    const wodTimer = { resetForUserChange: vi.fn() }
+    const wodSkip = { reset: vi.fn() }
+    resetUserBoundStores({ wodTimer, wodSkip })
+    expect(wodTimer.resetForUserChange).toHaveBeenCalledTimes(1)
+    expect(wodSkip.reset).toHaveBeenCalledTimes(1)
+  })
+
   it('fehlende Speicher führen nicht zu Fehlern', () => {
     expect(() => resetUserBoundStores()).not.toThrow()
     expect(() => resetUserBoundStores({ subscription: {} })).not.toThrow()

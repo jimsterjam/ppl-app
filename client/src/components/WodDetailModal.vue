@@ -110,7 +110,9 @@ const props = defineProps({
   // true: Link "Meine WODs" ausblenden (wenn das Fenster schon aus dieser Ansicht kommt)
   hideHistoryLink: { type: Boolean, default: false },
   // true: "Anderes vorschlagen" anbieten (nur das Fenster der Dashboard-Zeile, nicht Verlauf/Bearbeiten)
-  allowSkip: { type: Boolean, default: false }
+  allowSkip: { type: Boolean, default: false },
+  // Tag, für den der Vorschlag gilt (die Zeile reicht ihren Tag durch, damit Zeile und Fenster nie verschiedene Tage meinen)
+  skipDate: { type: Date, default: null }
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 
@@ -197,10 +199,11 @@ function close() { emit('update:modelValue', false) }
 
 // Anderes Workout vorschlagen: gesperrt, solange ein Timer läuft oder sein Ergebnis noch offen ist (sonst verschwände das Workout)
 const skipBlocked = computed(() => timer.status !== 'idle')
-const skipOffset = computed(() => skipStore.offsetFor(new Date()))
+const skipDay = () => props.skipDate || new Date()
+const skipOffset = computed(() => skipStore.offsetFor(skipDay()))
 function skipToday() {
   if (skipBlocked.value) return
-  skipStore.skip(new Date())
+  skipStore.skip(skipDay())
 }
 
 // Der Start des Timers öffnet die Großansicht: das Fenster macht Platz (der Timer läuft weiter)

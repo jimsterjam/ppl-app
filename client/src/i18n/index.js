@@ -1999,6 +1999,7 @@ export const messages = {
         rowPrep: 'Gleich geht’s los …',
         rowRunning: 'Läuft · {time}',
         rowPaused: 'Pausiert · {time}',
+        rowDone: 'Fertig · Ergebnis eintragen',
         alarmTitle: 'Workout beendet',
         alarmBody: 'Dein Workout des Tages ist zu Ende.',
         alarmStop: 'Stopp'
@@ -4009,6 +4010,7 @@ export const messages = {
         rowPrep: 'Starting soon …',
         rowRunning: 'Running · {time}',
         rowPaused: 'Paused · {time}',
+        rowDone: 'Done · enter result',
         alarmTitle: 'Workout finished',
         alarmBody: 'Your workout of the day is over.',
         alarmStop: 'Stop'
