@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { createI18nInstance } from '@/i18n'
 import { WODS } from '@/data/wods'
-import { wodAmountText, wodChips, wodExerciseLabel, wodMetaLine, wodResultText } from '../wodDisplay'
+import { wodAmountText, wodChips, wodExerciseLabel, wodMetaLine, wodResultText, wodShortMetaLine } from '../wodDisplay'
 import { formatWodTime } from '../wodLogs'
 
 function tFor(lang) {
@@ -54,5 +54,15 @@ describe('wodDisplay', () => {
     expect(wodResultText({ timeSeconds: 754 }, time, t, formatWodTime)).toBe('12:34')
     expect(wodResultText({}, emom, t, formatWodTime)).toBe('erledigt')
     expect(wodResultText({ rounds: null }, amrap, t, formatWodTime)).toBe('erledigt')
+  })
+
+  it('Kurzform für die Dashboard-Zeile: Format und Umfang, ohne Gerät (passt in eine Zeile)', () => {
+    const t = tFor('de')
+    const wod = WODS.find((w) => w.id === 'wod-01')
+    expect(wodShortMetaLine(wod, t)).toBe('AMRAP · 12 Min')
+    // Gegenfall: die lange Form enthält weiterhin das Gerät
+    expect(wodMetaLine(wod, t)).toContain('Kein Gerät')
+    expect(wodShortMetaLine(WODS.find((w) => w.ladder), t)).toBe('For time · Leiter 10→2')
+    for (const w of WODS) expect(wodShortMetaLine(w, t).length).toBeLessThanOrEqual(22)
   })
 })

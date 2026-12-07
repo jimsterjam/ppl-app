@@ -34,6 +34,13 @@ export function wodMetaLine(wod, t) {
   return [t(`wod.formats.${wod.format}.name`), wodScopeText(wod, t), wodEquipmentText(wod, t)].filter(Boolean).join(' · ')
 }
 
+/** Kurzform für die Dashboard-Zeile (ohne Gerät, damit sie in eine Zeile passt): "AMRAP · 12 Min". */
+export function wodShortMetaLine(wod, t) {
+  // Leiter nur als „10→2“ (die einzelnen Stufen stehen im Fenster)
+  const scope = wod.ladder ? t('wod.ladderLabel', { steps: `${wod.ladder[0]}→${wod.ladder[wod.ladder.length - 1]}` }) : wodScopeText(wod, t)
+  return [t(`wod.formats.${wod.format}.name`), scope].filter(Boolean).join(' · ')
+}
+
 /** Chips im Fenster: [{ text, accent }]. */
 export function wodChips(wod, t) {
   const chips = [{ text: `${t(`wod.formats.${wod.format}.name`)} · ${wodScopeText(wod, t)}`, accent: true }]

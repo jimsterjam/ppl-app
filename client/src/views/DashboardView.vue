@@ -70,7 +70,7 @@
               <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t('dashboard.plansButton') }}</span>
             </button>
           </div>
-          <p v-if="isFirstUse" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
+          <p v-if="isFirstUse && !todayPlan" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
           <TimerMenu v-if="showTimerMenu" @close="showTimerMenu = false" @select="onTimerMenuSelect" />
           <RestTimerSettings v-if="showRestSettings" @close="showRestSettings = false" />
           <Teleport to="body"><WorkoutTimerConfig v-if="showTimerConfig" @close="showTimerConfig = false" /></Teleport>
@@ -1389,7 +1389,9 @@ onActivated(async () => {
   flex-direction: column;
   gap: 10px;
   padding: 12px clamp(12px, 3vw, 32px);
-  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  /* Die Höhe unten endet schon über der Navigation (siehe height): hier nur ein kleiner Rand. Vorher 78px + Sicherheitsrand
+     doppelt reserviert (Messung 07.12.: ~100px Leerraum unten, deshalb scrollte das Dashboard mit der Zeile „Workout des Tages“). */
+  padding-bottom: 10px;
   height: calc(100dvh - var(--header-height) - var(--safe-top) - 64px - var(--safe-bottom, 0px));
   overflow-y: auto;
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
@@ -1401,7 +1403,9 @@ onActivated(async () => {
 }
 
 .dashboard-content > .quick-start {
-  flex-shrink: 0;
+  /* Darf schrumpfen (Kacheln bis 64px), aber nie unter den Mindestinhalt: so passt das Dashboard auch mit „Workout des Tages“,
+     „Heute“-Karte und Monatsbericht ohne Scrollen auf ein iPhone 13 (Messung 07.12.). */
+  flex-shrink: 1;
 }
 
 /* Gym-Zeit-Karte im Dashboard kleiner (Wunsch Jimmy 29.10.): weniger Höhe, damit alles ohne Scrollen passt. */
@@ -1432,6 +1436,7 @@ onActivated(async () => {
 .dashboard-content.has-draft .type-grid {
   grid-template-rows: repeat(2, minmax(44px, 64px));
   gap: 8px;
+  min-height: 96px;
 }
 
 .dashboard-content.has-draft .type-tile {
@@ -1470,7 +1475,7 @@ onActivated(async () => {
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-radius: var(--card-radius);
   border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
@@ -1541,7 +1546,7 @@ onActivated(async () => {
 
 .today-other {
   justify-self: start;
-  min-height: 32px;
+  min-height: 28px;
   padding: 0;
   border: none;
   background: transparent;
@@ -1605,7 +1610,9 @@ onActivated(async () => {
   flex-direction: column;
   /* Nicht unter die Mindesthöhe der Kacheln schrumpfen: sonst ragt der Inhalt über die Nachbarn (laufende Gym-Zeit,
      Entwurfs-Hinweis). Reicht der Platz nicht, scrollt der Bereich. */
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  /* In Blockrichtung ist „min-content“ gleich „max-content“ (die Kacheln zählen mit 120px): ohne diese 0 schrumpft der Bereich nie.
+     Die Untergrenze setzt .type-grid (min-height). Der Bereich ist das letzte Element: reicht der Platz nicht, scrollt nur die Seite. */
   min-height: 0;
   gap: 10px;
 }
@@ -1614,7 +1621,7 @@ onActivated(async () => {
 .quick-area {
   display: flex;
   flex-direction: column;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
   gap: 8px;
 }
@@ -1634,8 +1641,9 @@ onActivated(async () => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(64px, 120px));
   gap: 10px;
-  flex: 1 0 auto;
-  min-height: 0;
+  flex: 1 1 auto;
+  /* Zwei Reihen à mind. 64px + Abstand */
+  min-height: 138px;
 }
 
 .type-tile {
@@ -1692,7 +1700,7 @@ onActivated(async () => {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 52px;
+  min-height: 48px;
   padding: 6px 10px;
   border-radius: var(--card-radius);
   border: 1px solid var(--card-border);
