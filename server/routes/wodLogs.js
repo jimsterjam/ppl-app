@@ -38,7 +38,8 @@ const defaultStore = {
   async list(userId, { wodId } = {}) {
     const query = { userId };
     if (wodId) query.wodId = wodId;
-    return WodLog.find(query).sort({ date: -1, createdAt: -1 }).limit(500).lean();
+    // Alle Einträge des Kontos (höchstens maxLogsPerUser): so geht bei langer Nutzung nie Verlauf verloren.
+    return WodLog.find(query).sort({ date: -1, createdAt: -1 }).limit(WOD_LOG_LIMITS.maxLogsPerUser).lean();
   },
   async count(userId) {
     return WodLog.countDocuments({ userId });
@@ -68,7 +69,18 @@ export function createWodLogsRouter(overrides = {}) {
 
   const router = express.Router();
 
-  router.get('/', auth, gate, async (req, res) => {
+  // Gemeinsamer Vorspann für alle Aufrufe: Anfragen pro Konto begrenzen, bevor etwas aus der Datenbank gelesen oder
+  // geschrieben wird.
+  function limited(req, res, next) {
+    const limit = checkLimit(req.auth?.userId);
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSec));
+      return res.status(429).json({ error: 'Too many requests' });
+    }
+    next();
+  }
+
+  router.get('/', auth, gate, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
       const wodId = typeof req.query.wodId === 'string' ? req.query.wodId : '';
@@ -82,18 +94,16 @@ export function createWodLogsRouter(overrides = {}) {
   });
 
   // Anlegen ODER ändern (Upsert nach clientId): erneutes Senden erzeugt nie einen Doppel-Eintrag.
-  router.post('/', auth, gate, async (req, res) => {
+  router.post('/', auth, gate, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
-      const limit = checkLimit(userId);
-      if (!limit.allowed) {
-        res.set('Retry-After', String(limit.retryAfterSec));
-        return res.status(429).json({ error: 'Too many requests' });
-      }
 
       const checked = validateWodLogInput(req.body, { now });
       if (checked.error) return res.status(400).json({ error: checked.error });
 
+      // Weiche Grenze (Missbrauchsschutz, kein Abrechnungszähler): Bei gleichzeitigen Anfragen verschiedener clientIds kann sie
+      // um wenige Einträge überschritten werden. Das Anfrage-Limit je Minute begrenzt die Abweichung; eine exakte,
+      // atomare Zählung wäre hier unverhältnismäßig.
       const existed = await store.exists(userId, checked.value.clientId);
       if (!existed && (await store.count(userId)) >= WOD_LOG_LIMITS.maxLogsPerUser) {
         return res.status(409).json({ error: 'Limit reached', code: 'LIMIT_REACHED' });
@@ -115,7 +125,7 @@ export function createWodLogsRouter(overrides = {}) {
     }
   });
 
-  router.delete('/:clientId', auth, gate, async (req, res) => {
+  router.delete('/:clientId', auth, gate, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
       const removed = await store.remove(userId, String(req.params.clientId || ''));

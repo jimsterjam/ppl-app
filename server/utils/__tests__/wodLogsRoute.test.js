@@ -189,12 +189,25 @@ describe('/api/wod-logs', () => {
     assert.ok(!JSON.stringify(await res.json()).includes('geheime'))
   })
 
-  test('zu viele Anfragen: 429 mit Retry-After, nichts gespeichert', async () => {
+  test('zu viele Anfragen: 429 mit Retry-After bei Lesen, Schreiben und Löschen, ohne Datenbankzugriff', async () => {
+    await call('POST', base, { body: entry() })
+    let touched = 0
+    for (const m of ['list', 'count', 'exists', 'upsert', 'remove']) {
+      const original = store[m]
+      store[m] = async (...args) => { touched++; return original(...args) }
+    }
     limitDecision = { allowed: false, retryAfterSec: 30 }
-    const res = await call('POST', base, { body: entry() })
-    assert.equal(res.status, 429)
-    assert.equal(res.headers.get('retry-after'), '30')
-    assert.equal(store.rows.size, 0)
+    for (const [method, url, body] of [
+      ['GET', base, undefined],
+      ['POST', base, entry({ clientId: 'wl_zzzzzzzz99' })],
+      ['DELETE', `${base}/wl_abcdef123456`, undefined]
+    ]) {
+      const res = await call(method, url, { body })
+      assert.equal(res.status, 429, method)
+      assert.equal(res.headers.get('retry-after'), '30', method)
+    }
+    assert.equal(touched, 0, 'bei gesperrtem Konto darf nichts aus der Datenbank gelesen oder geschrieben werden')
+    assert.equal(store.rows.size, 1)
   })
 })
 
