@@ -12,6 +12,7 @@ export const TEXT_LIMITS = Object.freeze({
   exerciseName: 120,
   exerciseNote: 500,
   setNote: 300,
+  wodNote: 500,
   muscleGroup: 24
 });
 
