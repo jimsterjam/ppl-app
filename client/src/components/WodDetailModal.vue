@@ -83,6 +83,8 @@ import AppModal from '@/components/AppModal.vue'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
 import { useToastStore } from '@/stores/toastStore'
+import { useAuthStore } from '@/stores/authStore'
+import { getActiveUid } from '@/utils/userScopedStorage'
 import { formatWodDate, formatWodTime, minSecFromSeconds, secondsFromMinSec } from '@/utils/wodLogs'
 import { wodAmountText, wodChips, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
 
@@ -100,6 +102,10 @@ const { t, locale } = useI18n()
 const router = useRouter()
 const store = useWodStore()
 const toast = useToastStore()
+const authStore = useAuthStore()
+// Konto, zu dem das Fenster beim Öffnen gehörte: wechselt das Konto bei offenem Fenster, wird nichts gespeichert (Notiz des alten
+// Kontos darf nie unter dem neuen landen)
+const ownerUid = ref('')
 
 const wod = computed(() => getWodById(props.wodId))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
@@ -115,6 +121,7 @@ const note = ref('')
 // Beim Öffnen die Felder füllen (bearbeiten) oder leeren (neuer Eintrag)
 watch(() => [props.modelValue, props.wodId, props.editLog?.clientId], ([open]) => {
   if (!open) return
+  ownerUid.value = getActiveUid()
   const log = props.editLog
   rounds.value = Number.isFinite(log?.rounds) ? log.rounds : null
   const ms = minSecFromSeconds(log?.timeSeconds)
@@ -147,11 +154,21 @@ function save() {
     rounds: wod.value.resultType === 'rounds' ? rounds.value : null,
     timeSeconds: wod.value.resultType === 'time' ? secondsFromMinSec(minutes.value, seconds.value) : null,
     note: note.value
-  })
+  }, { expectUid: ownerUid.value })
   if (saved) toast.show(t('wod.saved'), { type: 'success', duration: 2000 })
   emit('saved', saved)
   close()
 }
+
+// Konto gewechselt (Abmelden/Anmelden) bei offenem Fenster: schließen und Eingaben verwerfen
+watch(() => authStore.uid, (now, before) => {
+  if (!props.modelValue || now === before) return
+  note.value = ''
+  rounds.value = null
+  minutes.value = ''
+  seconds.value = ''
+  close()
+})
 
 function openHistory() {
   close()

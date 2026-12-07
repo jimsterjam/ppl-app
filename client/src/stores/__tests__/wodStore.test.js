@@ -180,4 +180,61 @@ describe('wodStore', () => {
     expect(store.remove('wl_irgendwas1')).toBe(false)
     expect(store.logs).toHaveLength(0)
   })
+
+  it('Höchstzahl erreicht ("limit"): Eintrag bleibt lokal mit Hinweis, wird nicht in einer Schleife wiederholt, nur einmal nach dem Start erneut versucht', async () => {
+    api.saveWodLog.mockResolvedValue({ status: 'limit' })
+    const saved = store.save(entry())
+    await flushAll()
+    expect(api.saveWodLog).toHaveBeenCalledTimes(1)
+    expect(store.syncState(saved.clientId)).toBe('blocked')
+    expect(store.logs).toHaveLength(1)
+    // weitere Läufe senden den blockierten Eintrag nicht erneut
+    await store.flush()
+    await store.refresh({ force: true })
+    expect(api.saveWodLog).toHaveBeenCalledTimes(2) // erster refresh nach dem Start versucht einmal erneut ...
+    await store.refresh({ force: true })
+    await store.flush()
+    expect(api.saveWodLog).toHaveBeenCalledTimes(2) // ... danach nicht mehr
+    expect(store.syncState(saved.clientId)).toBe('blocked')
+  })
+
+  it('Ein erneut gespeicherter (geänderter) blockierter Eintrag wird wieder normal gesendet', async () => {
+    api.saveWodLog.mockResolvedValueOnce({ status: 'limit' })
+    const saved = store.save(entry())
+    await flushAll()
+    expect(store.syncState(saved.clientId)).toBe('blocked')
+    store.save({ ...entry({ note: 'geändert' }), clientId: saved.clientId })
+    await flushAll()
+    expect(api.saveWodLog).toHaveBeenCalledTimes(2)
+    expect(store.syncState(saved.clientId)).toBe('')
+  })
+
+  it('Auftrag, der während eines laufenden Sendens dazukommt, wird im selben Lauf gesendet (nicht erst beim nächsten Laden)', async () => {
+    let releaseFirst
+    api.saveWodLog.mockImplementationOnce(() => new Promise((r) => { releaseFirst = () => r({ status: 'ok', data: {} }) }))
+    store.save(entry({ note: 'erster' }))
+    await flushAll()
+    const second = store.save(entry({ note: 'zweiter', date: '2026-12-03' }))
+    releaseFirst()
+    await flushAll()
+    expect(api.saveWodLog).toHaveBeenCalledTimes(2)
+    expect(api.saveWodLog.mock.calls[1][1].clientId).toBe(second.clientId)
+    expect(store.pending).toHaveLength(0)
+  })
+
+  it('Netzfehler beenden den Lauf (kein sofortiger Wiederholungskreislauf)', async () => {
+    api.saveWodLog.mockResolvedValue({ status: 'error' })
+    store.save(entry({ note: 'a' }))
+    store.save(entry({ note: 'b', date: '2026-12-03' }))
+    await flushAll()
+    expect(api.saveWodLog).toHaveBeenCalledTimes(1)
+    expect(store.pending).toHaveLength(2)
+  })
+
+  it('Gegenfall Kontowechsel: Speichern für ein Konto, das nicht mehr aktiv ist, wird abgelehnt', () => {
+    expect(store.save(entry(), { expectUid: 'uid-a' })).not.toBeNull()
+    setActiveUid('uid-b')
+    expect(store.save(entry({ note: 'von Konto A' }), { expectUid: 'uid-a' })).toBeNull()
+    expect(store.logs.filter((l) => l.note === 'von Konto A')).toHaveLength(0)
+  })
 })

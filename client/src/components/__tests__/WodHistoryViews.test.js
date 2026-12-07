@@ -169,6 +169,17 @@ describe('Ein Workout (Verlauf)', () => {
     expect(w.text()).toContain('Noch nicht gesendet')
   })
 
+  it('Höchstzahl erreicht: Eintrag bleibt sichtbar mit Hinweis statt "noch nicht gesendet"', async () => {
+    api.saveWodLog.mockResolvedValue({ status: 'limit' })
+    const w = await mountView(WodWorkoutHistoryView, { route: '/wods/wod-01' })
+    await w.find('[data-testid="wod-again"]').trigger('click')
+    await flushPromises()
+    await w.find('.modal-actions .btn.primary').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="wod-blocked"]').text()).toContain('Höchstzahl')
+    expect(w.text()).not.toContain('Noch nicht gesendet')
+  })
+
   it('unbekanntes Workout: Hinweis; Gegenfall anderes Konto: zurück zum Start-Tab', async () => {
     const w = await mountView(WodWorkoutHistoryView, { route: '/wods/gibt-es-nicht' })
     expect(w.find('[data-testid="wod-not-found"]').exists()).toBe(true)
