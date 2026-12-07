@@ -1894,7 +1894,7 @@ export const messages = {
       formats: {
         amrap: { name: 'AMRAP', explain: 'Schaffe in der vorgegebenen Zeit so viele Runden wie möglich (englisch „as many rounds as possible“).' },
         emom: { name: 'EMOM', explain: 'Jede Minute beginnt eine neue Aufgabe (englisch „every minute on the minute“). Die Zeit, die in der Minute übrig bleibt, ist deine Pause.' },
-        forTime: { name: 'Auf Zeit', explain: 'Schaffe die Aufgabe so schnell wie möglich. Meist gibt es ein Zeitlimit. Schaffst du es nicht, notierst du, wie weit du gekommen bist.' },
+        forTime: { name: 'For time', explain: 'Schaffe die Aufgabe so schnell wie möglich. Meist gibt es ein Zeitlimit. Schaffst du es nicht, notierst du, wie weit du gekommen bist.' },
         tabata: { name: 'Tabata', explain: '20 Sekunden Vollgas, 10 Sekunden Pause, 8 Mal pro Übung.' },
       },
       equipment: {
