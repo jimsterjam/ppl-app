@@ -2,7 +2,10 @@
   <!-- Timer im Fenster "Your Workout of the Day" (Absprache 07.12.): schon passend zum Workout eingestellt, 10 s Vorlauf,
        Start / Pause / Beenden. Läuft weiter, wenn das Fenster geschlossen wird (Speicher: stores/wodTimerStore.js). -->
   <section class="wt" :aria-label="t('wod.timer.title')" data-testid="wod-timer">
-    <p v-if="otherRunning" class="wt-hint" data-testid="wod-timer-other">{{ t('wod.timer.otherRunning') }}</p>
+    <template v-if="!mine">
+      <p class="wt-hint" data-testid="wod-timer-other">{{ otherRunning ? t('wod.timer.otherRunning') : t('wod.timer.otherDone') }}</p>
+      <button v-if="!otherRunning" type="button" class="wt-btn" data-testid="wod-timer-other-reset" @click="timer.clear()">{{ t('wod.timer.reset') }}</button>
+    </template>
 
     <template v-else-if="phase === 'idle'">
       <p class="wt-preset" data-testid="wod-timer-preset">{{ presetText }}</p>

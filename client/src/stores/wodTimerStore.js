@@ -21,11 +21,18 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 let tickHandle = null
 let lastSegmentKey = null
+// Nur zurücknehmen, was dieser Timer selbst geplant hat: Wecker und Mitteilung teilt er sich mit dem Pausentimer
+let endScheduled = false
+function cancelOwnEnd() {
+  if (!endScheduled) return
+  endScheduled = false
+  cancelRestEndSignal().catch(() => {})
+}
 // Schon gespielte Signale dieses Laufs: der Takt kommt mehrmals pro Sekunde, jedes Signal darf nur einmal erklingen
 const played = new Set()
 
 function emptyState() {
-  return { status: 'idle', uid: '', wodId: '', durationSec: 0, startedAt: 0, pausedAt: null, finalElapsedMs: 0, savedAt: 0 }
+  return { status: 'idle', uid: '', wodId: '', runId: 0, durationSec: 0, startedAt: 0, pausedAt: null, finalElapsedMs: 0, savedAt: 0 }
 }
 
 function soundConfig() {
@@ -49,7 +56,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
     persist() {
       if (this.status === 'idle') { removePref(KEY); return }
       writePref(KEY, JSON.stringify({
-        status: this.status, uid: this.uid, wodId: this.wodId, durationSec: this.durationSec,
+        status: this.status, uid: this.uid, wodId: this.wodId, runId: this.runId, durationSec: this.durationSec,
         startedAt: this.startedAt, pausedAt: this.pausedAt, finalElapsedMs: this.finalElapsedMs, savedAt: Date.now()
       }))
     },
@@ -64,7 +71,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
       }
       if (Date.now() - (Number(saved.savedAt) || 0) > MAX_AGE_MS) { removePref(KEY); return }
       Object.assign(this, emptyState(), {
-        status: saved.status, uid: String(saved.uid || getActiveUid() || ''), wodId: saved.wodId,
+        status: saved.status, uid: String(saved.uid || getActiveUid() || ''), wodId: saved.wodId, runId: Number(saved.runId) || Number(saved.startedAt) || 0,
         durationSec: Number(saved.durationSec) || defaultDurationSec(getWodById(saved.wodId)),
         startedAt: Number(saved.startedAt) || 0, pausedAt: Number.isFinite(saved.pausedAt) ? saved.pausedAt : null,
         finalElapsedMs: Number(saved.finalElapsedMs) || 0, savedAt: Number(saved.savedAt) || 0
@@ -79,6 +86,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
         const seg = this.view.segment
         lastSegmentKey = seg ? seg.key : null
         this.resumeTicking()
+        if (!this.pausedAt && this.alarmTexts.title) this.scheduleEnd()
       }
     },
     /** Voreinstellung vor dem Start: Dauer ändern (nur im Leerlauf und nur wo es passt). */
@@ -102,13 +110,14 @@ export const useWodTimerStore = defineStore('wodTimer', {
       if (this.status === 'active') return false
       ensureAudioUnlocked()
       Object.assign(this, emptyState(), {
-        status: 'active', uid, wodId: wod.id,
+        status: 'active', uid, wodId: wod.id, runId: now,
         durationSec: isDurationAdjustable(wod) ? clampDurationSec(durationSec || defaultDurationSec(wod)) : defaultDurationSec(wod),
         startedAt: now + PREP_SEC * 1000, pausedAt: null, savedAt: now
       })
       this.nowMs = now
       lastSegmentKey = null
       played.clear()
+      endScheduled = false
       this.persist()
       this.resumeTicking()
       this.scheduleEnd()
@@ -121,7 +130,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
       this.pausedAt = now
       this.nowMs = now
       this.stopTicking()
-      cancelRestEndSignal().catch(() => {})
+      cancelOwnEnd()
       this.persist()
     },
     resume(now = Date.now()) {
@@ -145,11 +154,11 @@ export const useWodTimerStore = defineStore('wodTimer', {
       const total = this.durationSec * 1000
       const at = this.pausedAt ?? now
       const elapsed = Math.max(0, Math.min(total, at - this.startedAt))
-      if (withSignal && !played.has(`wodt:end:${this.startedAt}`)) {
-        played.add(`wodt:end:${this.startedAt}`)
+      if (withSignal && !played.has(`wodt:end:${this.runId}`)) {
+        played.add(`wodt:end:${this.runId}`)
         const sound = soundConfig()
         emitTimerSignal({
-          eventKey: `wodt:end:${this.startedAt}`, soundEnabled: sound.enabled, soundType: sound.type, kind: 'session-end',
+          eventKey: `wodt:end:${this.runId}`, soundEnabled: sound.enabled, soundType: sound.type, kind: 'session-end',
           dueAt: this.startedAt + total
         })
       }
@@ -157,35 +166,40 @@ export const useWodTimerStore = defineStore('wodTimer', {
       this.finalElapsedMs = elapsed
       this.pausedAt = null
       this.stopTicking()
-      cancelRestEndSignal().catch(() => {})
+      cancelOwnEnd()
       releaseKeepAwake(KEEP_AWAKE_TAG).catch(() => {})
       this.persist()
     },
     /** Abbrechen bzw. nach "Fertig" wieder freigeben (Timer zurücksetzen). */
     clear() {
-      const wasActive = this.status !== 'idle'
+      cancelOwnEnd()
       this.clearMemory()
       removePref(KEY)
-      if (wasActive) cancelRestEndSignal().catch(() => {})
     },
     clearMemory() {
       this.stopTicking()
       Object.assign(this, emptyState())
       lastSegmentKey = null
       played.clear()
+      endScheduled = false
       releaseKeepAwake(KEEP_AWAKE_TAG).catch(() => {})
     },
     /** Kontowechsel/Abmelden: Timer des bisherigen Kontos beenden (Wecker zurücknehmen), gespeicherten Stand NICHT anfassen. */
     resetForUserChange() {
-      const wasActive = this.status === 'active'
+      cancelOwnEnd()
       this.clearMemory()
-      if (wasActive) cancelRestEndSignal().catch(() => {})
     },
     scheduleEnd() {
       const wod = this.wod
       if (!wod || this.status !== 'active' || this.pausedAt) return
       let soundId = null
-      try { soundId = useRestTimerStore().soundId } catch {}
+      try {
+        const rest = useRestTimerStore()
+        // Läuft gerade die Satzpause, gehört ihr der (einzige) Wecker: nicht überschreiben
+        if (rest.isRunning) return
+        soundId = rest.soundId
+      } catch {}
+      endScheduled = true
       scheduleRestEndSignal(this.startedAt + this.durationSec * 1000, {
         title: this.alarmTexts.title, body: this.alarmTexts.body, stopLabel: this.alarmTexts.stopLabel,
         alarmSound: soundId ? alarmSoundFile(soundId) : null
@@ -217,7 +231,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
 
       if (view.phase === 'prep') {
         const n = view.prepRemainingSec
-        if (n >= 1 && n <= 3) play(`wodt:prep:${this.startedAt}:${n}`, `countdown-${n}`, this.startedAt - n * 1000)
+        if (n >= 1 && n <= 3) play(`wodt:prep:${this.runId}:${n}`, `countdown-${n}`, this.startedAt - n * 1000)
         return
       }
       if (view.timedOut) { this.finishInternal(true, now); return }
@@ -225,15 +239,17 @@ export const useWodTimerStore = defineStore('wodTimer', {
       const seg = view.segment
       if (seg && seg.key !== lastSegmentKey) {
         const first = lastSegmentKey === null
+        // Beginn des Abschnitts (nicht des Laufs): sonst gälte der Ton bei jedem späteren Wechsel als verspätet und bliebe aus
+        const segmentStart = this.startedAt + (seg.startSec || 0) * 1000
         lastSegmentKey = seg.key
         const kind = seg.type === 'rest' || seg.type === 'blockRest' ? 'rest-warn' : 'round-start'
         // Beim Start (erstes Segment): Startpfiff; bei Abschnittswechsel: je nach Art
-        play(`wodt:seg:${this.startedAt}:${seg.key}`, first ? 'round-start' : kind, this.startedAt)
+        play(`wodt:seg:${this.runId}:${seg.key}`, first ? 'round-start' : kind, segmentStart)
       }
       // Letzte drei Sekunden bei Countdown-Formaten (bei For time zählt die Stoppuhr aufwärts: keine Ansage)
       if (timerDirection(wod) === 'down') {
         const n = view.remainingSec
-        if (n >= 1 && n <= 3) play(`wodt:cd:${this.startedAt}:${n}`, `countdown-${n}`, view.endAt - n * 1000)
+        if (n >= 1 && n <= 3) play(`wodt:cd:${this.runId}:${n}`, `countdown-${n}`, view.endAt - n * 1000)
       }
     }
   }

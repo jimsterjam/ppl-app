@@ -148,4 +148,36 @@ describe('WodTimerPanel (Timer im Workout-Fenster)', () => {
     await flushPromises()
     expect(row.find('[data-testid="wod-row-meta"]').text()).not.toContain('Läuft')
   })
+
+  it('Gegenfall: ein fertiger Timer eines anderen Workouts blockiert nicht für immer – zurücksetzen möglich', async () => {
+    timer.start('wod-01', 600)
+    timer.finish()
+    const w = await panel('wod-03')
+    expect(tid(w, 'wod-timer-other').exists()).toBe(true)
+    expect(tid(w, 'wod-timer-start').exists()).toBe(false)
+    await tid(w, 'wod-timer-other-reset').trigger('click')
+    expect(timer.status).toBe('idle')
+    expect(tid(w, 'wod-timer-start').exists()).toBe(true)
+  })
+
+  it('Gegenfall: Speichern einer Änderung an einem alten Eintrag löscht keinen ungespeicherten Timer-Stand', async () => {
+    timer.start('wod-03', 900)
+    vi.setSystemTime(T0 + 10_000 + 300_000)
+    timer.finish()
+    const editLog = { clientId: 'wl_old', wodId: 'wod-03', date: '2026-12-01', timeSeconds: 800, note: '' }
+    const m = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-03', editLog } })
+    await flushPromises()
+    await m.find('.modal-actions .btn.primary').trigger('click')
+    await flushPromises()
+    expect(timer.status).toBe('done')
+  })
+
+  it('Pause im Vorlauf zeigt die Vorlauf-Sekunden, nicht die volle Dauer', async () => {
+    const w = await panel('wod-01')
+    await tid(w, 'wod-timer-start').trigger('click')
+    vi.setSystemTime(T0 + 4_000)
+    timer.pause()
+    await flushPromises()
+    expect(tid(w, 'wod-timer-time').text()).toBe('0:06')
+  })
 })

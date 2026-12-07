@@ -9,7 +9,8 @@ vi.mock('@/utils/timerAudio', () => ({ emitTimerSignal: m.emit, ensureAudioUnloc
 vi.mock('@/utils/restEndSignal', () => ({ scheduleRestEndSignal: m.schedule, cancelRestEndSignal: m.cancel }))
 vi.mock('@/utils/keepAwakeGuard', () => ({ acquireKeepAwake: m.acquire, releaseKeepAwake: m.release }))
 vi.mock('@/stores/timerStore', () => ({ useTimerStore: () => ({ config: { countdownSoundType: 'box-gong' } }) }))
-vi.mock('@/stores/restTimerStore', () => ({ useRestTimerStore: () => ({ soundId: 'default' }) }))
+const rest = vi.hoisted(() => ({ isRunning: false, soundId: 'default' }))
+vi.mock('@/stores/restTimerStore', () => ({ useRestTimerStore: () => rest }))
 
 import { useWodTimerStore } from '../wodTimerStore'
 import { __resetUserScopedStorageForTests, readPref, setActiveUid } from '@/utils/userScopedStorage'
@@ -25,6 +26,7 @@ describe('wodTimerStore', () => {
     vi.stubGlobal('localStorage', { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) })
     __resetUserScopedStorageForTests()
     setActiveUid('uid-a')
+    rest.isRunning = false
     Object.values(m).forEach((fn) => fn.mockClear())
     setActivePinia(createPinia())
     store = useWodTimerStore()
@@ -161,5 +163,43 @@ describe('wodTimerStore', () => {
     expect(store.status).toBe('idle')
     expect(m.cancel).toHaveBeenCalled()
     expect(readPref('wod-timer-v1')).toBe(null)
+  })
+
+  it('Abschnittssignale tragen den Beginn des Abschnitts als Zeitpunkt (sonst würden sie als verspätet verworfen)', () => {
+    store.start('wod-04', 540, T0)
+    const start = T0 + 10_000
+    store.tick(start + 100)
+    m.emit.mockClear()
+    store.tick(start + 20_100) // Pause beginnt bei 20 s
+    store.tick(start + 30_100) // Arbeit beginnt bei 30 s
+    const dues = m.emit.mock.calls.map((c) => c[0].dueAt)
+    expect(dues).toEqual([start + 20_000, start + 30_000])
+    expect(m.emit.mock.calls.every((c) => c[0].dueAt > start)).toBe(true)
+  })
+
+  it('Gegenfall Pausentimer: läuft die Satzpause, wird ihr Wecker nicht überschrieben und beim Pausieren nicht zurückgenommen', () => {
+    rest.isRunning = true
+    store.start('wod-01', 720, T0)
+    expect(m.schedule).not.toHaveBeenCalled()
+    store.pause(T0 + 20_000)
+    expect(m.cancel).not.toHaveBeenCalled()
+    store.clear()
+    expect(m.cancel).not.toHaveBeenCalled()
+  })
+
+  it('Pause und Weiter im Vorlauf: Ansage 3-2-1 erklingt nicht doppelt', () => {
+    store.start('wod-01', 720, T0)
+    store.tick(T0 + 7_100) // 3
+    store.pause(T0 + 7_200)
+    store.resume(T0 + 20_000)
+    store.tick(T0 + 20_100)
+    const threes = m.emit.mock.calls.filter((c) => c[0].kind === 'countdown-3')
+    expect(threes).toHaveLength(1)
+  })
+
+  it('Fertig kurz vor dem Zeitlimit gilt nicht als Zeitlimit erreicht', () => {
+    store.start('wod-03', 12 * 60, T0)
+    store.finish(T0 + 10_000 + 719_700)
+    expect(store.view.timedOut).toBe(false)
   })
 })

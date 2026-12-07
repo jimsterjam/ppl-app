@@ -188,7 +188,7 @@ function save() {
   }, { expectUid: ownerUid.value })
   if (saved) toast.show(t('wod.saved'), { type: 'success', duration: 2000 })
   // Ein fertiger Timer dieses Workouts ist damit abgeholt
-  if (saved && timer.status === 'done' && timer.wodId === wod.value.id) timer.clear()
+  if (saved && !props.editLog && timer.status === 'done' && timer.wodId === wod.value.id) timer.clear()
   emit('saved', saved)
   close()
 }

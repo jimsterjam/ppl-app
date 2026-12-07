@@ -48,7 +48,7 @@ const show = ref(false)
 const today = ref(new Date())
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
 // Läuft ein Timer für ein anderes Workout (z. B. über Mitternacht), zeigt und öffnet die Zeile dieses statt des heutigen
-const wod = computed(() => (timer.status === 'active' && timer.wod ? timer.wod : wodForDate(today.value)))
+const wod = computed(() => ((timer.status === 'active' || (timer.status === 'done' && show.value)) && timer.wod ? timer.wod : wodForDate(today.value)))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 // Läuft ein Timer (auch bei geschlossenem Fenster): Stand direkt in der Zeile, Tippen führt zurück
 const timerLine = computed(() => {
@@ -84,6 +84,7 @@ watch(show, (open) => { if (!open) refreshDay() })
 watch(access, (state) => {
   if (state !== 'enabled') return
   store.refresh().catch(() => {})
+  timer.setAlarmTexts({ title: t('wod.timer.alarmTitle'), body: t('wod.timer.alarmBody'), stopLabel: t('wod.timer.alarmStop') })
   timer.hydrate()
 }, { immediate: true })
 </script>

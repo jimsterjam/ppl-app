@@ -63,7 +63,7 @@ export function segmentAt(wod, durationSec, t) {
     const minute = Math.floor(sec / 60)
     const slots = wod.minutes?.length || 1
     return {
-      key: `minute:${minute}`, type: 'minute', minute: minute + 1, minutes: Math.round(durationSec / 60),
+      key: `minute:${minute}`, type: 'minute', startSec: minute * 60, minute: minute + 1, minutes: Math.round(durationSec / 60),
       slot: minute % slots, untilNextSec: 60 - (sec - minute * 60)
     }
   }
@@ -73,18 +73,19 @@ export function segmentAt(wod, durationSec, t) {
     const block = Math.min(p.blocks - 1, Math.floor(sec / period))
     const within = sec - block * period
     if (within >= p.blockLen) {
-      return { key: `blockRest:${block}`, type: 'blockRest', block: block + 1, blocks: p.blocks, untilNextSec: period - within }
+      return { key: `blockRest:${block}`, type: 'blockRest', startSec: block * period + p.blockLen, block: block + 1, blocks: p.blocks, untilNextSec: period - within }
     }
     const round = Math.floor(within / (p.work + p.rest))
     const inRound = within - round * (p.work + p.rest)
     const working = inRound < p.work
     return {
       key: `${working ? 'work' : 'rest'}:${block}:${round}`, type: working ? 'work' : 'rest',
+      startSec: block * period + round * (p.work + p.rest) + (working ? 0 : p.work),
       round: round + 1, rounds: p.rounds, block: block + 1, blocks: p.blocks,
       untilNextSec: working ? p.work - inRound : p.work + p.rest - inRound
     }
   }
-  return { key: 'run', type: 'run', untilNextSec: Math.max(0, durationSec - sec) }
+  return { key: 'run', type: 'run', startSec: 0, untilNextSec: Math.max(0, durationSec - sec) }
 }
 
 /**
@@ -104,14 +105,16 @@ export function describeTimer(wod, state, now) {
     const elapsed = Math.max(0, Math.min(durationSec, Math.round((Number(state.finalElapsedMs) || 0) / 1000)))
     return {
       ...base, phase: 'done', elapsedSec: elapsed, remainingSec: Math.max(0, durationSec - elapsed),
-      displaySec: direction === 'down' ? Math.max(0, durationSec - elapsed) : elapsed, timedOut: elapsed >= durationSec
+      displaySec: direction === 'down' ? Math.max(0, durationSec - elapsed) : elapsed, timedOut: (Number(state.finalElapsedMs) || 0) >= durationSec * 1000
     }
   }
   const at = state.pausedAt ?? now
   const elapsedMs = at - state.startedAt
   const endAt = state.startedAt + durationSec * 1000
   if (elapsedMs < 0) {
-    return { ...base, phase: state.pausedAt ? 'paused' : 'prep', prepRemainingSec: Math.ceil(-elapsedMs / 1000), endAt, segment: null, paused: !!state.pausedAt }
+    // Auch pausiert im Vorlauf zeigt die Anzeige die Vorlauf-Sekunden (nicht die volle Dauer)
+    const prepRemainingSec = Math.ceil(-elapsedMs / 1000)
+    return { ...base, phase: state.pausedAt ? 'paused' : 'prep', prepRemainingSec, displaySec: prepRemainingSec, endAt, segment: null }
   }
   const elapsedSec = Math.min(durationSec, elapsedMs / 1000)
   const remainingSec = Math.max(0, durationSec - elapsedSec)
