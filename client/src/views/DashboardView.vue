@@ -50,7 +50,7 @@
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
       <WodDailyRow v-if="!showStartOptions && !hasDraft" />
 
-      <section class="quick-start">
+      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-hint': !showStartOptions && !!lastTypeHint, 'qs-first': !showStartOptions && isFirstUse }">
         <div v-if="!showStartOptions" class="quick-area">
           <p class="quick-section-label">{{ $t('dashboard.freeTrainingTitle') }}</p>
           <div class="type-grid">
@@ -1389,7 +1389,12 @@ onActivated(async () => {
   flex-direction: column;
   gap: 10px;
   padding: 12px clamp(12px, 3vw, 32px);
-  padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  /* Die Höhe endet schon fast über der Navigation (siehe height): hier nur der Rest. Die Pille der Navigation beginnt
+     72px + max(10px, Sicherheitsrand) über dem Fensterrand, die Höhe lässt 64px + Sicherheitsrand frei: die Box ragt also
+     8px (mit Home-Indikator) bis 18px (ohne) in den Navigationsbereich; 26px Rand halten den Inhalt davon frei.
+     Vorher 78px + Sicherheitsrand doppelt reserviert (Messung 07.12.: ~100px Leerraum, deshalb scrollte das Dashboard
+     mit der Zeile „Workout des Tages“). */
+  padding-bottom: 26px;
   height: calc(100dvh - var(--header-height) - var(--safe-top) - 64px - var(--safe-bottom, 0px));
   overflow-y: auto;
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
@@ -1401,7 +1406,9 @@ onActivated(async () => {
 }
 
 .dashboard-content > .quick-start {
-  flex-shrink: 0;
+  /* Darf schrumpfen (Kacheln bis 64px), aber nie unter den Mindestinhalt: so passt das Dashboard auch mit „Workout des Tages“,
+     „Heute“-Karte und Monatsbericht ohne Scrollen auf ein iPhone 13 (Messung 07.12.). */
+  flex-shrink: 1;
 }
 
 /* Gym-Zeit-Karte im Dashboard kleiner (Wunsch Jimmy 29.10.): weniger Höhe, damit alles ohne Scrollen passt. */
@@ -1432,7 +1439,11 @@ onActivated(async () => {
 .dashboard-content.has-draft .type-grid {
   grid-template-rows: repeat(2, minmax(44px, 64px));
   gap: 8px;
+  min-height: 96px;
 }
+
+/* Mit laufendem Workout: ohne Überschrift, Kacheln 2×44 + 8, Schnellleiste 2×46 + 8 */
+.dashboard-content.has-draft .quick-start--home { min-height: 204px; }
 
 .dashboard-content.has-draft .type-tile {
   padding: 4px 8px;
@@ -1470,7 +1481,7 @@ onActivated(async () => {
   align-items: center;
   gap: 12px;
   margin: 0;
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-radius: var(--card-radius);
   border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
   background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
@@ -1541,7 +1552,7 @@ onActivated(async () => {
 
 .today-other {
   justify-self: start;
-  min-height: 32px;
+  min-height: 28px;
   padding: 0;
   border: none;
   background: transparent;
@@ -1603,18 +1614,27 @@ onActivated(async () => {
 .quick-start {
   display: flex;
   flex-direction: column;
-  /* Nicht unter die Mindesthöhe der Kacheln schrumpfen: sonst ragt der Inhalt über die Nachbarn (laufende Gym-Zeit,
-     Entwurfs-Hinweis). Reicht der Platz nicht, scrollt der Bereich. */
-  flex: 1 0 auto;
+  /* Schrumpft mit dem Platz (Kacheln bis 64px, Untergrenze .type-grid). Der Bereich ist das letzte Element: reicht der Platz
+     trotzdem nicht, läuft der Inhalt über seine Box hinaus und die Seite scrollt (siehe min-height unten). */
+  flex: 1 1 auto;
+  /* In Blockrichtung ist „min-content“ gleich „max-content“ (die Kacheln zählen mit 120px): ohne diese 0 schrumpft der Bereich nie.
+     Die Untergrenze setzt .type-grid (min-height). Der Bereich ist das letzte Element: reicht der Platz nicht, scrollt nur die Seite. */
   min-height: 0;
   gap: 10px;
 }
 
+/* Untergrenze der Startansicht (Messung 07.12.): Überschrift 18 + Abstand 8 + Kacheln 2×64 + 10 + Abstand 8 + Schnellleiste
+   2×48 + 8 = 276px; die Hinweiszeilen kommen dazu. Darunter läuft der Inhalt über die Box hinaus und wäre nicht mehr
+   weit genug scrollbar (der Rand unten zählt dann nicht mit). */
+.quick-start--home { min-height: 276px; }
+.quick-start--home.qs-hint { min-height: 304px; }
+.quick-start--home.qs-first { min-height: 360px; }
+.quick-start--home.qs-hint.qs-first { min-height: 388px; }
 
 .quick-area {
   display: flex;
   flex-direction: column;
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   min-height: 0;
   gap: 8px;
 }
@@ -1634,8 +1654,9 @@ onActivated(async () => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(64px, 120px));
   gap: 10px;
-  flex: 1 0 auto;
-  min-height: 0;
+  flex: 1 1 auto;
+  /* Zwei Reihen à mind. 64px + Abstand */
+  min-height: 138px;
 }
 
 .type-tile {
@@ -1692,7 +1713,7 @@ onActivated(async () => {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 52px;
+  min-height: 48px;
   padding: 6px 10px;
   border-radius: var(--card-radius);
   border: 1px solid var(--card-border);

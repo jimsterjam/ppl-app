@@ -20,7 +20,7 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     api.saveWodLog.mockReset().mockResolvedValue({ status: 'ok', data: {} })
   })
 
-  it('freigeschaltetes Konto: Zeile mit heutigem Workout, Format und Gerät; Tippen öffnet das Fenster', async () => {
+  it('freigeschaltetes Konto: Zeile mit heutigem Workout und Format (ohne Umfang und Gerät, damit sie in eine Zeile passt); Tippen öffnet das Fenster', async () => {
     const env = makeEnv()
     const w = mount(WodDailyRow, mountOptions(env))
     await flushPromises()
@@ -29,7 +29,8 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     const wod = wodForDate(new Date())
     expect(row.text()).toContain(env.i18n.global.t('wod.title'))
     expect(row.text()).toContain(env.i18n.global.t(`wod.items.${wod.key}.name`))
-    expect(row.text()).toMatch(/·/)
+    expect(row.find('[data-testid="wod-row-meta"]').text()).toBe(env.i18n.global.t(`wod.formats.${wod.format}.name`))
+    expect(row.text()).not.toMatch(/·/) // Gegenfall: Umfang und Gerät stehen nicht in der Zeile, sondern im Fenster
     expect(w.find('.wod-modal').exists()).toBe(false)
     await row.trigger('click')
     await flushPromises()
