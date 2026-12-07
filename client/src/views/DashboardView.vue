@@ -47,6 +47,9 @@
         :uid="authStore.uid || ''"
       />
 
+      <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
+      <WodDailyRow v-if="!showStartOptions && !hasDraft" />
+
       <section class="quick-start">
         <div v-if="!showStartOptions" class="quick-area">
           <p class="quick-section-label">{{ $t('dashboard.freeTrainingTitle') }}</p>
@@ -318,6 +321,7 @@ import { useExerciseTranslation } from '@/utils/exerciseTranslation'
 import { migrateTemplateFavoritesToPlans, removeOrphanTemplateFavorites } from '@/utils/planMigration'
 import { messages } from '@/i18n'
 import WeekStrip from '@/components/WeekStrip.vue'
+import WodDailyRow from '@/components/WodDailyRow.vue'
 import TrainingReminderAsk from '@/components/TrainingReminderAsk.vue'
 import CoachMarks from '@/components/CoachMarks.vue'
 import { countWeekWorkouts, countWeekStreak } from '@/utils/weekStrip'

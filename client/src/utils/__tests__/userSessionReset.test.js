@@ -10,6 +10,12 @@ describe('Kontowechsel: konto-gebundene Speicher leeren', () => {
     expect(subscription.resetForUserChange).toHaveBeenCalledTimes(1)
   })
 
+  it('leert auch die Tages-Workout-Ergebnisse (Konto-Wechsel)', () => {
+    const wod = { reset: vi.fn() }
+    resetUserBoundStores({ wod })
+    expect(wod.reset).toHaveBeenCalledTimes(1)
+  })
+
   it('fehlende Speicher führen nicht zu Fehlern', () => {
     expect(() => resetUserBoundStores()).not.toThrow()
     expect(() => resetUserBoundStores({ subscription: {} })).not.toThrow()

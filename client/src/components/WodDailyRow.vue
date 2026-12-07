@@ -1,0 +1,103 @@
+<template>
+  <!-- "Your Workout of the Day": schmale Zeile unter der Karte "Heute" (Absprache 07.12.). Sichtbarkeit: utils/wodAccess.js -->
+  <template v-if="access !== 'hidden' && wod">
+    <button v-if="access === 'enabled'" type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="show = true">
+      <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
+      <span class="wod-text">
+        <span class="wod-eyebrow">{{ t('wod.title') }}</span>
+        <span class="wod-name">{{ name }}</span>
+        <span class="wod-meta">{{ meta }}</span>
+      </span>
+      <ChevronRight class="wod-chev" aria-hidden="true" />
+    </button>
+    <div v-else class="wod-row wod-row--locked" role="group" aria-disabled="true" :aria-label="t('wod.lockedAria', { name })" data-testid="wod-row-locked">
+      <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
+      <span class="wod-text">
+        <span class="wod-eyebrow">{{ t('wod.title') }}</span>
+        <span class="wod-name">{{ name }}</span>
+        <span class="wod-meta">{{ meta }}</span>
+      </span>
+      <span class="wod-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.lockedBadge') }}</span>
+    </div>
+
+    <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" />
+  </template>
+</template>
+
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ChevronRight, Lock, Zap } from 'lucide-vue-next'
+import WodDetailModal from '@/components/WodDetailModal.vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useWodStore } from '@/stores/wodStore'
+import { wodAccessState } from '@/utils/wodAccess'
+import { wodForDate } from '@/utils/wodDaily'
+import { wodMetaLine } from '@/utils/wodDisplay'
+
+const { t } = useI18n()
+const authStore = useAuthStore()
+const subscription = useSubscriptionStore()
+const store = useWodStore()
+
+const show = ref(false)
+const today = ref(new Date())
+const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
+const wod = computed(() => wodForDate(today.value))
+const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+const meta = computed(() => (wod.value ? wodMetaLine(wod.value, t) : ''))
+
+// Nach Mitternacht (App im Hintergrund) beim Zurückkehren auf das neue Tages-Workout wechseln – ein offenes Fenster bleibt.
+function refreshDay() {
+  if (document.visibilityState === 'hidden' || show.value) return
+  const now = new Date()
+  if (now.toDateString() !== today.value.toDateString()) today.value = now
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', refreshDay)
+})
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshDay))
+
+// Nur für freigeschaltete Konten laden (und offene Änderungen nachsenden); sonst gar keine Anfrage.
+watch(access, (state) => { if (state === 'enabled') store.refresh().catch(() => {}) }, { immediate: true })
+</script>
+
+<style scoped>
+.wod-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 9px 12px;
+  margin: 0;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.wod-row--locked { opacity: 0.5; cursor: default; }
+.wod-ico {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent-text, var(--accent));
+}
+.wod-text { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.wod-eyebrow { font-size: 0.66rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-text, var(--accent)); font-weight: 700; }
+.wod-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.wod-meta { font-size: 0.78rem; color: var(--muted); }
+.wod-chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }
+.wod-lock { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--card-border); font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+</style>
