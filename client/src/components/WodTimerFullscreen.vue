@@ -141,11 +141,33 @@ function enterResult() {
   showDetail.value = true
 }
 
-// Beim Öffnen den Fokus in die Ansicht holen (VoiceOver/Tastatur bleiben nicht auf dem verdeckten Start-Knopf)
+// aria-modal allein sperrt den Hintergrund nicht: Seite und Navigation werden für Tastatur und VoiceOver inert gesetzt, solange die
+// Großansicht offen ist. Nur diese zwei Bereiche (nicht #app): Satzpausen-Fenster und Meldungen liegen daneben und bleiben bedienbar.
+const INERT_SELECTOR = '#app .route-view, #app .app-nav'
+function setBackgroundInert(on) {
+  if (typeof document === 'undefined') return
+  document.querySelectorAll(INERT_SELECTOR).forEach((el) => (on ? el.setAttribute('inert', '') : el.removeAttribute('inert')))
+}
+
+// Beim Öffnen den Fokus in die Ansicht holen (VoiceOver/Tastatur bleiben nicht auf dem verdeckten Start-Knopf) und beim Schließen
+// zurückgeben
+let returnFocusTo = null
 watch(visible, (open) => {
-  if (open) { lock(); nextTick(() => minimizeBtn.value?.focus?.()) } else { unlock(); askEnd.value = false }
+  if (open) {
+    returnFocusTo = typeof document !== 'undefined' ? document.activeElement : null
+    lock()
+    setBackgroundInert(true)
+    nextTick(() => minimizeBtn.value?.focus?.())
+  } else {
+    unlock()
+    setBackgroundInert(false)
+    askEnd.value = false
+    const target = returnFocusTo
+    returnFocusTo = null
+    if (target && typeof document !== 'undefined' && document.contains(target)) nextTick(() => target.focus?.())
+  }
 }, { immediate: true })
-onBeforeUnmount(unlock)
+onBeforeUnmount(() => { unlock(); setBackgroundInert(false) })
 </script>
 
 <style scoped>

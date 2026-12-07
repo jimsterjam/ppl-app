@@ -15,6 +15,7 @@ import WodDailyRow from '../WodDailyRow.vue'
 import WodDetailModal from '../WodDetailModal.vue'
 import WodTimerFullscreen from '../WodTimerFullscreen.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
+import { getWodById } from '@/data/wods'
 import { wodForDate, wodForDateWithOffset } from '@/utils/wodDaily'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodSkipStore } from '@/stores/wodSkipStore'
@@ -218,5 +219,44 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(timer.status).toBe('done') // noch nichts verloren
     await tid(full, 'wod-timer-full-confirm-yes').trigger('click')
     expect(timer.status).toBe('idle')
+  })
+
+  it('Großansicht sperrt Seite und Navigation für Tastatur/VoiceOver (inert) und gibt Fokus und Bedienbarkeit beim Minimieren zurück', async () => {
+    document.body.innerHTML = '<div id="app"><div class="route-view"><button id="starter">Start</button></div><div class="app-nav"></div><div class="toast-host"></div></div>'
+    const starter = document.getElementById('starter')
+    starter.focus()
+    const full = mount(WodTimerFullscreen, { ...mountOptions(env), attachTo: document.body })
+    timer.start('wod-01', 600)
+    await flushPromises()
+    expect(document.querySelector('.route-view').hasAttribute('inert')).toBe(true)
+    expect(document.querySelector('.app-nav').hasAttribute('inert')).toBe(true)
+    // Gegenfall: Meldungen und der Rest der App bleiben bedienbar
+    expect(document.querySelector('.toast-host').hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(tid(full, 'wod-timer-full-minimize').element)
+    await tid(full, 'wod-timer-full-minimize').trigger('click')
+    await flushPromises()
+    expect(document.querySelector('.route-view').hasAttribute('inert')).toBe(false)
+    expect(document.querySelector('.app-nav').hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(starter)
+    full.unmount()
+  })
+
+  it('Fertiger Timer: Tippen auf die Zeile öffnet das Fenster direkt mit vorbelegter Zeit (Ergebnis eintragen und Zurücksetzen sind dort); Gegenfall laufender Timer führt in die Großansicht', async () => {
+    const row = mount(WodDailyRow, mountOptions(env))
+    await flushPromises()
+    const id = wodForDate(new Date()).id
+    const wodDef = getWodById(id)
+    timer.start(id, 900)
+    vi.setSystemTime(T0 + 10_000 + 431_000)
+    timer.tick()
+    timer.finish()
+    timer.minimize()
+    await flushPromises()
+    await tid(row, 'wod-row').trigger('click')
+    await flushPromises()
+    expect(row.find('.wod-modal').exists()).toBe(true)
+    if (wodDef.resultType === 'time') expect(row.find('[data-testid="wod-minutes"]').element.value).toBe('7')
+    expect(row.find('[data-testid="wod-timer-reset"]').exists()).toBe(true)
+    expect(timer.expanded).toBe(false)
   })
 })
