@@ -28,7 +28,10 @@
 
         <section class="card">
           <h2 class="card-heading">{{ t('wod.entriesTitle') }}<small>{{ t('wod.newestFirst') }}</small></h2>
-          <p v-if="!entries.length" class="muted">{{ t('wod.historyEmpty') }}</p>
+          <p v-if="!entries.length && store.locked" class="muted" data-testid="wod-locked">{{ t('wod.lockedMessage') }}</p>
+          <p v-else-if="!entries.length && store.failed" class="muted" data-testid="wod-failed">{{ t('wod.historyLoadFailed') }}</p>
+          <p v-else-if="!entries.length && !store.loaded" class="muted" data-testid="wod-loading">{{ t('wod.loading') }}</p>
+          <p v-else-if="!entries.length" class="muted" data-testid="wod-empty">{{ t('wod.historyEmpty') }}</p>
           <article v-for="log in entries" :key="log.clientId" class="entry" :data-testid="`wod-entry-${log.clientId}`">
             <div class="entry-head">
               <span>{{ formatWodDate(log.date, locale) }}</span>
@@ -56,7 +59,11 @@
           <h2 class="card-heading">{{ t('wod.taskTitle') }}<small>{{ chips[0]?.text }}</small></h2>
           <ul class="list">
             <template v-if="wod.format === 'emom'">
-              <li v-for="mv in emomMovements" :key="mv.exerciseId"><span class="amount">{{ amount(mv) }}</span>{{ label(mv) }}</li>
+              <template v-for="(slot, index) in wod.minutes" :key="index">
+                <li class="slot-title">{{ t('wod.emomSlot', { n: index + 1 }) }}</li>
+                <li v-for="mv in slot" :key="mv.exerciseId"><span class="amount">{{ amount(mv) }}</span>{{ label(mv) }}</li>
+              </template>
+              <li class="slot-note">{{ t('wod.emomRepeat') }}</li>
             </template>
             <template v-else>
               <li v-for="mv in wod.movements" :key="mv.exerciseId"><span class="amount">{{ amount(mv) }}</span>{{ label(mv) }}</li>
@@ -103,7 +110,6 @@ const entries = computed(() => (wod.value ? sortLogsNewestFirst(store.logsFor(wo
 const summary = computed(() => (wod.value ? summarizeByWod(entries.value, [wod.value])[0] || null : null))
 const series = computed(() => summary.value?.series || [])
 const heights = computed(() => barHeights(series.value, wod.value?.resultType))
-const emomMovements = computed(() => (wod.value?.minutes || []).flat())
 
 const amount = (mv) => wodAmountText(mv, t)
 const label = (mv) => wodExerciseLabel(mv.exercise)
@@ -154,6 +160,8 @@ function doDelete(log) {
 .list { margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent); }
 .list li:last-child { border-bottom: none; }
+.slot-title { padding: 8px 0 2px; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; border-bottom: none; }
+.slot-note { font-size: 0.82rem; color: var(--muted); border-bottom: none; }
 .amount { flex: 0 0 3.4em; color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .cta { position: fixed; left: 16px; right: 16px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); min-height: 52px; border: none; border-radius: 14px; background: linear-gradient(120deg, var(--accent), var(--accent-strong, var(--accent))); color: var(--accent-contrast, #060606); font: inherit; font-weight: 800; cursor: pointer; z-index: 20; max-width: 880px; margin: 0 auto; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
 </style>

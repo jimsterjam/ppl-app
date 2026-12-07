@@ -9,6 +9,7 @@ import { useThemeStore } from './stores/themeStore'
 import { useSubscriptionStore } from './stores/subscriptionStore'
 import { useMonthlyReportStore } from './stores/monthlyReportStore'
 import { useWodStore } from './stores/wodStore'
+import { installWodRetry } from './utils/wodRetry'
 import { resetUserBoundStores } from './utils/userSessionReset'
 import { clearAuthTokenCache } from './utils/authToken'
 import { useAuthStore } from './stores/authStore'
@@ -271,6 +272,8 @@ async function bootstrapAuth() {
   const accountSubscriptionStore = useSubscriptionStore(pinia)
   const accountMonthlyReportStore = useMonthlyReportStore(pinia)
   const accountWodStore = useWodStore(pinia)
+  // Offene Tages-Workout-Änderungen nachsenden, sobald wieder Netz da ist oder die App zurück im Vordergrund ist
+  installWodRetry(accountWodStore)
   let lastUid = authStore.uid || null
   // Einstellungen gehören zum Konto (utils/userScopedStorage.js): bei Anmeldung laden, beim Abmelden auf Standard.
   const applyAccountPreferences = (uid) => applyUserPreferences(uid, {

@@ -7,8 +7,9 @@
         <span aria-hidden="true">←</span> {{ t('common.back') }}
       </button>
 
-      <p v-if="store.failed && !store.logs.length" class="muted" data-testid="wods-failed">{{ t('wod.historyLoadFailed') }}</p>
-      <p v-else-if="!store.loaded && !store.logs.length" class="muted">{{ t('wod.loading') }}</p>
+      <p v-if="store.locked && !store.logs.length" class="muted" data-testid="wods-locked">{{ t('wod.lockedMessage') }}</p>
+      <p v-else-if="store.failed && !store.logs.length" class="muted" data-testid="wods-failed">{{ t('wod.historyLoadFailed') }}</p>
+      <p v-else-if="!store.loaded && !store.logs.length" class="muted" data-testid="wods-loading">{{ t('wod.loading') }}</p>
       <div v-else-if="!store.logs.length" class="card empty" data-testid="wods-empty">
         <p class="muted">{{ t('wod.historyEmpty') }}</p>
       </div>

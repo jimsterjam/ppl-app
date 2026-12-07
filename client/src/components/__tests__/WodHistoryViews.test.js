@@ -87,6 +87,13 @@ describe('Meine WODs (Übersicht)', () => {
     expect(w.find('[data-testid="wods-failed"]').exists()).toBe(true)
   })
 
+  it('Kein Zugang (locked) und nichts lokal: Hinweis statt "Noch keine Einträge"', async () => {
+    api.listWodLogs.mockResolvedValue({ status: 'locked' })
+    const w = await mountView(WodHistoryView)
+    expect(w.find('[data-testid="wods-locked"]').exists()).toBe(true)
+    expect(w.find('[data-testid="wods-empty"]').exists()).toBe(false)
+  })
+
   it('Gegenfall: anderes Konto kommt nicht auf die Seite (zurück zum Start-Tab, keine Anfrage)', async () => {
     setActiveUid('anderes-konto')
     await mountView(WodHistoryView, { uid: 'anderes-konto' })
@@ -114,6 +121,26 @@ describe('Ein Workout (Verlauf)', () => {
     expect(w.text()).toContain('Letzte Runde nur bis zu den Burpees')
     expect(w.text()).toContain('Keine Notiz')
     expect(w.text()).toContain('6 Runden')
+  })
+
+  it('Verlauf je Workout: gesperrt/Fehler zeigen Hinweis statt "Noch keine Einträge"', async () => {
+    api.listWodLogs.mockResolvedValue({ status: 'locked' })
+    let w = await mountView(WodWorkoutHistoryView, { route: '/wods/wod-01' })
+    expect(w.find('[data-testid="wod-locked"]').exists()).toBe(true)
+    expect(w.find('[data-testid="wod-empty"]').exists()).toBe(false)
+    api.listWodLogs.mockResolvedValue({ status: 'error' })
+    localStorage.clear()
+    __resetUserScopedStorageForTests()
+    setActiveUid(ADMIN_UID)
+    w = await mountView(WodWorkoutHistoryView, { route: '/wods/wod-01' })
+    expect(w.find('[data-testid="wod-failed"]').exists()).toBe(true)
+    expect(w.find('[data-testid="wod-empty"]').exists()).toBe(false)
+  })
+
+  it('EMOM-Aufgabe wird nach Minuten gruppiert', async () => {
+    const w = await mountView(WodWorkoutHistoryView, { route: '/wods/wod-02' })
+    expect(w.findAll('.slot-title').length).toBeGreaterThanOrEqual(2)
+    expect(w.text()).toContain(env.i18n.global.t('wod.emomRepeat'))
   })
 
   it('EMOM hat keinen Verlauf-Diagramm (kein Ergebnis), aber Einträge', async () => {
