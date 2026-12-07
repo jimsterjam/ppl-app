@@ -18,6 +18,13 @@
       </ul>
       <p class="wod-explain">{{ t(`wod.formats.${wod.format}.explain`) }}</p>
 
+      <!-- Anderes Workout vorschlagen (nur beim heutigen Vorschlag, nicht bei Verlauf/Bearbeiten) -->
+      <div v-if="allowSkip && !editLog" class="wod-skip">
+        <button type="button" class="wod-skip-btn" :disabled="skipBlocked" data-testid="wod-skip" @click="skipToday">↻ {{ t('wod.skip.button') }}</button>
+        <button v-if="skipOffset !== 0" type="button" class="wod-skip-back" :disabled="skipBlocked" data-testid="wod-skip-back" @click="skipStore.back()">{{ t('wod.skip.back') }}</button>
+        <p v-if="skipBlocked" class="wod-hint" data-testid="wod-skip-blocked">{{ t('wod.skip.blocked') }}</p>
+      </div>
+
       <!-- Timer: schon passend zum Workout eingestellt (Absprache 07.12.) -->
       <WodTimerPanel :wod="wod" />
 
@@ -87,6 +94,7 @@ import WodTimerPanel from '@/components/WodTimerPanel.vue'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { useWodSkipStore } from '@/stores/wodSkipStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useAuthStore } from '@/stores/authStore'
 import { getActiveUid } from '@/utils/userScopedStorage'
@@ -100,7 +108,9 @@ const props = defineProps({
   // Bestehender Eintrag, der geändert wird (sonst: neuer Eintrag für heute)
   editLog: { type: Object, default: null },
   // true: Link "Meine WODs" ausblenden (wenn das Fenster schon aus dieser Ansicht kommt)
-  hideHistoryLink: { type: Boolean, default: false }
+  hideHistoryLink: { type: Boolean, default: false },
+  // true: "Anderes vorschlagen" anbieten (nur das Fenster der Dashboard-Zeile, nicht Verlauf/Bearbeiten)
+  allowSkip: { type: Boolean, default: false }
 })
 const emit = defineEmits(['update:modelValue', 'saved'])
 
@@ -108,6 +118,7 @@ const { t, locale } = useI18n()
 const router = useRouter()
 const store = useWodStore()
 const timer = useWodTimerStore()
+const skipStore = useWodSkipStore()
 const toast = useToastStore()
 const authStore = useAuthStore()
 // Konto, zu dem das Fenster beim Öffnen gehörte: wechselt das Konto bei offenem Fenster, wird nichts gespeichert (Notiz des alten
@@ -184,6 +195,17 @@ function changeRounds(delta) {
 
 function close() { emit('update:modelValue', false) }
 
+// Anderes Workout vorschlagen: gesperrt, solange ein Timer läuft oder sein Ergebnis noch offen ist (sonst verschwände das Workout)
+const skipBlocked = computed(() => timer.status !== 'idle')
+const skipOffset = computed(() => skipStore.offsetFor(new Date()))
+function skipToday() {
+  if (skipBlocked.value) return
+  skipStore.skip(new Date())
+}
+
+// Der Start des Timers öffnet die Großansicht: das Fenster macht Platz (der Timer läuft weiter)
+watch(() => timer.expanded, (open) => { if (open && props.modelValue) close() })
+
 function save() {
   if (!wod.value) return
   const saved = store.save({
@@ -231,6 +253,10 @@ function openHistory() {
 .wod-amount { flex: 0 0 3.4em; color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-slot-title { margin: 6px 0 0; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .wod-note-line { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
+.wod-skip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wod-skip-btn, .wod-skip-back { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+.wod-skip-back { border-color: transparent; color: var(--muted); text-decoration: underline; font-weight: 600; }
+.wod-skip-btn:disabled, .wod-skip-back:disabled { opacity: 0.4; cursor: default; }
 .wod-scale { margin: 0; font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
 .wod-scale strong { color: var(--fg); }
 .wod-last { margin: 0; padding: 9px 11px; border-radius: 12px; border: 1px dashed var(--card-border); font-size: 0.85rem; line-height: 1.45; }

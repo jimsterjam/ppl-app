@@ -1,7 +1,7 @@
 <template>
   <!-- "Your Workout of the Day": schmale Zeile unter der Karte "Heute" (Absprache 07.12.). Sichtbarkeit: utils/wodAccess.js -->
   <template v-if="access !== 'hidden' && wod">
-    <button v-if="access === 'enabled'" type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="show = true">
+    <button v-if="access === 'enabled'" type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="onRowClick">
       <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
       <span class="wod-text">
         <span class="wod-eyebrow">{{ t('wod.title') }}</span>
@@ -24,7 +24,7 @@
       <span class="wod-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.lockedBadge') }}</span>
     </div>
 
-    <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" />
+    <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" allow-skip />
   </template>
 </template>
 
@@ -37,22 +37,30 @@ import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { useWodSkipStore } from '@/stores/wodSkipStore'
 import { formatClock } from '@/utils/wodTimerPlan'
 import { wodAccessState } from '@/utils/wodAccess'
-import { wodForDate } from '@/utils/wodDaily'
+import { wodForDateWithOffset } from '@/utils/wodDaily'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 const store = useWodStore()
 const timer = useWodTimerStore()
+const skipStore = useWodSkipStore()
 
 const show = ref(false)
 const today = ref(new Date())
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
 // Läuft ein Timer für ein anderes Workout (z. B. über Mitternacht), zeigt und öffnet die Zeile dieses statt des heutigen
-const wod = computed(() => ((timer.status === 'active' || (timer.status === 'done' && show.value)) && timer.wod ? timer.wod : wodForDate(today.value)))
+const wod = computed(() => ((timer.status === 'active' || (timer.status === 'done' && show.value)) && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value))))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+// Läuft der Timer, führt die Zeile zurück in die Großansicht statt ins Fenster
+function onRowClick() {
+  if (timer.status === 'active') timer.expand()
+  else show.value = true
+}
+
 // Läuft ein Timer (auch bei geschlossenem Fenster): Stand direkt in der Zeile, Tippen führt zurück
 const timerLine = computed(() => {
   if (access.value !== 'enabled' || timer.status !== 'active') return ''
@@ -90,6 +98,7 @@ watch(access, (state) => {
   store.refresh().catch(() => {})
   timer.setAlarmTexts({ title: t('wod.timer.alarmTitle'), body: t('wod.timer.alarmBody'), stopLabel: t('wod.timer.alarmStop') })
   timer.hydrate()
+  skipStore.hydrate()
 }, { immediate: true })
 </script>
 

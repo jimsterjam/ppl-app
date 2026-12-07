@@ -55,7 +55,7 @@ function soundConfig() {
 }
 
 export const useWodTimerStore = defineStore('wodTimer', {
-  state: () => ({ ...emptyState(), nowMs: Date.now(), alarmTexts: { title: '', body: '', stopLabel: '' } }),
+  state: () => ({ ...emptyState(), nowMs: Date.now(), alarmTexts: { title: '', body: '', stopLabel: '' }, expanded: false }),
   getters: {
     wod: (s) => (s.wodId ? getWodById(s.wodId) : null),
     isActive: (s) => s.status === 'active',
@@ -112,6 +112,9 @@ export const useWodTimerStore = defineStore('wodTimer', {
       if (!wod || !isDurationAdjustable(wod)) return currentSec
       return clampDurationSec(currentSec + deltaMin * 60)
     },
+    /** Großansicht (Vollbild) zeigen bzw. minimieren; der Timer läuft in beiden Fällen weiter. */
+    expand() { if (this.status !== 'idle') this.expanded = true },
+    minimize() { this.expanded = false },
     setAlarmTexts(texts) {
       this.alarmTexts = { title: String(texts?.title || ''), body: String(texts?.body || ''), stopLabel: String(texts?.stopLabel || '') }
     },
@@ -128,6 +131,8 @@ export const useWodTimerStore = defineStore('wodTimer', {
         startedAt: now + PREP_SEC * 1000, pausedAt: null, savedAt: now
       })
       this.nowMs = now
+      // Der Start öffnet die Großansicht (Absprache 07.12.)
+      this.expanded = true
       lastSegmentKey = null
       played.clear()
       endScheduled = false
@@ -192,6 +197,7 @@ export const useWodTimerStore = defineStore('wodTimer', {
     clearMemory() {
       this.stopTicking()
       Object.assign(this, emptyState())
+      this.expanded = false
       lastSegmentKey = null
       played.clear()
       endScheduled = false

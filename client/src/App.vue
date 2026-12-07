@@ -3,6 +3,7 @@ import { computed, onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import ToastHost from './components/ToastHost.vue'
 import TimerPortal from './components/timer/TimerPortal.vue'
+import WodTimerFullscreen from './components/WodTimerFullscreen.vue'
 import OnboardingFlow from './components/OnboardingFlow.vue'
 import AiConsentModal from './components/AiConsentModal.vue'
 import { initializeDefaultExercises } from './utils/offlineStorage'
@@ -65,6 +66,8 @@ async function handleOnboardingSkip() {
     </RouterView>
     <BottomNav />
     <TimerPortal />
+    <!-- Großansicht des Workout-Timers („Workout des Tages“), unabhängig von der Route -->
+    <WodTimerFullscreen />
     <ToastHost />
     <AiConsentModal />
     <OnboardingFlow
