@@ -8,6 +8,7 @@ import { createI18nInstance } from './i18n'
 import { useThemeStore } from './stores/themeStore'
 import { useSubscriptionStore } from './stores/subscriptionStore'
 import { useMonthlyReportStore } from './stores/monthlyReportStore'
+import { useWodStore } from './stores/wodStore'
 import { resetUserBoundStores } from './utils/userSessionReset'
 import { clearAuthTokenCache } from './utils/authToken'
 import { useAuthStore } from './stores/authStore'
@@ -269,6 +270,7 @@ async function bootstrapAuth() {
   const aiConsentStore = useAiConsentStore(pinia)
   const accountSubscriptionStore = useSubscriptionStore(pinia)
   const accountMonthlyReportStore = useMonthlyReportStore(pinia)
+  const accountWodStore = useWodStore(pinia)
   let lastUid = authStore.uid || null
   // Einstellungen gehören zum Konto (utils/userScopedStorage.js): bei Anmeldung laden, beim Abmelden auf Standard.
   const applyAccountPreferences = (uid) => applyUserPreferences(uid, {
@@ -309,7 +311,7 @@ async function bootstrapAuth() {
       // Bei jeder Anmeldung mit geänderter Nutzer-ID, auch beim ersten Rückruf nach einem Kaltstart ohne gemerktes Konto:
       // die lokalen Zwischenspeicher (Plan, Nutzung, Token) können zu einem früheren Konto gehören.
       if (accountChanged) {
-        resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, clearAuthToken: dropAccountTokens })
+        resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, clearAuthToken: dropAccountTokens })
       }
       lastUid = user.uid
       applyAccountPreferences(user.uid)
@@ -448,7 +450,7 @@ async function bootstrapAuth() {
       aiConsentStore.switchUser(null)
       authStore.clearUser()
       userStore.$reset()
-      resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, clearAuthToken: dropAccountTokens })
+      resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, clearAuthToken: dropAccountTokens })
       clearResumeSnapshot()
     }
   })

@@ -25,6 +25,8 @@ const PlanTemplateView = () => import('../views/PlanTemplateView.vue')
 const PlanCustomInfoView = () => import('../views/PlanCustomInfoView.vue')
 const PlanBuilderView = () => import('../views/PlanBuilderView.vue')
 const PlanDetailView = () => import('../views/PlanDetailView.vue')
+const WodHistoryView = () => import('../views/WodHistoryView.vue')
+const WodWorkoutHistoryView = () => import('../views/WodWorkoutHistoryView.vue')
 const AdminFeedbackView = () => import('../views/AdminFeedbackView.vue')
 
 const routes = [
@@ -60,6 +62,8 @@ const routes = [
       { path: 'plans/new/:templateId', name: 'plan-template', component: PlanTemplateView },
       { path: 'plans/:id/edit', name: 'plan-edit', component: PlanBuilderView },
       { path: 'plans/:id', name: 'plan-detail', component: PlanDetailView },
+      { path: 'wods', name: 'wods', component: WodHistoryView },
+      { path: 'wods/:id', name: 'wod-history', component: WodWorkoutHistoryView },
       { path: 'features-test', name: 'features-test', component: FeaturesTestView },
       { path: 'workouts/:id', name: 'workout-detail', component: WorkoutDetailView }
     ]
