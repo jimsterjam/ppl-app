@@ -2,7 +2,7 @@
   <!-- Großansicht des Workout-Timers (Absprache 07.12.): öffnet sich beim Start, wie der Fokus-Modus beim Workout. „Übersicht“ minimiert
        sie (der Timer läuft weiter, die Dashboard-Zeile zeigt „Läuft · 10:59“ und führt zurück hierher). Modal-Muster: Teleport + Scroll-Sperre. -->
   <Teleport to="body">
-    <div v-if="visible" class="ft" :class="phaseClass" role="dialog" @keydown.esc="timer.minimize()" aria-modal="true" :aria-label="t('wod.timer.fullscreenAria')" data-testid="wod-timer-full">
+    <div v-if="visible" class="ft" :class="phaseClass" role="dialog" aria-modal="true" :aria-label="t('wod.timer.fullscreenAria')" data-testid="wod-timer-full" @keydown.esc="timer.minimize()">
       <div class="ft-top">
         <span class="ft-name">{{ name }}</span>
         <button ref="minimizeBtn" type="button" class="ft-chip" :aria-label="t('focus.overviewAria')" data-testid="wod-timer-full-minimize" @click="timer.minimize()">
