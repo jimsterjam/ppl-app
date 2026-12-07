@@ -63,7 +63,7 @@ export function segmentAt(wod, durationSec, t) {
     const minute = Math.floor(sec / 60)
     const slots = wod.minutes?.length || 1
     return {
-      key: `minute:${minute}`, type: 'minute', startSec: minute * 60, minute: minute + 1, minutes: Math.round(durationSec / 60),
+      key: `minute:${minute}`, type: 'minute', startSec: minute * 60, lengthSec: 60, minute: minute + 1, minutes: Math.round(durationSec / 60),
       slot: minute % slots, untilNextSec: 60 - (sec - minute * 60)
     }
   }
@@ -73,7 +73,7 @@ export function segmentAt(wod, durationSec, t) {
     const block = Math.min(p.blocks - 1, Math.floor(sec / period))
     const within = sec - block * period
     if (within >= p.blockLen) {
-      return { key: `blockRest:${block}`, type: 'blockRest', startSec: block * period + p.blockLen, block: block + 1, blocks: p.blocks, untilNextSec: period - within }
+      return { key: `blockRest:${block}`, type: 'blockRest', startSec: block * period + p.blockLen, lengthSec: p.between, block: block + 1, blocks: p.blocks, untilNextSec: period - within }
     }
     const round = Math.floor(within / (p.work + p.rest))
     const inRound = within - round * (p.work + p.rest)
@@ -81,11 +81,12 @@ export function segmentAt(wod, durationSec, t) {
     return {
       key: `${working ? 'work' : 'rest'}:${block}:${round}`, type: working ? 'work' : 'rest',
       startSec: block * period + round * (p.work + p.rest) + (working ? 0 : p.work),
+      lengthSec: working ? p.work : p.rest,
       round: round + 1, rounds: p.rounds, block: block + 1, blocks: p.blocks,
       untilNextSec: working ? p.work - inRound : p.work + p.rest - inRound
     }
   }
-  return { key: 'run', type: 'run', startSec: 0, untilNextSec: Math.max(0, durationSec - sec) }
+  return { key: 'run', type: 'run', startSec: 0, lengthSec: durationSec, untilNextSec: Math.max(0, durationSec - sec) }
 }
 
 /**
@@ -137,4 +138,24 @@ export function formatClock(totalSec) {
   const m = Math.floor((s % 3600) / 60)
   const ss = String(s % 60).padStart(2, '0')
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
+}
+
+/**
+ * Anteil des Rings (0..1, 1 = voller Ring) – wie beim Pausentimer läuft der Ring ringsherum um die Zeit:
+ * Countdown-Formate zeigen den Rest der aktuellen Phase (EMOM: der Minute, Tabata: von Arbeit/Pause), AMRAP den Rest der
+ * Gesamtzeit, For time den Anteil des Zeitlimits, der schon vorbei ist; im Vorlauf zählt der Ring die 10 Sekunden herunter.
+ * @param {object} wod
+ * @param {ReturnType<typeof describeTimer>} view
+ * @param {number} durationSec
+ */
+export function ringShare(wod, view, durationSec) {
+  const clamp = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
+  if (!view) return 0
+  if (view.phase === 'prep' || (view.phase === 'paused' && view.prepRemainingSec > 0)) return clamp(view.prepRemainingSec / PREP_SEC)
+  if (view.phase === 'done') return 1
+  if (view.phase !== 'running' && view.phase !== 'paused') return 1
+  if (timerDirection(wod) === 'up') return clamp(view.elapsedSec / (durationSec || 1))
+  const seg = view.segment
+  if ((wod?.format === 'emom' || wod?.format === 'tabata') && seg?.lengthSec) return clamp(seg.untilNextSec / seg.lengthSec)
+  return clamp(view.remainingSec / (durationSec || 1))
 }

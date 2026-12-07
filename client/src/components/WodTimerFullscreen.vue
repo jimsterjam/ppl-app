@@ -12,7 +12,14 @@
 
       <div class="ft-body">
         <p class="ft-label" data-testid="wod-timer-full-label">{{ label }}</p>
-        <p class="ft-time" role="timer" aria-live="off" data-testid="wod-timer-full-time">{{ bigText }}</p>
+        <!-- Ring ringsherum um die Zeit, wie beim Pausentimer (Absprache 07.12.) -->
+        <div class="ft-ring" role="timer" aria-live="off" data-testid="wod-timer-full-ring">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="ft-ring-track" cx="50" cy="50" r="46" />
+            <circle class="ft-ring-progress" cx="50" cy="50" r="46" :stroke-dasharray="RING_LENGTH" :stroke-dashoffset="ringOffset" />
+          </svg>
+          <span class="ft-time" data-testid="wod-timer-full-time">{{ bigText }}</span>
+        </div>
         <p v-if="subText" class="ft-sub">{{ subText }}</p>
 
         <div v-if="seg && seg.type === 'minute'" class="ft-now" data-testid="wod-timer-full-emom">
@@ -71,7 +78,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { wodAccessState } from '@/utils/wodAccess'
-import { formatClock } from '@/utils/wodTimerPlan'
+import { formatClock, ringShare } from '@/utils/wodTimerPlan'
 import { wodAmountText, wodExerciseLabel } from '@/utils/wodDisplay'
 
 const { t } = useI18n()
@@ -80,6 +87,8 @@ const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 const { lock, unlock } = useScrollLock()
 
+// Umfang des Fortschrittsrings (r = 46 im viewBox 0..100), wie beim Pausentimer
+const RING_LENGTH = 2 * Math.PI * 46
 const askEnd = ref(false)
 const minimizeBtn = ref(null)
 const showDetail = ref(false)
@@ -107,6 +116,7 @@ const phaseClass = computed(() => ({
 
 // EMOM und Tabata: die große Zahl zählt bis zum nächsten Wechsel (Minute bzw. Arbeit/Pause), die Gesamtzeit steht darunter
 const stepped = computed(() => (wod.value?.format === 'emom' || wod.value?.format === 'tabata') && !!seg.value && (view.value.phase === 'running' || view.value.phase === 'paused'))
+const ringOffset = computed(() => RING_LENGTH * (1 - ringShare(wod.value, view.value, timer.durationSec)))
 const label = computed(() => {
   const phase = view.value.phase
   if (phase === 'prep') return t('wod.timer.getReady')
@@ -191,7 +201,13 @@ onBeforeUnmount(() => { unlock(); setBackgroundInert(false) })
 .ft-chip { flex: 0 0 auto; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
 .ft-body { flex: 1 1 auto; display: grid; align-content: start; justify-items: center; gap: 10px; text-align: center; padding-top: 8px; }
 .ft-label { margin: 0; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
-.ft-time { margin: 0; font-size: clamp(4.5rem, 24vw, 8rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.ft-ring { position: relative; width: min(68vw, 280px); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.ft-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.ft-ring-track { fill: none; stroke: var(--card-border, rgba(255, 255, 255, 0.12)); stroke-width: 4; }
+.ft-ring-progress { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease; }
+.ft--rest .ft-ring-progress { stroke: var(--muted); }
+.ft--paused .ft-ring-progress { opacity: 0.55; }
+.ft-time { position: relative; font-size: clamp(56px, 18vw, 88px); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .ft-sub { margin: 0; font-size: 0.9rem; color: var(--muted); line-height: 1.4; }
 .ft-now { width: 100%; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); text-align: left; }
 .ft-now-title { margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; }

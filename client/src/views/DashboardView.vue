@@ -50,15 +50,17 @@
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
       <WodDailyRow v-if="!showStartOptions && !hasDraft" />
 
-      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-hint': !showStartOptions && !!lastTypeHint, 'qs-first': !showStartOptions && showFirstHint }">
+      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
-          <p class="quick-section-label">{{ $t('dashboard.freeTrainingTitle') }}</p>
+          <p class="quick-section-label">
+            <span class="quick-section-title">{{ $t('dashboard.freeTrainingTitle') }}</span>
+            <span v-if="lastTypeHint" class="quick-section-last"><span aria-hidden="true"> / </span>{{ lastTypeHint }}</span>
+          </p>
           <div class="type-grid">
             <button v-for="tile in typeTiles" :key="tile.type" class="type-tile" :class="{ 'is-next': tile.type === nextType }" type="button" @click="openStartMode(tile.type)">
               {{ tile.label }}
             </button>
           </div>
-          <p v-if="lastTypeHint" class="type-hint">{{ lastTypeHint }}</p>
           <div class="quick-bar">
             <button class="quick-bar-btn" type="button" :aria-label="$t('dashboard.allFavorites')" @click="openAllFavorites">
               <Star :size="21" aria-hidden="true" /><span>{{ $t('dashboard.shortFavorites') }}</span>
@@ -1376,7 +1378,12 @@ onActivated(async () => {
 
 <style scoped>
 .dashboard {
-  min-height: 100dvh;
+  /* Spalte mit Bildschirmhöhe: der Inhalt nimmt, was unter dem tatsächlichen Header übrig bleibt (Meldung Jimmy 07.12.:
+     auf dem iPhone 16 Pro lag „Trainingspläne“ hinter der Navigation, weil die Höhe vorher aus einem festen Header-Maß
+     gerechnet wurde, der Header mit Profilbild aber höher ist). */
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
   background: var(--bg-inner);
   color: var(--fg);
 }
@@ -1391,14 +1398,12 @@ onActivated(async () => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px clamp(12px, 3vw, 32px);
-  /* Die Höhe endet schon fast über der Navigation (siehe height): hier nur der Rest. Die Pille der Navigation beginnt
-     72px + max(10px, Sicherheitsrand) über dem Fensterrand, die Höhe lässt 64px + Sicherheitsrand frei: die Box ragt also
-     8px (mit Home-Indikator) bis 18px (ohne) in den Navigationsbereich; 26px Rand halten den Inhalt davon frei.
-     Vorher 78px + Sicherheitsrand doppelt reserviert (Messung 07.12.: ~100px Leerraum, deshalb scrollte das Dashboard
-     mit der Zeile „Workout des Tages“). */
-  padding-bottom: 26px;
-  height: calc(100dvh - var(--header-height) - var(--safe-top) - 64px - var(--safe-bottom, 0px));
+  padding: 10px clamp(12px, 3vw, 32px) 0;
+  /* Die Navigationspille beginnt 72px + max(10px, Sicherheitsrand) über dem Fensterrand: darüber endet der Inhalt, plus 8px Luft.
+     (Messung 07.12.: vorher doppelt reserviert und aus einem festen Header-Maß gerechnet, das mit Profilbild zu klein war.) */
+  padding-bottom: calc(80px + max(10px, var(--safe-bottom, 0px)));
+  flex: 1 1 0;
+  min-height: 0;
   overflow-y: auto;
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
 }
@@ -1473,8 +1478,8 @@ onActivated(async () => {
 }
 
 .dashboard-week {
-  /* Mehr Luft zwischen Kopfzeile und Wochenstreifen (Wunsch Jimmy 29.10.). */
-  margin-top: 14px;
+  /* Näher an der Kopfzeile (Wunsch Jimmy 07.12., vorher 14px Luft): gibt unten Platz zurück. */
+  margin-top: 0;
 }
 
 .today-card {
@@ -1630,9 +1635,7 @@ onActivated(async () => {
    2×48 + 8 = 276px; die Hinweiszeilen kommen dazu. Darunter läuft der Inhalt über die Box hinaus und wäre nicht mehr
    weit genug scrollbar (der Rand unten zählt dann nicht mit). */
 .quick-start--home { min-height: 276px; }
-.quick-start--home.qs-hint { min-height: 304px; }
 .quick-start--home.qs-first { min-height: 360px; }
-.quick-start--home.qs-hint.qs-first { min-height: 388px; }
 
 .quick-area {
   display: flex;
@@ -1643,6 +1646,8 @@ onActivated(async () => {
 }
 
 .quick-section-label {
+  display: flex;
+  min-width: 0;
   margin: 4px 0 0;
   color: var(--muted);
   font-size: 0.7rem;
@@ -1650,12 +1655,16 @@ onActivated(async () => {
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
+.quick-section-title { flex: 0 0 auto; white-space: pre; }
+/* „/ Zuletzt: Push“ hinter der Überschrift (Wunsch Jimmy 07.12.): spart die eigene Zeile; bei wenig Breite wird er gekürzt */
+.quick-section-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 
-/* Zwei Kachel-Reihen teilen sich den verfügbaren Platz (mind. 64px, höchstens 120px): so scrollt das Dashboard nicht. */
+/* Zwei Kachel-Reihen teilen sich den verfügbaren Platz (mind. 64px, höchstens 96px; Wunsch Jimmy 07.12.: niedriger, damit das
+   Workout des Tages mehr Höhe bekommt): so scrollt das Dashboard nicht. */
 .type-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(64px, 120px));
+  grid-template-rows: repeat(2, minmax(64px, 96px));
   gap: 10px;
   flex: 1 1 auto;
   /* Zwei Reihen à mind. 64px + Abstand */
@@ -1678,13 +1687,6 @@ onActivated(async () => {
   text-align: center;
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease;
-}
-
-.type-hint {
-  margin: -2px 0 0;
-  text-align: center;
-  font-size: 0.85rem;
-  color: var(--muted);
 }
 
 .type-tile.is-next {
