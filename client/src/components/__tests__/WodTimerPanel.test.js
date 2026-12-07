@@ -180,4 +180,44 @@ describe('WodTimerPanel (Timer im Workout-Fenster)', () => {
     await flushPromises()
     expect(tid(w, 'wod-timer-time').text()).toBe('0:06')
   })
+
+  it('Vorgabe wird nach dem Laden der Einträge neu berechnet (letztes Ergebnis), aber nur wenn der Nutzer nichts geändert hat', async () => {
+    let release
+    api.listWodLogs.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ status: 'ok', data: [{ clientId: 'wl_a_000001', wodId: 'wod-03', date: '2026-12-01', timeSeconds: 600, rounds: null, note: '', createdAt: 1, updatedAt: 1 }] }) }))
+    env = makeEnv()
+    const m = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-03' } })
+    await flushPromises()
+    expect(m.find('[data-testid="wod-minutes"]').element.value).toBe('15') // noch ohne letztes Ergebnis: Zeitlimit
+    release()
+    await flushPromises()
+    expect(m.find('[data-testid="wod-minutes"]').element.value).toBe('10')
+    // Gegenfall: Nutzer hat vorher getippt -> bleibt
+    api.listWodLogs.mockImplementation(() => new Promise((resolve) => { release = () => resolve({ status: 'ok', data: [{ clientId: 'wl_a_000002', wodId: 'wod-03', date: '2026-12-01', timeSeconds: 600, rounds: null, note: '', createdAt: 1, updatedAt: 1 }] }) }))
+    const m2 = mount(WodDetailModal, { ...mountOptions(makeEnv()), props: { modelValue: true, wodId: 'wod-03' } })
+    await flushPromises()
+    await m2.find('[data-testid="wod-minutes"]').setValue('9')
+    release()
+    await flushPromises()
+    expect(m2.find('[data-testid="wod-minutes"]').element.value).toBe('9')
+  })
+
+  it('Gegenfall: endet der Timer eines anderen Workouts, bleiben die Eingaben im offenen Fenster unberührt', async () => {
+    const m = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-03' } })
+    await flushPromises()
+    await m.find('[data-testid="wod-minutes"]').setValue('7')
+    timer.start('wod-01', 600)
+    timer.finish()
+    await flushPromises()
+    expect(m.find('[data-testid="wod-minutes"]').element.value).toBe('7')
+  })
+
+  it('Wiederherstellen im Panel: Wecker-Texte sind vor dem Wiederherstellen gesetzt, der Ende-Wecker wird geplant', async () => {
+    timer.start('wod-01', 720)
+    timer.clearMemory()
+    const { scheduleRestEndSignal } = await import('@/utils/restEndSignal')
+    scheduleRestEndSignal.mockClear()
+    await panel('wod-01')
+    expect(scheduleRestEndSignal).toHaveBeenCalled()
+    expect(scheduleRestEndSignal.mock.calls[0][1].title).toBe('Workout beendet')
+  })
 })

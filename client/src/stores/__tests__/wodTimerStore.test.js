@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
@@ -201,5 +202,22 @@ describe('wodTimerStore', () => {
     store.start('wod-03', 12 * 60, T0)
     store.finish(T0 + 10_000 + 719_700)
     expect(store.view.timedOut).toBe(false)
+  })
+
+  it('Gegenfall Satzpause nach dem Start: Pause/Abbruch des Workout-Timers nimmt den Wecker der Satzpause nicht zurück', () => {
+    store.start('wod-01', 720, T0)
+    rest.isRunning = true // Satzpause hat den Wecker inzwischen übernommen
+    m.cancel.mockClear()
+    store.pause(T0 + 20_000)
+    expect(m.cancel).not.toHaveBeenCalled()
+  })
+
+  it('Hintergrund: beim Verlassen der App wird der Ende-Wecker frisch gesetzt (falls eine Satzpause ihn ersetzt hat)', () => {
+    store.start('wod-01', 720, T0)
+    m.schedule.mockClear()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(m.schedule).toHaveBeenCalledTimes(1)
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
   })
 })

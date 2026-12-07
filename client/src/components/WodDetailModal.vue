@@ -125,6 +125,8 @@ const minutes = ref('')
 const seconds = ref('')
 const note = ref('')
 
+const fieldsSnapshot = () => JSON.stringify([rounds.value, minutes.value, seconds.value, note.value])
+
 // Beim Öffnen die Felder füllen (bearbeiten) oder leeren (neuer Eintrag)
 watch(() => [props.modelValue, props.wodId, props.editLog?.clientId], ([open]) => {
   if (!open) return
@@ -135,9 +137,14 @@ watch(() => [props.modelValue, props.wodId, props.editLog?.clientId], ([open]) =
   minutes.value = ms.minutes
   seconds.value = ms.seconds
   note.value = String(log?.note || '')
-  if (!log) applyPresets()
-  store.refresh().catch(() => {})
+  let snapshot = ''
+  if (!log) { applyPresets(); snapshot = fieldsSnapshot() }
+  // Kam das letzte Ergebnis erst jetzt vom Server: Vorgaben nochmals berechnen, aber nur wenn der Nutzer noch nichts geändert hat
+  store.refresh().then(() => {
+    if (!log && props.modelValue && snapshot && fieldsSnapshot() === snapshot) applyPresets()
+  }).catch(() => {})
 }, { immediate: true })
+
 
 // Ergebnisfelder bei einem neuen Eintrag nie leer lassen (Absprache 07.12.: Unerfahrene wissen sonst nicht, was sie eintragen sollen):
 // gemessene Zeit des Timers, sonst das letzte Ergebnis, sonst das Zeitlimit; Runden: das letzte Ergebnis.
@@ -159,7 +166,8 @@ function applyPresets() {
 
 // Stoppt der Timer bei "Fertig"/Zeitlimit, trägt er die Zeit in das offene Fenster ein (neuer Eintrag)
 watch(() => timer.status, (now) => {
-  if (now === 'done' && props.modelValue && !props.editLog) applyPresets()
+  // Nur der Timer dieses Workouts: endet ein anderer, bleiben die Eingaben hier unberührt
+  if (now === 'done' && props.modelValue && !props.editLog && timer.wodId === wod.value?.id) applyPresets()
 })
 
 const last = computed(() => (wod.value ? store.lastFor(wod.value.id, props.editLog?.clientId || '') : null))

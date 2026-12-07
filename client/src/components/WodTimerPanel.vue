@@ -130,8 +130,9 @@ function endNow() { askEnd.value = false; timer.clear() }
 watch(phase, (now) => { if (now === 'idle' || now === 'done') askEnd.value = false })
 
 onMounted(() => {
-  timer.hydrate()
+  // Erst die Texte, dann wiederherstellen: ein wiederhergestellter Timer plant seinen Ende-Wecker mit diesen Texten
   timer.setAlarmTexts({ title: t('wod.timer.alarmTitle'), body: t('wod.timer.alarmBody'), stopLabel: t('wod.timer.alarmStop') })
+  timer.hydrate()
 })
 </script>
 

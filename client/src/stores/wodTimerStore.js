@@ -23,11 +23,18 @@ let tickHandle = null
 let lastSegmentKey = null
 // Nur zurücknehmen, was dieser Timer selbst geplant hat: Wecker und Mitteilung teilt er sich mit dem Pausentimer
 let endScheduled = false
+function restTimerRunning() {
+  try { return !!useRestTimerStore().isRunning } catch { return false }
+}
 function cancelOwnEnd() {
   if (!endScheduled) return
   endScheduled = false
+  // Hat inzwischen die Satzpause den Wecker übernommen (sie ersetzt ihn beim Start), gehört er ihr: nicht zurücknehmen
+  if (restTimerRunning()) return
   cancelRestEndSignal().catch(() => {})
 }
+let backgroundHooked = false
+let hookedStore = null
 // Schon gespielte Signale dieses Laufs: der Takt kommt mehrmals pro Sekunde, jedes Signal darf nur einmal erklingen
 const played = new Set()
 
@@ -209,6 +216,15 @@ export const useWodTimerStore = defineStore('wodTimer', {
     resumeTicking() {
       if (tickHandle || this.status !== 'active' || this.pausedAt) return
       acquireKeepAwake(KEEP_AWAKE_TAG).catch(() => {})
+      // Geht die App in den Hintergrund, den Ende-Wecker frisch setzen: eine Satzpause dazwischen hat ihn evtl. ersetzt
+      hookedStore = this
+      if (!backgroundHooked && typeof document !== 'undefined') {
+        backgroundHooked = true
+        document.addEventListener('visibilitychange', () => {
+          const st = hookedStore
+          if (document.visibilityState === 'hidden' && st && st.status === 'active' && !st.pausedAt) st.scheduleEnd()
+        })
+      }
       tickHandle = setInterval(() => this.tick(), TICK_MS)
     },
     stopTicking() {
