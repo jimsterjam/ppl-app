@@ -36,7 +36,8 @@
             </div>
             <p v-if="log.note" class="entry-note">{{ log.note }}</p>
             <p v-else class="muted">{{ t('wod.noNote') }}</p>
-            <p v-if="isPending(log)" class="muted small">{{ t('wod.pendingNote') }}</p>
+            <p v-if="syncState(log) === 'blocked'" class="muted small" data-testid="wod-blocked">{{ t('wod.limitNote') }}</p>
+            <p v-else-if="syncState(log) === 'pending'" class="muted small">{{ t('wod.pendingNote') }}</p>
             <div class="entry-actions">
               <template v-if="confirmId === log.clientId">
                 <span class="muted">{{ t('wod.deleteConfirm') }}</span>
@@ -112,7 +113,7 @@ function shortDate(d) {
   const [, m, day] = String(d).split('-')
   return `${day}.${m}.`
 }
-const isPending = (log) => store.pending.some((op) => (op.op === 'save' && op.log?.clientId === log.clientId))
+const syncState = (log) => store.syncState(log.clientId)
 
 const showModal = ref(false)
 const editLog = ref(null)

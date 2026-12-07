@@ -38,6 +38,8 @@ export const useWodStore = defineStore('wod', {
     pending: [],
     logs: [],
     hydrated: false,
+    // Beim ersten Laden nach dem Start einmal erneut versuchen, was wegen der Höchstzahl blockiert war
+    retryBlocked: false,
     loaded: false,
     failed: false,
     locked: false,
@@ -45,6 +47,11 @@ export const useWodStore = defineStore('wod', {
   }),
   getters: {
     hasPending: (s) => s.pending.length > 0,
+    /** 'blocked' (Server: Höchstzahl erreicht), 'pending' (noch nicht gesendet) oder '' (gesendet) */
+    syncState: (s) => (clientId) => {
+      const op = s.pending.find((p) => p.op === 'save' && p.log?.clientId === clientId)
+      return op ? (op.blocked ? 'blocked' : 'pending') : ''
+    },
     logsFor: (s) => (wodId) => s.logs.filter((l) => l.wodId === wodId),
     /** Neuester Eintrag zu einem Workout (für "Letztes Mal"); `exceptClientId` überspringt den, der gerade bearbeitet wird. */
     lastFor: (s) => (wodId, exceptClientId = '') => s.logs.find((l) => l.wodId === wodId && l.clientId !== exceptClientId) || null
@@ -61,6 +68,7 @@ export const useWodStore = defineStore('wod', {
     hydrate() {
       if (this.hydrated) return
       this.hydrated = true
+      this.retryBlocked = true
       this.serverLogs = readJson(SERVER_KEY)
       this.pending = readJson(PENDING_KEY).filter(belongsToActiveAccount)
       this.recompute()
@@ -82,6 +90,13 @@ export const useWodStore = defineStore('wod', {
       const guard = createAccountGuard()
       const request = (async () => {
         try {
+          if (this.retryBlocked) {
+            this.retryBlocked = false
+            if (this.pending.some((p) => p.blocked)) {
+              this.pending = this.pending.map((p) => (p.blocked ? { ...p, blocked: undefined } : p))
+              this.persist()
+            }
+          }
           // Erst offene Änderungen senden, damit die Serverliste sie schon enthält und nichts zurückspringt.
           await this.flush()
           if (myEpoch !== epoch) return false
@@ -112,12 +127,14 @@ export const useWodStore = defineStore('wod', {
     /**
      * Eintrag speichern (neu oder geändert, nach clientId). Sofort lokal sichtbar; das Senden läuft im Hintergrund
      * und wird bei Netzproblemen später wiederholt.
-     * @returns {object|null} der gespeicherte Eintrag (null, wenn kein Konto angemeldet ist)
+     * `expectUid`: Konto, zu dem das Fenster beim Öffnen gehörte – ist inzwischen ein anderes angemeldet, wird nichts gespeichert.
+     * @returns {object|null} der gespeicherte Eintrag (null, wenn kein Konto angemeldet ist oder das Konto gewechselt hat)
      */
-    save(input) {
+    save(input, { expectUid = '' } = {}) {
       this.hydrate()
       const uid = getActiveUid()
       if (!uid || !input?.wodId) return null
+      if (expectUid && expectUid !== uid) return null
       const now = new Date().toISOString()
       const existing = input.clientId ? this.logs.find((l) => l.clientId === input.clientId) : null
       const log = {
@@ -152,14 +169,19 @@ export const useWodStore = defineStore('wod', {
     async flush() {
       this.hydrate()
       if (flushing) return flushing
-      if (!this.pending.length || !getActiveUid()) return
+      if (!this.pending.some((p) => !p.blocked) || !getActiveUid()) return
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return
       const myEpoch = epoch
       const guard = createAccountGuard()
       const run = (async () => {
         try {
-          const queue = [...this.pending]
-          for (const op of queue) {
+          // Läuft, bis nichts Sendbares mehr in der Warteschlange ist (auch Aufträge, die während eines Requests dazukommen).
+          // Jeder Auftrag wird pro Lauf höchstens einmal versucht; bei Netzfehlern endet der Lauf (kein sofortiger Wiederholungskreislauf).
+          const tried = new Set()
+          for (;;) {
+            const op = this.pending.find((p) => !p.blocked && !tried.has(p))
+            if (!op) return
+            tried.add(op)
             if (myEpoch !== epoch || !guard.isStillActive()) return
             if (!belongsToActiveAccount(op)) { this.dropOp(op); continue }
             const token = await getAuthToken().catch(() => null)
@@ -168,7 +190,13 @@ export const useWodStore = defineStore('wod', {
             if (myEpoch !== epoch || !guard.isStillActive()) return
             if (res.status === 'locked') { this.locked = true; return }
             if (res.status === 'rate_limited' || res.status === 'error') return // später erneut
-            // ok, not_found (schon weg) oder invalid (Server lehnt ab: nicht endlos wiederholen): Eintrag erledigt
+            if (res.status === 'limit') {
+              // Höchstzahl an Einträgen erreicht: Eintrag bleibt lokal (mit Hinweis), wird aber nicht in einer Schleife wiederholt
+              this.pending = this.pending.map((p) => (p === op ? { ...p, blocked: 'limit' } : p))
+              this.persist()
+              continue
+            }
+            // ok, not_found (Löschen: schon weg) oder invalid (Server lehnt ab: nicht endlos wiederholen): Auftrag erledigt
             if (res.status === 'ok' && op.op === 'save') {
               const saved = res.data && res.data.clientId ? res.data : op.log
               this.serverLogs = [...this.serverLogs.filter((l) => l.clientId !== saved.clientId), saved]
@@ -198,6 +226,7 @@ export const useWodStore = defineStore('wod', {
       this.pending = []
       this.logs = []
       this.hydrated = false
+      this.retryBlocked = false
       this.loaded = false
       this.failed = false
       this.locked = false

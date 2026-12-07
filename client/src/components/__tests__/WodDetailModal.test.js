@@ -9,6 +9,7 @@ vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('t
 import WodDetailModal from '../WodDetailModal.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
 import { useWodStore } from '@/stores/wodStore'
+import { useAuthStore } from '@/stores/authStore'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
 
 let env
@@ -151,5 +152,26 @@ describe('WodDetailModal', () => {
     await w.find('.modal-actions .btn.secondary').trigger('click')
     await flushPromises()
     expect(api.saveWodLog).not.toHaveBeenCalled()
+  })
+
+  it('Gegenfall Kontowechsel bei offenem Fenster: nichts wird unter dem neuen Konto gespeichert', async () => {
+    const w = await open()
+    await w.find('[data-testid="wod-note"]').setValue('Notiz von Konto A')
+    // wie in main.js: die aktive Konto-ID wechselt, bevor die Anzeige nachzieht
+    setActiveUid('uid-b')
+    await confirmButton(w).trigger('click')
+    await flushPromises()
+    expect(api.saveWodLog).not.toHaveBeenCalled()
+    expect(useWodStore().logs.filter((l) => l.note === 'Notiz von Konto A')).toHaveLength(0)
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('Gegenfall: Wechselt die angezeigte Konto-ID bei offenem Fenster, schließt es und verwirft die Eingaben', async () => {
+    const w = await open()
+    await w.find('[data-testid="wod-note"]').setValue('Notiz von Konto A')
+    useAuthStore().user = { uid: 'uid-b', emailVerified: true }
+    await flushPromises()
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+    expect(w.find('[data-testid="wod-note"]').element.value).toBe('')
   })
 })
