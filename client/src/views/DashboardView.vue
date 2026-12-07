@@ -50,7 +50,7 @@
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
       <WodDailyRow v-if="!showStartOptions && !hasDraft" />
 
-      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-hint': !showStartOptions && !!lastTypeHint, 'qs-first': !showStartOptions && isFirstUse }">
+      <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-hint': !showStartOptions && !!lastTypeHint, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
           <p class="quick-section-label">{{ $t('dashboard.freeTrainingTitle') }}</p>
           <div class="type-grid">
@@ -70,7 +70,7 @@
               <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t('dashboard.plansButton') }}</span>
             </button>
           </div>
-          <p v-if="isFirstUse" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
+          <p v-if="showFirstHint" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
           <TimerMenu v-if="showTimerMenu" @close="showTimerMenu = false" @select="onTimerMenuSelect" />
           <RestTimerSettings v-if="showRestSettings" @close="showRestSettings = false" />
           <Teleport to="body"><WorkoutTimerConfig v-if="showTimerConfig" @close="showTimerConfig = false" /></Teleport>
@@ -289,6 +289,7 @@ import { isOnline, getWorkoutOffline, saveWorkoutOffline } from '@/utils/offline
 import { isDraftDeleted } from '@/utils/draftTombstones'
 import { deleteWorkout } from '@/api/workouts'
 import { analyzeRecentTypes } from '@/utils/nextWorkoutType'
+import { showFirstUseHint } from '@/utils/dashboardHints'
 import { buildWorkoutBuilderRoute, normalizeBuilderWorkoutType, saveWorkoutBuilderPrefill, getDetailDraftKey as buildDetailDraftKey } from '@/utils/workoutBuilderFlow'
 import { hasActiveDraft, getActiveDraft, clearActiveDraft } from '@/utils/activeWorkoutDraft'
 import {
@@ -502,6 +503,8 @@ const weeklyProgressLabel = computed(() => $t('dashboard.weeklyProgress', { done
 // Trainings-Erinnerung: Frage erst nach dem ersten abgeschlossenen Training (Absprache Jimmy 11.11.).
 const hasCompletedWorkout = computed(() => store.workoutsLoaded && (store.workouts || []).some(w => w?.completed === true))
 const isFirstUse = computed(() => store.workoutsLoaded && !hasDraft.value && !(store.workouts || []).some(w => w?.completed === true))
+// Hinweiszeile für Neueinsteiger: entfällt, sobald ein Plan da ist (utils/dashboardHints.js)
+const showFirstHint = computed(() => showFirstUseHint({ isFirstUse: isFirstUse.value, hasTodayPlan: !!todayPlan.value }))
 // Gym-Zeit erst zeigen, wenn sie läuft oder pausiert ist (Absprache Jimmy 28.10.): sie startet mit Workout/Warm-up.
 const showStopwatchCard = computed(() => Boolean(sessionStopwatchStore.startedAt))
 
