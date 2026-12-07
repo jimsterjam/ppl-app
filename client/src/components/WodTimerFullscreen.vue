@@ -110,8 +110,9 @@ const phaseClass = computed(() => ({
   'ft--prep': view.value.phase === 'prep',
   'ft--paused': view.value.phase === 'paused',
   'ft--done': view.value.phase === 'done',
-  'ft--work': seg.value?.type === 'work' && view.value.phase === 'running',
-  'ft--rest': (seg.value?.type === 'rest' || seg.value?.type === 'blockRest') && view.value.phase === 'running'
+  // Arbeit/Pause-Farbe gilt auch pausiert (die Phase bleibt stehen, nur der Ring wird gedämpft)
+  'ft--work': seg.value?.type === 'work' && (view.value.phase === 'running' || view.value.phase === 'paused'),
+  'ft--rest': (seg.value?.type === 'rest' || seg.value?.type === 'blockRest') && (view.value.phase === 'running' || view.value.phase === 'paused')
 }))
 
 // EMOM und Tabata: die große Zahl zählt bis zum nächsten Wechsel (Minute bzw. Arbeit/Pause), die Gesamtzeit steht darunter

@@ -92,6 +92,10 @@ describe('wodTimerPlan', () => {
     const paused = { status: 'active', startedAt: 0, pausedAt: 180_000, durationSec: 720 }
     expect(ringShare(AMRAP, describeTimer(AMRAP, paused, 9e9), 720)).toBeCloseTo(0.75)
     expect(ringShare(AMRAP, describeTimer(AMRAP, { status: 'done', durationSec: 720, finalElapsedMs: 720_000 }, 0), 720)).toBe(1)
+    // For time: fertig vor dem Zeitlimit -> Ring bleibt beim vergangenen Anteil (431 s von 900), springt nicht auf voll
+    expect(ringShare(FOR_TIME, describeTimer(FOR_TIME, { status: 'done', durationSec: 900, finalElapsedMs: 431_000 }, 0), 900)).toBeCloseTo(431 / 900)
+    // Zeitlimit erreicht -> voll
+    expect(ringShare(FOR_TIME, describeTimer(FOR_TIME, { status: 'done', durationSec: 900, finalElapsedMs: 900_000 }, 0), 900)).toBe(1)
     expect(ringShare(AMRAP, null, 720)).toBe(0)
     const huge = ringShare(FOR_TIME, describeTimer(FOR_TIME, { status: 'active', startedAt: 0, pausedAt: null, durationSec: 900 }, 9e9), 900)
     expect(huge).toBeLessThanOrEqual(1)

@@ -288,4 +288,18 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     await flushPromises()
     expect(offset()).toBeCloseTo(L * 0.25, 1) // Gegenfall: pausiert bewegt sich nichts
   })
+
+  it('Tabata pausiert in der Pause: Farbe bleibt (grau), nur gedämpft; Gegenfall: im Vorlauf weder Arbeit noch Pause', async () => {
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    timer.start('wod-04', 540)
+    await flushPromises()
+    expect(full.find('.ft').classes()).not.toContain('ft--rest')
+    expect(full.find('.ft').classes()).not.toContain('ft--work')
+    vi.setSystemTime(T0 + 10_000 + 25_000) // Pause (20-30 s)
+    timer.tick()
+    await flushPromises()
+    await tid(full, 'wod-timer-full-pause').trigger('click')
+    expect(full.find('.ft').classes()).toContain('ft--rest')
+    expect(full.find('.ft').classes()).toContain('ft--paused')
+  })
 })
