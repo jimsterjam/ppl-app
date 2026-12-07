@@ -1,0 +1,143 @@
+import express from 'express';
+import WodLog from '../models/WodLog.js';
+import { requireAdminUid } from '../middleware/adminAuth.js';
+import { logger } from '../utils/logger.js';
+import { createUserRateLimiter } from '../utils/userRateLimit.js';
+import { validateWodLogInput, WOD_LOG_LIMITS } from '../utils/wodLog.js';
+import { WOD_IDS } from '../utils/wodCatalog.js';
+
+// "Your Workout of the Day": Ergebnisse speichern und laden (kein KI-Aufruf, kein Einfluss auf Workouts/Statistik).
+//
+// Zugang: vorerst nur Konten aus ADMIN_UIDS (Absprache 07.12.). Später wird `gate` durch die Premium-Prüfung
+// ersetzt – die Route selbst bleibt gleich. Nicht konfiguriert = gesperrt (503), nie offen.
+// Die Firebase-Anmeldung wird erst beim ersten Aufruf geladen (wie routes/monthlyReports.js): Das Admin-SDK
+// verlangt beim Laden Zugangsdaten, die in Tests nicht vorhanden sind.
+async function lazyFirebaseAuth(req, res, next) {
+  const { firebaseAuthMiddleware } = await import('../middleware/firebaseAuth.js');
+  return firebaseAuthMiddleware(req, res, next);
+}
+
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 60;
+
+function publicShape(doc) {
+  if (!doc) return null;
+  return {
+    clientId: doc.clientId,
+    wodId: doc.wodId,
+    date: doc.date,
+    rounds: doc.rounds ?? null,
+    timeSeconds: doc.timeSeconds ?? null,
+    note: doc.note || '',
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt
+  };
+}
+
+const defaultStore = {
+  async list(userId, { wodId } = {}) {
+    const query = { userId };
+    if (wodId) query.wodId = wodId;
+    // Alle Einträge des Kontos (höchstens maxLogsPerUser): so geht bei langer Nutzung nie Verlauf verloren.
+    return WodLog.find(query).sort({ date: -1, createdAt: -1 }).limit(WOD_LOG_LIMITS.maxLogsPerUser).lean();
+  },
+  async count(userId) {
+    return WodLog.countDocuments({ userId });
+  },
+  async exists(userId, clientId) {
+    return Boolean(await WodLog.exists({ userId, clientId }));
+  },
+  async upsert(userId, value) {
+    const { clientId, ...fields } = value;
+    return WodLog.findOneAndUpdate(
+      { userId, clientId },
+      { $set: fields },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    ).lean();
+  },
+  async remove(userId, clientId) {
+    return WodLog.findOneAndDelete({ userId, clientId });
+  }
+};
+
+export function createWodLogsRouter(overrides = {}) {
+  const auth = overrides.auth || lazyFirebaseAuth;
+  const gate = overrides.gate || requireAdminUid;
+  const store = overrides.store || defaultStore;
+  const now = overrides.now || (() => new Date());
+  const checkLimit = overrides.limiter || createUserRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: RATE_LIMIT_MAX });
+
+  const router = express.Router();
+
+  // Gemeinsamer Vorspann für alle Aufrufe: Anfragen pro Konto begrenzen, bevor etwas aus der Datenbank gelesen oder
+  // geschrieben wird.
+  function limited(req, res, next) {
+    const limit = checkLimit(req.auth?.userId);
+    if (!limit.allowed) {
+      res.set('Retry-After', String(limit.retryAfterSec));
+      return res.status(429).json({ error: 'Too many requests' });
+    }
+    next();
+  }
+
+  router.get('/', auth, gate, limited, async (req, res) => {
+    try {
+      const { userId } = req.auth;
+      const wodId = typeof req.query.wodId === 'string' ? req.query.wodId : '';
+      if (wodId && !WOD_IDS.includes(wodId)) return res.status(400).json({ error: 'invalid wodId' });
+      const logs = await store.list(userId, { wodId: wodId || undefined });
+      res.json(logs.map(publicShape));
+    } catch (err) {
+      logger.error('[GET /api/wod-logs] Fehler', { message: err?.message });
+      res.status(500).json({ error: 'Failed to load results' });
+    }
+  });
+
+  // Anlegen ODER ändern (Upsert nach clientId): erneutes Senden erzeugt nie einen Doppel-Eintrag.
+  router.post('/', auth, gate, limited, async (req, res) => {
+    try {
+      const { userId } = req.auth;
+
+      const checked = validateWodLogInput(req.body, { now });
+      if (checked.error) return res.status(400).json({ error: checked.error });
+
+      // Weiche Grenze (Missbrauchsschutz, kein Abrechnungszähler): Bei gleichzeitigen Anfragen verschiedener clientIds kann sie
+      // um wenige Einträge überschritten werden. Das Anfrage-Limit je Minute begrenzt die Abweichung; eine exakte,
+      // atomare Zählung wäre hier unverhältnismäßig.
+      const existed = await store.exists(userId, checked.value.clientId);
+      if (!existed && (await store.count(userId)) >= WOD_LOG_LIMITS.maxLogsPerUser) {
+        return res.status(409).json({ error: 'Limit reached', code: 'LIMIT_REACHED' });
+      }
+
+      let saved;
+      try {
+        saved = await store.upsert(userId, checked.value);
+      } catch (err) {
+        // Zwei gleichzeitige Anfragen mit derselben clientId: eine legt an, die andere stößt auf den eindeutigen
+        // Index. Dann einfach noch einmal als Änderung speichern.
+        if (err?.code !== 11000) throw err;
+        saved = await store.upsert(userId, checked.value);
+      }
+      res.status(existed ? 200 : 201).json(publicShape(saved));
+    } catch (err) {
+      logger.error('[POST /api/wod-logs] Fehler', { message: err?.message });
+      res.status(500).json({ error: 'Failed to save result' });
+    }
+  });
+
+  router.delete('/:clientId', auth, gate, limited, async (req, res) => {
+    try {
+      const { userId } = req.auth;
+      const removed = await store.remove(userId, String(req.params.clientId || ''));
+      if (!removed) return res.status(404).json({ error: 'Not found' });
+      res.json({ success: true });
+    } catch (err) {
+      logger.error('[DELETE /api/wod-logs/:clientId] Fehler', { message: err?.message });
+      res.status(500).json({ error: 'Failed to delete result' });
+    }
+  });
+
+  return router;
+}
+
+export default createWodLogsRouter();
