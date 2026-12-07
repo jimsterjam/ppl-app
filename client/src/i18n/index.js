@@ -1944,6 +1944,11 @@ export const messages = {
       timesDone: '{n}× gemacht',
       lastResult: 'zuletzt {result}',
       pendingNote: 'Noch nicht gesendet',
+      skip: {
+        button: 'Anderes Workout vorschlagen',
+        back: 'Zurück zum heutigen Vorschlag',
+        blocked: 'Solange ein Timer läuft oder ein Ergebnis noch offen ist, bleibt dieses Workout.'
+      },
       timer: {
         title: 'Timer',
         presetCountdown: 'Countdown – die Zeit läuft rückwärts bis zum Ende',
@@ -1984,11 +1989,17 @@ export const messages = {
         doneCap: 'Zeitlimit erreicht ({time}). Sie ist unten schon eingetragen – du kannst sie ändern.',
         doneGeneric: 'Workout geschafft. Speichere es unten, wenn du möchtest.',
         reset: 'Zurücksetzen',
+        fullscreenAria: 'Workout-Timer',
+        thisMinute: 'Noch in dieser Minute',
+        thisPhase: 'Noch in dieser Phase',
+        totalLeft: 'Gesamt verbleibend: {time}',
+        enterResult: 'Ergebnis eintragen',
         otherRunning: 'Ein anderer Workout-Timer läuft gerade. Beende ihn zuerst.',
         otherDone: 'Der Timer eines anderen Workouts ist fertig, sein Ergebnis noch nicht gespeichert. Setze ihn zurück, um hier zu starten.',
         rowPrep: 'Gleich geht’s los …',
         rowRunning: 'Läuft · {time}',
         rowPaused: 'Pausiert · {time}',
+        rowDone: 'Fertig · Ergebnis eintragen',
         alarmTitle: 'Workout beendet',
         alarmBody: 'Dein Workout des Tages ist zu Ende.',
         alarmStop: 'Stopp'
@@ -3944,6 +3955,11 @@ export const messages = {
       timesDone: 'done {n}×',
       lastResult: 'last {result}',
       pendingNote: 'Not sent yet',
+      skip: {
+        button: 'Suggest another workout',
+        back: 'Back to today’s suggestion',
+        blocked: 'While a timer is running or a result is still open, this workout stays.'
+      },
       timer: {
         title: 'Timer',
         presetCountdown: 'Countdown – the time counts down to the end',
@@ -3984,11 +4000,17 @@ export const messages = {
         doneCap: 'Time cap reached ({time}). It is already entered below – you can change it.',
         doneGeneric: 'Workout done. Save it below if you like.',
         reset: 'Reset',
+        fullscreenAria: 'Workout timer',
+        thisMinute: 'Left in this minute',
+        thisPhase: 'Left in this phase',
+        totalLeft: 'Total remaining: {time}',
+        enterResult: 'Enter result',
         otherRunning: 'Another workout timer is running. End it first.',
         otherDone: 'The timer of another workout has finished and its result is not saved yet. Reset it to start here.',
         rowPrep: 'Starting soon …',
         rowRunning: 'Running · {time}',
         rowPaused: 'Paused · {time}',
+        rowDone: 'Done · enter result',
         alarmTitle: 'Workout finished',
         alarmBody: 'Your workout of the day is over.',
         alarmStop: 'Stop'

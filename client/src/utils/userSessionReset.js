@@ -4,14 +4,15 @@
 // und bei jeder Anmeldung mit geänderter Nutzer-ID (auch bei der ersten Anmeldung nach einem Kaltstart ohne gemerktes Konto).
 
 /**
- * @param {{ subscription?: { resetForUserChange?: () => void }, monthlyReports?: { reset?: () => void }, wod?: { reset?: () => void }, wodTimer?: { resetForUserChange?: () => void },
+ * @param {{ subscription?: { resetForUserChange?: () => void }, monthlyReports?: { reset?: () => void }, wod?: { reset?: () => void }, wodTimer?: { resetForUserChange?: () => void }, wodSkip?: { reset?: () => void },
  *   clearAuthToken?: () => void }} stores
  */
-export function resetUserBoundStores({ subscription, monthlyReports, wod, wodTimer, clearAuthToken } = {}) {
+export function resetUserBoundStores({ subscription, monthlyReports, wod, wodTimer, wodSkip, clearAuthToken } = {}) {
   // Zuerst den Token vergessen, damit alle folgenden Abfragen schon den des neuen Kontos holen.
   clearAuthToken?.()
   monthlyReports?.reset?.()
   wod?.reset?.()
   wodTimer?.resetForUserChange?.()
+  wodSkip?.reset?.()
   subscription?.resetForUserChange?.()
 }
