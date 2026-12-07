@@ -18,6 +18,9 @@
       </ul>
       <p class="wod-explain">{{ t(`wod.formats.${wod.format}.explain`) }}</p>
 
+      <!-- Timer: schon passend zum Workout eingestellt (Absprache 07.12.) -->
+      <WodTimerPanel :wod="wod" />
+
       <!-- Aufgabe: je Format etwas anders (Minuten bei EMOM, Stufen bei der Leiter, Intervalle bei Tabata) -->
       <section class="wod-task" :aria-label="t('wod.taskTitle')">
         <template v-if="wod.format === 'emom'">
@@ -80,11 +83,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppModal from '@/components/AppModal.vue'
+import WodTimerPanel from '@/components/WodTimerPanel.vue'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useAuthStore } from '@/stores/authStore'
 import { getActiveUid } from '@/utils/userScopedStorage'
+import { defaultDurationSec } from '@/utils/wodTimerPlan'
 import { formatWodDate, formatWodTime, minSecFromSeconds, secondsFromMinSec } from '@/utils/wodLogs'
 import { wodAmountText, wodChips, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
 
@@ -101,6 +107,7 @@ const emit = defineEmits(['update:modelValue', 'saved'])
 const { t, locale } = useI18n()
 const router = useRouter()
 const store = useWodStore()
+const timer = useWodTimerStore()
 const toast = useToastStore()
 const authStore = useAuthStore()
 // Konto, zu dem das Fenster beim Öffnen gehörte: wechselt das Konto bei offenem Fenster, wird nichts gespeichert (Notiz des alten
@@ -118,6 +125,8 @@ const minutes = ref('')
 const seconds = ref('')
 const note = ref('')
 
+const fieldsSnapshot = () => JSON.stringify([rounds.value, minutes.value, seconds.value, note.value])
+
 // Beim Öffnen die Felder füllen (bearbeiten) oder leeren (neuer Eintrag)
 watch(() => [props.modelValue, props.wodId, props.editLog?.clientId], ([open]) => {
   if (!open) return
@@ -128,8 +137,38 @@ watch(() => [props.modelValue, props.wodId, props.editLog?.clientId], ([open]) =
   minutes.value = ms.minutes
   seconds.value = ms.seconds
   note.value = String(log?.note || '')
-  store.refresh().catch(() => {})
+  let snapshot = ''
+  if (!log) { applyPresets(); snapshot = fieldsSnapshot() }
+  // Kam das letzte Ergebnis erst jetzt vom Server: Vorgaben nochmals berechnen, aber nur wenn der Nutzer noch nichts geändert hat
+  store.refresh().then(() => {
+    if (!log && props.modelValue && snapshot && fieldsSnapshot() === snapshot) applyPresets()
+  }).catch(() => {})
 }, { immediate: true })
+
+
+// Ergebnisfelder bei einem neuen Eintrag nie leer lassen (Absprache 07.12.: Unerfahrene wissen sonst nicht, was sie eintragen sollen):
+// gemessene Zeit des Timers, sonst das letzte Ergebnis, sonst das Zeitlimit; Runden: das letzte Ergebnis.
+function applyPresets() {
+  const w = wod.value
+  if (!w) return
+  if (w.resultType === 'time') {
+    const fromTimer = timer.status === 'done' && timer.wodId === w.id && timer.uid === getActiveUid() ? Math.floor(timer.finalElapsedMs / 1000) : null
+    const lastSec = store.lastFor(w.id, '')?.timeSeconds
+    const sec = fromTimer ?? (Number.isFinite(lastSec) ? lastSec : defaultDurationSec(w))
+    const ms = minSecFromSeconds(sec)
+    minutes.value = ms.minutes
+    seconds.value = ms.seconds
+  } else if (w.resultType === 'rounds') {
+    const lastRounds = store.lastFor(w.id, '')?.rounds
+    rounds.value = Number.isFinite(lastRounds) ? lastRounds : null
+  }
+}
+
+// Stoppt der Timer bei "Fertig"/Zeitlimit, trägt er die Zeit in das offene Fenster ein (neuer Eintrag)
+watch(() => timer.status, (now) => {
+  // Nur der Timer dieses Workouts: endet ein anderer, bleiben die Eingaben hier unberührt
+  if (now === 'done' && props.modelValue && !props.editLog && timer.wodId === wod.value?.id) applyPresets()
+})
 
 const last = computed(() => (wod.value ? store.lastFor(wod.value.id, props.editLog?.clientId || '') : null))
 const lastLine = computed(() => {
@@ -156,6 +195,8 @@ function save() {
     note: note.value
   }, { expectUid: ownerUid.value })
   if (saved) toast.show(t('wod.saved'), { type: 'success', duration: 2000 })
+  // Ein fertiger Timer dieses Workouts ist damit abgeholt
+  if (saved && !props.editLog && timer.status === 'done' && timer.wodId === wod.value.id) timer.clear()
   emit('saved', saved)
   close()
 }
