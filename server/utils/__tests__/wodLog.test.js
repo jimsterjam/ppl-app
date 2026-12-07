@@ -47,6 +47,7 @@ describe('validateWodLogInput', () => {
     const r = check({ note: `Zeile 1\nZeile 2\u0000\u0007${'x'.repeat(TEXT_LIMITS.wodNote + 50)}` })
     assert.ok(r.value.note.startsWith('Zeile 1\nZeile 2'))
     assert.equal(Array.from(r.value.note).length, TEXT_LIMITS.wodNote)
+    // eslint-disable-next-line no-control-regex -- Der Test prüft gerade, dass Steuerzeichen entfernt wurden.
     assert.ok(!/[\u0000-\u0008]/.test(r.value.note))
   })
 
