@@ -52,8 +52,9 @@ const skipStore = useWodSkipStore()
 const show = ref(false)
 const today = ref(new Date())
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
-// Läuft ein Timer für ein anderes Workout (z. B. über Mitternacht), zeigt und öffnet die Zeile dieses statt des heutigen
-const wod = computed(() => ((timer.status === 'active' || (timer.status === 'done' && show.value)) && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value))))
+// Läuft ein Timer oder wartet sein Ergebnis noch (auch über Mitternacht hinaus), zeigt und öffnet die Zeile dieses Workout statt des heutigen:
+// so bleibt „Ergebnis eintragen“ bzw. „Zurücksetzen“ erreichbar
+const wod = computed(() => (timer.status !== 'idle' && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value))))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 // Läuft der Timer, führt die Zeile zurück in die Großansicht statt ins Fenster
 function onRowClick() {
@@ -65,7 +66,7 @@ function onRowClick() {
 const timerLine = computed(() => {
   if (access.value !== 'enabled') return ''
   // Fertig, aber noch nicht gespeichert: die Zeile sagt es (sonst weiß man nicht, dass ein Ergebnis wartet)
-  if (timer.status === 'done') return timer.wodId === wod.value?.id ? t('wod.timer.rowDone') : ''
+  if (timer.status === 'done') return t('wod.timer.rowDone')
   if (timer.status !== 'active') return ''
   const v = timer.view
   if (v.phase === 'prep') return t('wod.timer.rowPrep')

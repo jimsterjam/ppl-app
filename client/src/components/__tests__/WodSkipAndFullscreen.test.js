@@ -199,21 +199,31 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(tid(row, 'wod-skip-back').exists()).toBe(true)
   })
 
-  it('Fertig, aber Ergebnis offen: die Zeile sagt es; Gegenfall: Timer eines anderen Workouts zeigt dort nichts; Zurücksetzen fragt nach', async () => {
+  it('Fertig, aber Ergebnis offen: die Zeile sagt es und bleibt bei diesem Workout (auch nach Mitternacht erreichbar); Zurücksetzen fragt nach', async () => {
     const row = mount(WodDailyRow, mountOptions(env))
     const full = mount(WodTimerFullscreen, mountOptions(env))
     await flushPromises()
-    const id = wodForDate(new Date()).id
-    const other = id === 'wod-01' ? 'wod-02' : 'wod-01'
+    const todayId = wodForDate(new Date()).id
+    const other = todayId === 'wod-01' ? 'wod-02' : 'wod-01'
+    const nameOf = (id) => env.i18n.global.t(`wod.items.${getWodById(id).key}.name`)
+    // Timer des Vortags (anderes Workout) ist fertig, das Ergebnis noch nicht gespeichert
     timer.start(other, 600)
     timer.finish()
+    timer.minimize()
     await flushPromises()
-    expect(tid(row, 'wod-row-meta').text()).not.toContain('Ergebnis')
+    expect(row.text()).toContain(nameOf(other))
+    expect(row.text()).not.toContain(nameOf(todayId))
+    expect(tid(row, 'wod-row-meta').text()).toBe('Fertig · Ergebnis eintragen')
+    await tid(row, 'wod-row').trigger('click')
+    await flushPromises()
+    expect(row.find('.wod-modal').exists()).toBe(true) // Ergebnis eintragen / Zurücksetzen erreichbar
     timer.clear()
-    timer.start(id, 600)
+    // Gegenfall: ohne offenen Timer zeigt die Zeile wieder das heutige Workout
+    await flushPromises()
+    expect(row.text()).toContain(nameOf(todayId))
+    timer.start(todayId, 600)
     timer.finish()
     await flushPromises()
-    expect(tid(row, 'wod-row-meta').text()).toBe('Fertig · Ergebnis eintragen')
     await tid(full, 'wod-timer-full-reset').trigger('click')
     expect(tid(full, 'wod-timer-full-confirm').exists()).toBe(true)
     expect(timer.status).toBe('done') // noch nichts verloren
