@@ -237,4 +237,31 @@ describe('wodStore', () => {
     expect(store.save(entry({ note: 'von Konto A' }), { expectUid: 'uid-a' })).toBeNull()
     expect(store.logs.filter((l) => l.note === 'von Konto A')).toHaveLength(0)
   })
+  it('Gegenfall veraltete Antwort: ein während des Ladens bestätigtes Löschen wird von der älteren Ladeantwort nicht rückgängig gemacht', async () => {
+    const first = store.save(entry())
+    await flushAll()
+    expect(store.serverLogs).toHaveLength(1)
+    let release
+    api.listWodLogs.mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve({ status: 'ok', data: [{ ...first }] }) }))
+    const loading = store.refresh({ force: true })
+    await flushAll()
+    store.remove(first.clientId) // Löschen wird bestätigt, während die alte Liste noch unterwegs ist
+    await flushAll()
+    expect(store.serverLogs).toHaveLength(0)
+    release()
+    await loading
+    expect(store.serverLogs).toHaveLength(0) // der gelöschte Eintrag erscheint nicht wieder
+    expect(store.logs).toHaveLength(0)
+    // beim nächsten Laden kommt der aktuelle Stand
+    api.listWodLogs.mockResolvedValue({ status: 'ok', data: [] })
+    await store.refresh({ force: true })
+    expect(store.loaded).toBe(true)
+  })
+
+  it('Gegenfall: ohne Änderung während des Ladens wird die Antwort normal übernommen', async () => {
+    const other = { ...entry({ note: 'x' }), clientId: 'wl_ab12', createdAt: 1, updatedAt: 1 }
+    api.listWodLogs.mockResolvedValue({ status: 'ok', data: [other] })
+    await store.refresh({ force: true })
+    expect(store.serverLogs.map((l) => l.clientId)).toEqual(['wl_ab12'])
+  })
 })

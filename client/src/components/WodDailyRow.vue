@@ -55,10 +55,18 @@ function refreshDay() {
   if (now.toDateString() !== today.value.toDateString()) today.value = now
 }
 
+let dayTimer = null
 onMounted(() => {
   document.addEventListener('visibilitychange', refreshDay)
+  // Bleibt die App über Mitternacht offen, wechselt die Zeile von allein (einmal pro Minute prüfen)
+  dayTimer = setInterval(refreshDay, 60 * 1000)
 })
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshDay))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', refreshDay)
+  if (dayTimer) clearInterval(dayTimer)
+})
+// Ein bei offenem Fenster übersprungener Tageswechsel wird nach dem Schließen nachgeholt (das offene Fenster bleibt unverändert)
+watch(show, (open) => { if (!open) refreshDay() })
 
 // Nur für freigeschaltete Konten laden (und offene Änderungen nachsenden); sonst gar keine Anfrage.
 watch(access, (state) => { if (state === 'enabled') store.refresh().catch(() => {}) }, { immediate: true })

@@ -60,4 +60,35 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     await flushPromises()
     expect(w.text()).toBe('')
   })
+  it('Mitternacht: die Zeile wechselt per Zeitgeber auf das neue Workout; Gegenfall: ein offenes Fenster bleibt unverändert', async () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(new Date(2026, 11, 7, 23, 58, 0))
+      const env = makeEnv()
+      const w = mount(WodDailyRow, mountOptions(env))
+      await flushPromises()
+      const before = wodForDate(new Date())
+      expect(w.find('[data-testid="wod-row"]').text()).toContain(env.i18n.global.t(`wod.items.${before.key}.name`))
+      // Fenster offen -> Tageswechsel wird übersprungen
+      await w.find('[data-testid="wod-row"]').trigger('click')
+      await flushPromises()
+      vi.setSystemTime(new Date(2026, 11, 8, 0, 1, 0))
+      vi.advanceTimersByTime(60 * 1000)
+      await flushPromises()
+      expect(w.find('.wod-modal').text()).toContain(env.i18n.global.t(`wod.items.${before.key}.name`))
+      w.unmount()
+      // ohne offenes Fenster wechselt die Zeile
+      const w2 = mount(WodDailyRow, mountOptions(makeEnv()))
+      await flushPromises()
+      vi.setSystemTime(new Date(2026, 11, 9, 0, 1, 0))
+      vi.advanceTimersByTime(60 * 1000)
+      await flushPromises()
+      const next = wodForDate(new Date())
+      expect(next.id).not.toBe(before.id)
+      expect(w2.find('[data-testid="wod-row"]').text()).toContain(env.i18n.global.t(`wod.items.${next.key}.name`))
+      w2.unmount()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -40,6 +40,8 @@ export const useWodStore = defineStore('wod', {
     hydrated: false,
     // Beim ersten Laden nach dem Start einmal erneut versuchen, was wegen der Höchstzahl blockiert war
     retryBlocked: false,
+    // Zählt Änderungen am Serverstand durch das Senden (Speichern/Löschen bestätigt): eine ältere Ladeantwort darf sie nicht überschreiben
+    serverVersion: 0,
     loaded: false,
     failed: false,
     locked: false,
@@ -102,6 +104,7 @@ export const useWodStore = defineStore('wod', {
           if (myEpoch !== epoch) return false
           const token = await getAuthToken().catch(() => null)
           if (myEpoch !== epoch || !guard.isStillActive() || !guard.tokenMatches(token)) return false
+          const versionAtStart = this.serverVersion
           const res = await listWodLogs(token)
           if (myEpoch !== epoch || !guard.isStillActive()) return false
           if (res.status === 'locked') { this.locked = true; return false }
@@ -109,6 +112,9 @@ export const useWodStore = defineStore('wod', {
             if (!this.loaded) this.failed = !this.logs.length
             return false
           }
+          // Hat das Senden während der Anfrage den Serverstand verändert (Speichern/Löschen bestätigt), ist die Antwort veraltet:
+          // verwerfen, beim nächsten Laden kommt der aktuelle Stand (sonst erscheinen gelöschte Einträge wieder).
+          if (this.serverVersion !== versionAtStart) { this.lastRefreshAt = 0; return false }
           this.serverLogs = res.data
           this.loaded = true
           this.failed = false
@@ -200,8 +206,10 @@ export const useWodStore = defineStore('wod', {
             if (res.status === 'ok' && op.op === 'save') {
               const saved = res.data && res.data.clientId ? res.data : op.log
               this.serverLogs = [...this.serverLogs.filter((l) => l.clientId !== saved.clientId), saved]
+              this.serverVersion += 1
             } else if (op.op === 'delete') {
               this.serverLogs = this.serverLogs.filter((l) => l.clientId !== op.clientId)
+              this.serverVersion += 1
             }
             this.dropOp(op)
             this.recompute()
@@ -227,6 +235,7 @@ export const useWodStore = defineStore('wod', {
       this.logs = []
       this.hydrated = false
       this.retryBlocked = false
+      this.serverVersion = 0
       this.loaded = false
       this.failed = false
       this.locked = false
