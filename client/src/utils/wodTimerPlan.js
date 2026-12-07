@@ -152,7 +152,8 @@ export function ringShare(wod, view, durationSec) {
   const clamp = (v) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0))
   if (!view) return 0
   if (view.phase === 'prep' || (view.phase === 'paused' && view.prepRemainingSec > 0)) return clamp(view.prepRemainingSec / PREP_SEC)
-  if (view.phase === 'done') return 1
+  // Fertig: For time zeigt weiter den vergangenen Anteil des Zeitlimits (springt nicht auf voll), Countdown-Formate sind voll
+  if (view.phase === 'done') return timerDirection(wod) === 'up' ? clamp(view.elapsedSec / (durationSec || 1)) : 1
   if (view.phase !== 'running' && view.phase !== 'paused') return 1
   if (timerDirection(wod) === 'up') return clamp(view.elapsedSec / (durationSec || 1))
   const seg = view.segment
