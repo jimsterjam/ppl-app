@@ -61,6 +61,12 @@ const FLUTTER_BASE = { torso: 0, head: -35, uarm: 184, farm: 180 }
 const FLUTTER_A = { ...FLUTTER_BASE, thigh: 206, shin: 206, foot: 206, spread: -16 }
 const FLUTTER_B = { ...FLUTTER_BASE, thigh: 190, shin: 190, foot: 190, spread: 16 }
 
+// --- Bodyweight Squat (Kniebeuge mit Körpergewicht; Anker Zehen) ---
+// Ersetzt das Katalog-Video, das einen Split Squat mit hinterem Fuß auf einer Bank zeigt (Meldung Jimmy 08.12.): Die Übung geht beidbeinig, schulterbreit, ohne Bank.
+// Stand: Arme hängen locker; Tiefe: Oberschenkel etwa parallel zum Boden, Brust hoch, Rücken gerade, Arme nach vorn zum Gleichgewicht.
+const SQUAT_STAND = { torso: -90, head: -86, uarm: 90, farm: 90, thigh: 88, shin: 92, foot: 0 }
+const SQUAT_DEEP = { torso: -58, head: -62, uarm: 0, farm: 0, thigh: 8, shin: 112, foot: 0 }
+
 const HOLD_PHASES = [{ d: 1.0, from: 0, to: 0 }, { d: 1.5, from: 0, to: 1 }, { d: 2.8, from: 1, to: 1, hold: true }, { d: 1.3, from: 1, to: 0 }]
 
 // --- Clean (Langhantel; Füße am Boden, Anker Zehen; Hantel = Scheibe am Handgelenk) ---
@@ -142,6 +148,11 @@ export const EXERCISE_DEMOS = Object.freeze([
     // zwei Kicks pro Durchlauf, gleichmäßig (Bewegung ohne Haltephase, die Schleife beginnt und endet in der Haltung A)
     phases: [{ d: 2.4, from: 0, to: 1, linear: true }]
   },
+  {
+    id: '3533', name_en: 'bodyweight squat', kind: 'dynamic', smooth: true, hot: ['legs'], anchor: 'toe', props: { tall: true },
+    keys: [SQUAT_STAND, SQUAT_DEEP, SQUAT_STAND],
+    phases: [{ d: 3.2, from: 0, to: 1 }]
+  },
   { id: '9023', name_en: 'flexed arm hang', hot: ['arms'], keys: [HANG, FLEXED], props: { bar: true }, phases: HOLD_PHASES },
   { id: '9024', name_en: 'wall sit', hot: ['legs'], anchor: 'toe', keys: [WALL_STAND, WALL_SIT], props: { wall: true }, phases: HOLD_PHASES },
   { id: '9025', name_en: 'crow pose', hot: ['arms'], keys: [TUCK_START, CROW], phases: HOLD_PHASES },
@@ -179,8 +190,9 @@ export const EXERCISE_DEMOS = Object.freeze([
  * Übungen, die im Katalog ein Foto/Video haben, aber bewusst durch die Strichfigur ersetzt sind, weil die Katalog-Animation falsch ist.
  * Die Demo hat in der App Vorrang vor Foto und Video (Übungsliste, Workout, Tages-Workouts).
  * - 0459 Flutter Kicks: das Katalog-Video zeigt eine Person in Bauchlage auf einer Bank, die Übung geht in Rückenlage am Boden (Jimmy 08.12.).
+ * - 3533 Bodyweight Squat: das Katalog-Video zeigt einen Split Squat mit dem hinteren Fuß auf einer Bank, die Übung ist eine beidbeinige Kniebeuge (Jimmy 08.12.).
  */
-export const MEDIA_REPLACING_DEMO_IDS = Object.freeze(['0459'])
+export const MEDIA_REPLACING_DEMO_IDS = Object.freeze(['0459', '3533'])
 
 const BY_ID = new Map(EXERCISE_DEMOS.map((d) => [d.id, d]))
 const BY_NAME = new Map(EXERCISE_DEMOS.map((d) => [d.name_en, d]))
