@@ -29,18 +29,29 @@ function trainedDayKeys(workouts) {
   return keys
 }
 
+/** Tage mit einem Ergebnis des „Workouts des Tages“ (Datum der Einträge ist schon der lokale Kalendertag 'JJJJ-MM-TT'). */
+function wodDayKeys(wodLogs) {
+  const keys = new Set()
+  for (const log of wodLogs || []) {
+    if (log && typeof log.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(log.date)) keys.add(log.date)
+  }
+  return keys
+}
+
 /**
- * @returns {Array<{ key: string, label: string, done: boolean, isToday: boolean }>} sieben Tage, Montag zuerst
+ * @param {{ wodLogs?: Array<{ date: string }> }} [options] wodLogs: Einträge des „Workouts des Tages“; sie markieren den Tag zusätzlich (zählen nicht fürs Wochenziel)
+ * @returns {Array<{ key: string, label: string, done: boolean, wod: boolean, isToday: boolean }>} sieben Tage, Montag zuerst
  */
-export function buildWeekDays({ workouts = [], now = new Date(), locale = 'de' } = {}) {
+export function buildWeekDays({ workouts = [], wodLogs = [], now = new Date(), locale = 'de' } = {}) {
   const start = startOfWeek(now)
   const todayKey = localDayKey(now)
   const trained = trainedDayKeys(workouts)
+  const wodDays = wodDayKeys(wodLogs)
   const formatter = new Intl.DateTimeFormat(locale, { weekday: 'short' })
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
     const key = localDayKey(day)
-    return { key, label: formatter.format(day).replace('.', ''), done: trained.has(key), isToday: key === todayKey }
+    return { key, label: formatter.format(day).replace('.', ''), done: trained.has(key), wod: wodDays.has(key), isToday: key === todayKey }
   })
 }
 

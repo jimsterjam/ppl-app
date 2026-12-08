@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { wodAccessState } from '../wodAccess'
+import { wodAccessState, wodLogsForAccess } from '../wodAccess'
 import { ADMIN_UIDS } from '@/config/admin'
 
 describe('wodAccessState', () => {
@@ -19,3 +19,17 @@ describe('wodAccessState', () => {
     expect(wodAccessState({ uid: admin })).toBe('enabled')
   })
 })
+
+describe('wodLogsForAccess', () => {
+  const logs = [{ date: '2025-10-28' }]
+  it('gibt die Einträge nur an freigeschaltete Konten weiter', () => {
+    expect(wodLogsForAccess('enabled', logs)).toBe(logs)
+  })
+  it('Gegenfall: gesperrt, unsichtbar oder ungültige Eingabe gibt nichts weiter', () => {
+    expect(wodLogsForAccess('locked', logs)).toEqual([])
+    expect(wodLogsForAccess('hidden', logs)).toEqual([])
+    expect(wodLogsForAccess('enabled', null)).toEqual([])
+    expect(wodLogsForAccess('enabled', undefined)).toEqual([])
+  })
+})
+

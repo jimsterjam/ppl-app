@@ -21,6 +21,7 @@
           <span class="ft-time" data-testid="wod-timer-full-time">{{ bigText }}</span>
         </div>
         <p v-if="subText" class="ft-sub">{{ subText }}</p>
+        <WodLastLine v-if="view.phase !== 'done'" class="ft-last" :wod="wod" />
 
         <div v-if="seg && seg.type === 'minute'" class="ft-now" data-testid="wod-timer-full-emom">
           <p class="ft-now-title">{{ t('wod.timer.minuteOf', { n: seg.minute, total: seg.minutes }) }}</p>
@@ -73,6 +74,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WodDetailModal from '@/components/WodDetailModal.vue'
+import WodLastLine from '@/components/WodLastLine.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'

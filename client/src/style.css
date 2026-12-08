@@ -63,6 +63,9 @@ html {
   --accent: #d7ff1f;
   --accent-strong: #f3ff82;
   --accent-contrast: #060606;
+  /* Zweite Farbe nur für „Workout des Tages“ im Wochenstreifen (Absprache Jimmy 08.12., Variante B) */
+  --wod-color: #5ec8ff;
+  --wod-contrast: #06222f;
   --accent-soft: rgba(215, 255, 31, 0.16);
   --accent-color: #d7ff1f;
   --accent-color-strong: #f3ff82;
@@ -96,6 +99,8 @@ html {
 }
 
 [data-theme="light"] {
+  --wod-color: #0a78b3;
+  --wod-contrast: #ffffff;
   --bg-outer: #f4f5f9;
   --bg-inner: #ffffff;
   --bg: #ffffff;
