@@ -25,7 +25,7 @@
         <div v-if="seg && seg.type === 'minute'" class="ft-now" data-testid="wod-timer-full-emom">
           <p class="ft-now-title">{{ t('wod.timer.minuteOf', { n: seg.minute, total: seg.minutes }) }}</p>
           <ul class="ft-list">
-            <li v-for="mv in slotMovements" :key="mv.exerciseId"><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</li>
+            <li v-for="mv in slotMovements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
           </ul>
         </div>
         <div v-else-if="seg && wod.format === 'tabata'" class="ft-now" data-testid="wod-timer-full-tabata">
@@ -37,7 +37,7 @@
         <!-- Aufgabe immer sichtbar: man trainiert mit dem Blick auf die Großansicht -->
         <section v-if="wod.format !== 'emom'" class="ft-task" :aria-label="t('wod.taskTitle')">
           <ul class="ft-list">
-            <li v-for="mv in wod.movements" :key="mv.exerciseId"><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</li>
+            <li v-for="mv in wod.movements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
           </ul>
           <p v-if="wod.ladder" class="ft-note">{{ t('wod.ladderHint', { steps: wod.ladder.join('-') }) }}</p>
         </section>
@@ -73,6 +73,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WodDetailModal from '@/components/WodDetailModal.vue'
+import WodExerciseThumb from '@/components/WodExerciseThumb.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
@@ -214,7 +215,7 @@ onBeforeUnmount(() => { unlock(); setBackgroundInert(false) })
 .ft-now-title { margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; }
 .ft-task { width: 100%; padding: 6px 14px; border-radius: 14px; background: var(--card-soft); text-align: left; }
 .ft-list { margin: 0; padding: 0; list-style: none; font-size: 1.05rem; }
-.ft-list li { padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent); }
+.ft-list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent); }
 .ft-list li:last-child { border-bottom: none; }
 .ft-list strong { color: var(--accent-text, var(--accent)); font-variant-numeric: tabular-nums; margin-right: 6px; }
 .ft-note { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); }
