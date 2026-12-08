@@ -70,8 +70,10 @@ Den vollständigen Diff (`git diff origin/main...HEAD`) lesen und beantworten:
 - Feste Absprachen und Architektur aus `CLAUDE.md`/`agents.md` eingehalten?
 - Keine Secrets, Tokens, personenbezogenen Daten in Code, Logs, PR-Text?
 
-Bei mehr als ~50 geänderten Zeilen Logik zusätzlich `/code-review` ausführen (frischer Blick)
-und echte Funde vor dem PR beheben.
+Das ist die eigene Durchsicht des Diffs. **`/code-review` und der Copilot-Review laufen erst nach
+Jimmys Abnahme** (Absprache 07.12., siehe `CLAUDE.md`, „Review erst nach Abnahme“): im PR-Text
+„Review ausstehend (nach Abnahme)“ vermerken, nichts davon vorher anfordern. Nach der Abnahme:
+`/code-review` (Stufe nach `CLAUDE.md`), echte Funde beheben, dann Copilot (höchstens zwei Runden).
 
 ### 7. Dokumentieren
 In **derselben** PR `docs/BACKLOG.md` aktualisieren:
@@ -83,8 +85,8 @@ In **derselben** PR `docs/BACKLOG.md` aktualisieren:
 
 ### 8. Commit & PR
 - Commit-Nachricht deutsch, sagt was und warum.
-- PR gegen `main` mit `.github/pull_request_template.md`. Nie mergen, nie auf `main` pushen.
-- PR beobachten (`subscribe_pr_activity`): rote CI und Review-Kommentare sind Arbeit (Regel 2.1).
+- PR gegen `main` mit `.github/pull_request_template.md`; unter Selbst-Review „ausstehend (nach Abnahme)“. Nie mergen, nie auf `main` pushen.
+- PR beobachten (`subscribe_pr_activity`): rote CI und Review-Kommentare sind Arbeit (Regel 2.1); Copilot wird dafür nicht angefordert, solange Jimmy nicht abgenommen hat.
 
 ### 9. Melden und weiter
 Kurzbericht an Jimmy (deutsch, Ergebnis zuerst):
@@ -104,6 +106,6 @@ Dann zurück zu Schritt 1 – bis eine Stopp-Bedingung greift.
 
 ## Sub-Agents
 - **Explore** (eingebaut, nur lesen): für breite Suche über viele Dateien.
-- **`/code-review`** (eingebaut): unabhängiger Blick auf den eigenen Diff (Schritt 6).
+- **`/code-review`** (eingebaut): unabhängiger Blick auf den eigenen Diff – erst nach Jimmys Abnahme (Schritt 6).
 - Keine eigenen Agenten mit Schreibrechten. Ein Sub-Agent bekommt nie eine Aufgabe, die der
   Hauptagent selbst nicht ausführen dürfte.
