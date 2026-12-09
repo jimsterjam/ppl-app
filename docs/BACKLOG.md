@@ -10,7 +10,7 @@ trägt ihre Backlog-Änderung mit; bis zum Merge steht sie nur dort).
 Kennzeichnung: **[A]** autonom erlaubt · **[F]** Freigabe von Jimmy nötig · **[P]** wartet auf Jimmy
 (Info, Entscheidung oder Handgriff außerhalb des Repos). Priorität: P1 (zuerst) bis P3.
 
-Zuletzt aktualisiert: 2026-12-08
+Zuletzt aktualisiert: 2026-12-09
 
 ---
 
@@ -146,3 +146,24 @@ Nur Produkt-/Architekturentscheidungen mit Datum. Dauerhafte Arbeitsregeln gehö
 - 2026-10-02 – #7 Stillstand-Diagnose (Pro)
 - 2026-10-01 – #6 FAQ aktualisiert, neue Einträge Ablauf/Symbole, Ziel-Abfrage 8–12/1–6
 - 2026-10-01 – #5 Push/Merge auf `main` für Claude technisch gesperrt
+
+## Review-Funde je Thema (Copilot und Selbst-Review)
+
+Gezählt ab 09.12.2026; Grundlage ist die Auswertung der gemergten PRs bis #240 (51 Copilot-Kommentare). Nach jeder
+Review-Runde die Funde hier eintragen. Ein Thema, das zum dritten Mal auftaucht, wird in
+`docs/REVIEW-CHECKLISTE.md` oder als Test nachgeschärft. Spalte „Auswertung“ = die 51 Kommentare bis #240 (grob zugeordnet).
+
+| Thema | Auswertung bis #240 | seit 09.12. |
+|---|---|---|
+| Zustände und Randfälle der Oberfläche | 9 | 0 |
+| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 2 (#241) |
+| Asynchrone Reihenfolge | 5 | 0 |
+| Randwerte, Rundung, Null | 4 | 0 |
+| Zusage im PR-Text nicht ganz eingehalten | 4 | 0 |
+| Grenzen und Limits | 4 | 0 |
+| Tests ohne Aussage | 3 | 0 |
+| Doku und Backlog | 2 | 2 (#240, #241) |
+| i18n und Plural | 2 | 1 (#241, Pfeil als Textzeichen) |
+| Barrierefreiheit | 2 | 1 (#240, Escape und Fokus) |
+
+(„seit 09.12.“ = Funde des eigenen `/code-review` vor Copilot; Copilot-Runden zu #240 bis #242 stehen noch aus.)
