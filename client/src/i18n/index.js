@@ -2000,6 +2000,7 @@ export const messages = {
         rowRunning: 'Läuft · {time}',
         rowPaused: 'Pausiert · {time}',
         rowDone: 'Fertig · Ergebnis eintragen',
+        blocksWorkout: 'Dein Workout des Tages läuft noch. Beende es zuerst, dann kannst du ein Workout starten.',
         alarmTitle: 'Workout beendet',
         alarmBody: 'Dein Workout des Tages ist zu Ende.',
         alarmStop: 'Stopp'
@@ -4011,6 +4012,7 @@ export const messages = {
         rowRunning: 'Running · {time}',
         rowPaused: 'Paused · {time}',
         rowDone: 'Done · enter result',
+        blocksWorkout: 'Your workout of the day is still running. Finish it first, then you can start a workout.',
         alarmTitle: 'Workout finished',
         alarmBody: 'Your workout of the day is over.',
         alarmStop: 'Stop'

@@ -102,6 +102,7 @@ finden sollen und was daran geändert wurde. Regel in `CLAUDE.md` (Cloud-Session
 
 Nur Produkt-/Architekturentscheidungen mit Datum. Dauerhafte Arbeitsregeln gehören in `CLAUDE.md`.
 
+- 2026-12-09 – Workout des Tages (F21): Solange der Timer des Workouts des Tages läuft (auch pausiert oder im Vorlauf), startet kein neues Workout; stattdessen kommt ein Hinweis („Dein Workout des Tages läuft noch. Beende es zuerst …“). Grund: beide Timer teilen sich Wecker und Mitteilung. Nach „Fertig“ (Ergebnis steht noch aus) ist ein Start wieder möglich. Ein WOD ans Workout anhängen (Finisher) bewusst nicht gebaut: beides läuft getrennt und steht getrennt in den Stats (Jimmy).
 - 2026-11-14 – Fragen nach dem Training (Absprache Jimmy, Details in F16): keine festen Fragen, sondern nur dort, wo die Antwort das Feedback verändert (Absicht bei Auffälligem, „letzter Satz“ vor einer Steigerung, Vergleich bei knapp schwächeren Zahlen). Schwelle 5 % bzw. ein kleiner Gewichtsschritt (je nachdem was größer ist): bis dahin Vergleichsfrage C, darüber Absichtsfrage A. Gesundheitsfragen bewusst nicht. Standard für alle an. Die Antworten steuern später auch den Hinweis-Kasten über den Sätzen.
 - 2026-11-14 – Fragen-Texte freigegeben (Jimmy): B „Anstrengend, aber noch Luft“, C „Ungefähr gleich“, „Am Limit“ bleibt. Etappe 1 (Server) umgesetzt in PR #189.
 - 2026-11-15 – F16 Etappen 2 (Erkennung, #192) und 3 (App, #193) gemergt. Einwilligung auf Textversion 2 (Jimmy). Etappe 4 und 5 bewusst zurückgestellt, bis Jimmy die App auf dem iPhone getestet hat.

@@ -4,6 +4,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { useFirebaseAuth, isEffectivelyEmailVerified } from '@/utils/firebaseAuth'
 import { logger } from '@/utils/logger'
 import { isOnline } from '@/utils/offlineStorage'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { WORKOUT_START_ROUTES } from '@/utils/wodStartGuard'
 
 const WelcomeView = () => import('../views/WelcomeView.vue')
 const GetTheAppView = () => import('../views/GetTheAppView.vue')
@@ -138,6 +140,17 @@ router.beforeEach((to, from, next) => {
     return next({ name: 'get-the-app' })
   }
   next()
+})
+
+// Läuft das Workout des Tages, startet kein neues Workout (Absprache Jimmy 09.12.): Hinweis statt Navigation.
+// Ein Entwurf wird über 'workout-detail' fortgesetzt und bleibt davon unberührt.
+router.beforeEach((to, from) => {
+  if (!WORKOUT_START_ROUTES.includes(to.name)) return true
+  let blocked = false
+  try { blocked = useWodTimerStore().noteBlockedWorkoutStart() } catch { blocked = false }
+  if (!blocked) return true
+  // Direkter Einstieg (App-Start auf dieser Adresse): zurück zum Start-Tab statt leerer Seite
+  return from?.name ? false : { name: 'dashboard' }
 })
 
 // Einfache Auth-Guards

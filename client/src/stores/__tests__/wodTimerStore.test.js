@@ -246,4 +246,30 @@ describe('wodTimerStore', () => {
     await settle()
     expect(order).toEqual(['cancel-done', 'schedule'])
   })
+
+  it('Sperre für neue Workouts: nur solange der Timer dieses Kontos läuft (auch im Vorlauf und pausiert), nicht danach', () => {
+    expect(store.blocksWorkoutStart).toBe(false) // Leerlauf
+    expect(store.noteBlockedWorkoutStart()).toBe(false)
+    expect(store.startBlockedTick).toBe(0)
+    store.start('wod-03', 15 * 60, T0)
+    expect(store.blocksWorkoutStart).toBe(true) // Vorlauf
+    store.pause(T0 + 60_000)
+    expect(store.blocksWorkoutStart).toBe(true) // pausiert
+    expect(store.noteBlockedWorkoutStart()).toBe(true)
+    expect(store.startBlockedTick).toBe(1)
+    store.resume(T0 + 90_000)
+    store.finish(T0 + 5 * 60_000)
+    expect(store.status).toBe('done')
+    expect(store.blocksWorkoutStart).toBe(false) // Gegenfall: fertig, Ergebnis steht noch aus – kein Wecker mehr offen
+    expect(store.noteBlockedWorkoutStart()).toBe(false)
+    expect(store.startBlockedTick).toBe(1)
+  })
+
+  it('Gegenfall: ein Timer eines anderen Kontos sperrt nicht', () => {
+    store.start('wod-03', 15 * 60, T0)
+    setActiveUid('uid-b')
+    expect(store.blocksWorkoutStart).toBe(false)
+    expect(store.noteBlockedWorkoutStart()).toBe(false)
+  })
 })
+
