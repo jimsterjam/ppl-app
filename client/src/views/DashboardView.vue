@@ -284,9 +284,7 @@ import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useUserStore } from "../stores/userStore";
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useSubscriptionStore } from '@/stores/subscriptionStore'
-import { useWodStore } from '@/stores/wodStore'
-import { wodAccessState, wodLogsForAccess } from '@/utils/wodAccess'
+import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { useRestTimerStore } from '@/stores/restTimerStore'
 import { useWarmupTimerStore } from '@/stores/warmupTimerStore'
@@ -343,12 +341,8 @@ const router = useRouter()
 const toast = useToastStore()
 const { getIdToken, onAuthStateChanged, getCurrentUser } = useFirebaseAuth()
 const authStore = useAuthStore()
-// „Workout des Tages“ im Wochenstreifen: nur für freigeschaltete Konten; die Einträge laden wir hier selbst, weil die WOD-Zeile nicht immer sichtbar ist
-const wodStore = useWodStore()
-const subscriptionStore = useSubscriptionStore()
-const wodAccess = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscriptionStore.isPremium }))
-const weekWodLogs = computed(() => wodLogsForAccess(wodAccess.value, wodStore.logs))
-watch(wodAccess, (state) => { if (state === 'enabled') wodStore.refresh().catch(() => {}) }, { immediate: true })
+// „Workout des Tages“ im Wochenstreifen (nur freigeschaltete Konten, siehe composables/useWeekWodLogs.js)
+const { weekWodLogs } = useWeekWodLogs()
 const sessionStopwatchStore = useSessionStopwatchStore()
 const restTimerStore = useRestTimerStore()
 const warmupTimerStore = useWarmupTimerStore()

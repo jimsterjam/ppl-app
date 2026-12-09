@@ -32,4 +32,3 @@ describe('wodLogsForAccess', () => {
     expect(wodLogsForAccess('enabled', undefined)).toEqual([])
   })
 })
-

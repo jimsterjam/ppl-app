@@ -5,13 +5,20 @@ import { mount, flushPromises } from '@vue/test-utils'
 const api = vi.hoisted(() => ({ listWodLogs: vi.fn(), saveWodLog: vi.fn(), deleteWodLog: vi.fn() }))
 vi.mock('@/api/wodLogs', () => api)
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token-1') }))
+vi.mock('@/utils/timerAudio', () => ({ emitTimerSignal: vi.fn(), ensureAudioUnlocked: vi.fn() }))
+vi.mock('@/utils/restEndSignal', () => ({ scheduleRestEndSignal: vi.fn().mockResolvedValue('alarm'), cancelRestEndSignal: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/utils/keepAwakeGuard', () => ({ acquireKeepAwake: vi.fn().mockResolvedValue(undefined), releaseKeepAwake: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/stores/timerStore', () => ({ useTimerStore: () => ({ config: { countdownSoundType: 'box-gong' } }) }))
+vi.mock('@/stores/restTimerStore', () => ({ useRestTimerStore: () => ({ soundId: 'default', isRunning: false }) }))
 
 import WeekStrip from '../WeekStrip.vue'
 import WodStatsSection from '../WodStatsSection.vue'
 import WodLastLine from '../WodLastLine.vue'
+import WodTimerFullscreen from '../WodTimerFullscreen.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { localDateString } from '@/utils/wodLogs'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
 
@@ -37,10 +44,7 @@ beforeEach(() => {
 })
 
 describe('WeekStrip: Workout des Tages (Variante B)', () => {
-  const todayKey = localDayKeyOf(new Date())
-  function localDayKeyOf(d) { return localDateString(d) }
   const mountStrip = (props) => mount(WeekStrip, { ...mountOptions(makeEnv()), props: { caption: 'x', ...props } })
-  const dayEl = (w, key) => w.findAll('.week-day').find((el) => el.attributes('data-key') === key)
 
   it('Tag nur mit Workout des Tages: zweite Farbe mit Blitz; Tag mit beidem: zweigeteilt mit Haken; Workout allein: Haken wie bisher', () => {
     // Montag dieser Woche = Workout, Dienstag = nur WOD, Mittwoch = beides (die Tage kommen aus buildWeekDays, nicht aus dem Datum von heute)
@@ -60,7 +64,6 @@ describe('WeekStrip: Workout des Tages (Variante B)', () => {
     expect(cells[1].attributes('aria-label')).toBe(`${cells[1].find('.week-label').text()}: Workout des Tages`)
     expect(cells[2].attributes('aria-label')).toContain('Workout und Workout des Tages')
     expect(cells[3].attributes('aria-label')).toBe(cells[3].find('.week-label').text())
-    expect(todayKey).toBeTruthy()
   })
 
   it('Gegenfall: ohne WOD-Einträge sieht der Streifen aus wie bisher', () => {
@@ -137,7 +140,7 @@ describe('Stats-Abschnitt „Workouts des Tages“', () => {
     const rows = w.findAll('[data-testid="wod-stats-row"]')
     expect(rows[0].text()).toContain('erledigt')
     expect(rows[0].text()).not.toContain('Bestzeit')
-    expect(rows[1].text()).toContain('Bestzeit 11:40')
+    expect(rows[1].text()).toContain('11:40')
   })
 })
 
@@ -171,5 +174,37 @@ describe('„Letztes Mal“ beim laufenden Timer', () => {
     expect(tid(mountLast(env, 'wod-03'), 'wod-timer-last').exists()).toBe(false)
     seed(env, [])
     expect(tid(mountLast(env, 'wod-03'), 'wod-timer-last').exists()).toBe(false)
+  })
+})
+
+describe('Stats-Abschnitt: Bestwert steht nur, wenn er vom Ergebnis der Zeile abweicht', () => {
+  it('die schnellste Zeit zeigt keinen zweiten „Bestzeit“-Text, die langsamere schon', async () => {
+    const env = makeEnv()
+    seed(env, [log('wod-03', ymd(0), { timeSeconds: 700 }), log('wod-03', ymd(-1), { timeSeconds: 754 })])
+    const w = mount(WodStatsSection, mountOptions(env))
+    await flushPromises()
+    const rows = w.findAll('[data-testid="wod-stats-row"]')
+    expect(rows[0].text()).toContain('11:40')
+    expect(rows[0].text()).not.toContain('Bestzeit')
+    expect(rows[1].text()).toContain('Bestzeit 11:40')
+  })
+})
+
+describe('Großansicht: „Letztes Mal“ erst, wenn die Zeit läuft (wie im Fenster)', () => {
+  it('nicht im Vorlauf, ja bei laufender Zeit', async () => {
+    const env = makeEnv()
+    const store = seed(env, [log('wod-03', ymd(-1), { timeSeconds: 754 })])
+    expect(store.loaded).toBe(true)
+    const timer = useWodTimerStore()
+    timer.clear()
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    timer.start('wod-03', 900)
+    await flushPromises()
+    expect(tid(full, 'wod-timer-last').exists()).toBe(false) // Vorlauf
+    timer.startedAt -= 15_000
+    timer.tick()
+    await flushPromises()
+    expect(tid(full, 'wod-timer-last').text()).toBe('Letztes Mal: 12:34')
+    timer.clearMemory()
   })
 })

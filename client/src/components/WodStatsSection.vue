@@ -61,9 +61,11 @@ const recent = computed(() => sortLogsNewestFirst(store.logs)
   .map((log) => {
     const wod = wodById.get(log.wodId)
     const best = bestById.value.get(wod.id)
-    const hasResult = wod.resultType === 'time' ? Number.isFinite(log.timeSeconds) : Number.isFinite(log.rounds)
+    const own = wod.resultType === 'time' ? log.timeSeconds : log.rounds
+    const hasResult = Number.isFinite(own)
     let bestText = ''
-    if (best !== null && best !== undefined && hasResult) {
+    // Bestwert nur, wenn er sich vom Ergebnis dieser Zeile unterscheidet (sonst steht dieselbe Zahl doppelt da)
+    if (best !== null && best !== undefined && hasResult && best !== own) {
       bestText = wod.resultType === 'time' ? t('wod.bestTime', { time: formatWodTime(best) }) : t('wod.bestRounds', { n: best })
     }
     return {

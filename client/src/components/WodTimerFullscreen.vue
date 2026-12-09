@@ -21,7 +21,7 @@
           <span class="ft-time" data-testid="wod-timer-full-time">{{ bigText }}</span>
         </div>
         <p v-if="subText" class="ft-sub">{{ subText }}</p>
-        <WodLastLine v-if="view.phase !== 'done'" class="ft-last" :wod="wod" />
+        <WodLastLine v-if="view.phase === 'running' || view.phase === 'paused'" :wod="wod" />
 
         <div v-if="seg && seg.type === 'minute'" class="ft-now" data-testid="wod-timer-full-emom">
           <p class="ft-now-title">{{ t('wod.timer.minuteOf', { n: seg.minute, total: seg.minutes }) }}</p>
