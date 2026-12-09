@@ -85,3 +85,30 @@ describe('Wochenserie', () => {
     expect(countWeekStreak({ workouts: [...workouts, { date: at(2026, 1, 6) }], goal: 2, now: jan })).toBe(2)
   })
 })
+
+describe('Wochenstreifen: Workout des Tages (Absprache Jimmy 08.12.)', () => {
+  const key = (days, k) => days.find((d) => d.key === k)
+
+  it('Tag nur mit Workout des Tages: wod, nicht done; Tag mit beidem: beides; Tag mit Workout: wie bisher', () => {
+    const days = buildWeekDays({
+      workouts: [{ date: at(2025, 10, 27) }, { date: at(2025, 10, 29) }],
+      wodLogs: [{ date: '2025-10-28' }, { date: '2025-10-29' }],
+      now
+    })
+    expect(key(days, '2025-10-27')).toMatchObject({ done: true, wod: false })
+    expect(key(days, '2025-10-28')).toMatchObject({ done: false, wod: true })
+    expect(key(days, '2025-10-29')).toMatchObject({ done: true, wod: true })
+    expect(key(days, '2025-10-30')).toMatchObject({ done: false, wod: false })
+  })
+
+  it('Gegenfall: ohne wodLogs nie eine WOD-Markierung', () => {
+    expect(buildWeekDays({ workouts: [{ date: at(2025, 10, 28) }], now }).some((d) => d.wod)).toBe(false)
+    expect(buildWeekDays({ wodLogs: null, now }).some((d) => d.wod)).toBe(false)
+  })
+
+  it('Gegenfall: Einträge aus anderen Wochen, ohne oder mit ungültigem Datum markieren nichts', () => {
+    const days = buildWeekDays({ wodLogs: [{ date: '2025-10-26' }, { date: '2025-11-03' }, { date: '' }, { date: null }, {}, null, { date: '28.10.2025' }], now })
+    expect(days.some((d) => d.wod)).toBe(false)
+  })
+
+})

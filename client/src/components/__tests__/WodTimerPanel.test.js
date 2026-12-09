@@ -16,6 +16,7 @@ import WodDetailModal from '../WodDetailModal.vue'
 import WodDailyRow from '../WodDailyRow.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
 import { getWodById } from '@/data/wods'
+import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
 
@@ -243,5 +244,27 @@ describe('WodTimerPanel (Timer im Workout-Fenster)', () => {
     await tid(w, 'wod-timer-start').trigger('click')
     expect(tid(w, 'wod-timer-prep').attributes('role')).toBe('timer')
     expect(tid(w, 'wod-timer-prep').attributes('aria-live')).toBe('off')
+  })
+
+  it('„Letztes Mal“ steht beim laufenden Timer unter der Zeit, nicht davor und nicht für ein anderes Workout', async () => {
+    const store = useWodStore()
+    store.serverLogs = [{ clientId: 'wl_a', wodId: 'wod-03', date: '2026-12-06', timeSeconds: 754, createdAt: '2026-12-06T10:00:00.000Z' }]
+    store.recompute()
+    store.loaded = true
+    store.hydrated = true
+    store.lastRefreshAt = Date.now() // frisch geladen: das Einbinden der Zeile startet keinen neuen Abruf
+    const idle = await panel('wod-03')
+    expect(tid(idle, 'wod-timer-last').exists()).toBe(false) // Gegenfall: vor dem Start keine Zeile (dort stehen die Voreinstellungen)
+    timer.start('wod-03', 900)
+    vi.setSystemTime(T0 + 20 * 1000) // Vorlauf (10 s) vorbei
+    timer.tick()
+    const running = await panel('wod-03')
+    expect(tid(running, 'wod-timer-last').text()).toBe('Letztes Mal: 12:34')
+    timer.clear()
+    timer.start('wod-01', 720)
+    vi.setSystemTime(T0 + 60 * 1000)
+    timer.tick()
+    const other = await panel('wod-01')
+    expect(tid(other, 'wod-timer-last').exists()).toBe(false) // wod-01 hat keinen früheren Eintrag
   })
 })

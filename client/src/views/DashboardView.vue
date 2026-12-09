@@ -16,7 +16,7 @@
 
     <main class="dashboard-content" :class="{ 'has-draft': hasDraft }">
       <CoachMarks :marks="coachMarks" :active="coachActive" />
-      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :caption="weeklyProgressLabel" :streak="weekStreak" />
+      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" :streak="weekStreak" />
 
       <SessionStopwatch v-if="showStopwatchCard" @session-time="onSessionTime" />
 
@@ -284,6 +284,7 @@ import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useUserStore } from "../stores/userStore";
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { useRestTimerStore } from '@/stores/restTimerStore'
 import { useWarmupTimerStore } from '@/stores/warmupTimerStore'
@@ -340,6 +341,8 @@ const router = useRouter()
 const toast = useToastStore()
 const { getIdToken, onAuthStateChanged, getCurrentUser } = useFirebaseAuth()
 const authStore = useAuthStore()
+// „Workout des Tages“ im Wochenstreifen (nur freigeschaltete Konten, siehe composables/useWeekWodLogs.js)
+const { weekWodLogs } = useWeekWodLogs()
 const sessionStopwatchStore = useSessionStopwatchStore()
 const restTimerStore = useRestTimerStore()
 const warmupTimerStore = useWarmupTimerStore()

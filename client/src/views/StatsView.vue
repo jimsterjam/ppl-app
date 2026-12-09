@@ -16,6 +16,8 @@
         <RecentWorkouts :workouts="recentWorkoutsSource" :show-view-all="false" @delete="handleDeleteRecentWorkout" />
       </section>
 
+      <WodStatsSection class="section" />
+
       <section class="section">
         <MonthlyReportsSection />
       </section>
@@ -207,6 +209,7 @@ import UpgradeModal from '@/components/UpgradeModal.vue'
 import RecentWorkouts from '@/components/RecentWorkouts.vue'
 import AIFeedbackHistory from '@/components/AIFeedbackHistory.vue'
 import MonthlyReportsSection from '@/components/MonthlyReportsSection.vue'
+import WodStatsSection from '@/components/WodStatsSection.vue'
 import ProgressThreeMonthsSection from '@/components/stats/ProgressThreeMonthsSection.vue'
 import WorkoutComparisonSection from '@/components/stats/WorkoutComparisonSection.vue'
 import PostWorkoutSummary from '@/components/PostWorkoutSummary.vue'

@@ -14,3 +14,8 @@ export function wodAccessState({ uid = '', isPremium = false, mode = WOD_ACCESS_
   if (mode === 'premium') return isPremium ? 'enabled' : 'locked'
   return isAdminUid(uid) ? 'enabled' : 'hidden'
 }
+
+/** Einträge nur für freigeschaltete Konten weitergeben (z. B. für Wochenstreifen und Stats); sonst nichts anzeigen. */
+export function wodLogsForAccess(state, logs) {
+  return state === 'enabled' && Array.isArray(logs) ? logs : []
+}
