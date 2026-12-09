@@ -252,9 +252,6 @@ function openHistory() {
 .wod-explain { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
 .wod-task { display: grid; gap: 8px; }
 .wod-cards { margin: 0; padding: 0; list-style: none; }
-.wod-list { margin: 0; padding: 0; list-style: none; }
-.wod-list li { display: flex; gap: 10px; padding: 9px 0; font-size: 0.98rem; border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent); }
-.wod-list li:last-child { border-bottom: none; }
 .wod-amount { flex: 0 0 3.4em; color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-slot-title { margin: 6px 0 0; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .wod-note-line { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); line-height: 1.4; }

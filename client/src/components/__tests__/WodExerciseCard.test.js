@@ -17,6 +17,8 @@ vi.mock('@/utils/assetResolver', async (importOriginal) => ({ ...(await importOr
 import WodExerciseCard from '../WodExerciseCard.vue'
 import WodDetailModal from '../WodDetailModal.vue'
 import WodTimerFullscreen from '../WodTimerFullscreen.vue'
+import WodExerciseThumb from '../WodExerciseThumb.vue'
+import ExerciseMediaOverlay from '../ExerciseMediaOverlay.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
 import { getWodById } from '@/data/wods'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
@@ -28,9 +30,8 @@ let env
 async function mountCard(exerciseId, { lang = 'de', amount = '8×', label = 'Burpee' } = {}) {
   env = makeEnv({ lang })
   const w = mount(WodExerciseCard, { ...mountOptions(env), props: { movement: { exerciseId, exercise: label.toLowerCase() }, amount, label } })
-  // Katalog wird asynchron geladen
-  await vi.waitFor(() => expect(w.find('[data-testid="wod-ex-desc"]').exists() || w.text().length > 0).toBe(true))
-  await flushPromises()
+  // Katalog wird asynchron geladen: erst wenn der Platzhalter fürs Bild verschwunden ist (auch bei unbekannter Übung), stehen die Ergebnisse fest
+  await vi.waitFor(() => expect(w.find('[data-testid="wod-ex-thumb-loading"]').exists()).toBe(false))
   await flushPromises()
   return w
 }
@@ -138,6 +139,86 @@ describe('Übungen im Fenster und in der Großansicht des Timers', () => {
     await flushPromises()
     expect(tid(full, 'exercise-media').exists()).toBe(true)
     expect(timer.status).toBe('active') // Gegenfall: die Animation beendet den Timer nicht
+    timer.clearMemory()
+  })
+})
+
+describe('Animation der Übung (Overlay): Tastatur, Platzhalter, Wechsel der Minute', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    __resetUserScopedStorageForTests()
+    setActiveUid(ADMIN_UID)
+    api.listWodLogs.mockReset().mockResolvedValue({ status: 'ok', data: [] })
+    document.body.innerHTML = ''
+  })
+  const sample = { id: '9999', _id: 'ex_9999', name_en: 'sample', thumbnailStaticUrl: '/exercises/static/180/9999.jpg' }
+
+  it('Escape schließt nur die Animation und stoppt das Ereignis (das Fenster darunter bleibt offen); Fokus kommt zurück', async () => {
+    const opener = document.createElement('button')
+    document.body.appendChild(opener)
+    opener.focus()
+    const w = mount(ExerciseMediaOverlay, { props: { exercise: sample, title: 'Sample' }, attachTo: document.body, global: { plugins: [makeEnv().i18n], stubs: { teleport: true } } })
+    await flushPromises()
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('exercise-media-close') // Fokus im Fenster
+    const outer = vi.fn()
+    window.addEventListener('keydown', outer) // wie das Fenster darunter (AppModal hört am window zu)
+    await tid(w, 'exercise-media').trigger('keydown', { key: 'Escape' })
+    expect(w.emitted('close')).toHaveLength(1)
+    expect(outer).not.toHaveBeenCalled() // Gegenfall: Escape erreicht das darunterliegende Fenster nicht
+    window.removeEventListener('keydown', outer)
+    w.unmount()
+    expect(document.activeElement).toBe(opener) // Fokus zurück auf den Auslöser
+  })
+
+  it('Gegenfall: eine andere Taste schließt nichts', async () => {
+    const w = mount(ExerciseMediaOverlay, { props: { exercise: sample, title: 'Sample' }, global: { plugins: [makeEnv().i18n], stubs: { teleport: true } } })
+    await flushPromises()
+    await tid(w, 'exercise-media').trigger('keydown', { key: 'a' })
+    expect(w.emitted('close')).toBeUndefined()
+  })
+
+  it('nur Video vorhanden und nicht ladbar: Platzhalter statt leerem Bild oder erneutem Video', async () => {
+    const onlyVideo = { id: '9998', _id: 'ex_9998', name_en: 'only video', mediaUrl: '/clip.mp4' }
+    const w = mount(ExerciseMediaOverlay, { props: { exercise: onlyVideo, title: 'Only video' }, global: { plugins: [makeEnv().i18n], stubs: { teleport: true } } })
+    await flushPromises()
+    const video = w.find('video')
+    if (video.exists()) await video.trigger('error')
+    await flushPromises()
+    expect(w.find('video').exists()).toBe(false)
+    expect(w.find('img').attributes('src')).toBe('/exercises/play.svg')
+  })
+
+  it('Bildchen mit „external“ meldet nur „open“ und mountet selbst keine Animation', async () => {
+    const env = makeEnv()
+    const w = mount(WodExerciseThumb, { ...mountOptions(env), props: { exerciseId: '1160', name: 'Burpee', external: true } })
+    await vi.waitFor(() => expect(tid(w, 'wod-ex-thumb').exists()).toBe(true))
+    await tid(w, 'wod-ex-thumb').trigger('click')
+    expect(w.emitted('open')).toHaveLength(1)
+    expect(w.emitted('open')[0][0].name).toBe('Burpee')
+    expect(tid(w, 'exercise-media').exists()).toBe(false)
+  })
+
+  it('EMOM: die Animation bleibt offen, wenn die nächste Minute andere Übungen zeigt', async () => {
+    const env = makeEnv()
+    const timer = useWodTimerStore()
+    timer.clear()
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    timer.start('wod-02', 720)
+    timer.startedAt -= 15_000 // Vorlauf (10 s) vorbei: Minute 1 läuft
+    timer.tick()
+    await vi.waitFor(() => expect(full.findAll('[data-testid="wod-ex-thumb"]').length).toBeGreaterThan(0))
+    await full.findAll('[data-testid="wod-ex-thumb"]')[0].trigger('click')
+    await flushPromises()
+    expect(tid(full, 'exercise-media').exists()).toBe(true)
+    const before = full.find('[data-testid="wod-timer-full-emom"]').text()
+    timer.startedAt -= 70_000 // eine Minute weiter
+    timer.tick()
+    await flushPromises()
+    expect(full.find('[data-testid="wod-timer-full-emom"]').text()).not.toBe(before) // die Minute hat gewechselt
+    expect(tid(full, 'exercise-media').exists()).toBe(true) // Gegenfall zum Fehler: die Animation schließt sich nicht von allein
+    timer.minimize()
+    await flushPromises()
+    expect(tid(full, 'exercise-media').exists()).toBe(false) // beim Minimieren der Großansicht schließt sie mit
     timer.clearMemory()
   })
 })

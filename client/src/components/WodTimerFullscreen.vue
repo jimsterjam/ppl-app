@@ -25,7 +25,7 @@
         <div v-if="seg && seg.type === 'minute'" class="ft-now" data-testid="wod-timer-full-emom">
           <p class="ft-now-title">{{ t('wod.timer.minuteOf', { n: seg.minute, total: seg.minutes }) }}</p>
           <ul class="ft-list">
-            <li v-for="mv in slotMovements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
+            <li v-for="mv in slotMovements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" external @open="openMedia" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
           </ul>
         </div>
         <div v-else-if="seg && wod.format === 'tabata'" class="ft-now" data-testid="wod-timer-full-tabata">
@@ -37,11 +37,13 @@
         <!-- Aufgabe immer sichtbar: man trainiert mit dem Blick auf die Großansicht -->
         <section v-if="wod.format !== 'emom'" class="ft-task" :aria-label="t('wod.taskTitle')">
           <ul class="ft-list">
-            <li v-for="mv in wod.movements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
+            <li v-for="mv in wod.movements" :key="mv.exerciseId"><WodExerciseThumb :exercise-id="mv.exerciseId" :name="exLabel(mv)" size="sm" external @open="openMedia" /><span><strong>{{ amount(mv) }}</strong> {{ exLabel(mv) }}</span></li>
           </ul>
           <p v-if="wod.ladder" class="ft-note">{{ t('wod.ladderHint', { steps: wod.ladder.join('-') }) }}</p>
         </section>
       </div>
+
+      <ExerciseMediaOverlay v-if="media" :exercise="media.exercise" :title="media.name" @close="media = null" />
 
       <div v-if="askEnd" class="ft-confirm" role="alertdialog" :aria-label="t('wod.timer.endConfirm')" data-testid="wod-timer-full-confirm">
         <p>{{ t('wod.timer.endConfirm') }}</p>
@@ -73,6 +75,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import WodDetailModal from '@/components/WodDetailModal.vue'
+import ExerciseMediaOverlay from '@/components/ExerciseMediaOverlay.vue'
 import WodExerciseThumb from '@/components/WodExerciseThumb.vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
@@ -91,6 +94,9 @@ const { lock, unlock } = useScrollLock()
 // Umfang des Fortschrittsrings (r = 46 im viewBox 0..100), wie beim Pausentimer
 const RING_LENGTH = 2 * Math.PI * 46
 const askEnd = ref(false)
+// Animation einer Übung (Tippen aufs Bildchen): hier gehalten statt im Bildchen, weil die Übungen mit der Minute wechseln können (EMOM)
+const media = ref(null)
+function openMedia(payload) { if (payload?.exercise) media.value = payload }
 const minimizeBtn = ref(null)
 const showDetail = ref(false)
 
@@ -174,6 +180,7 @@ watch(visible, (open) => {
     unlock()
     setBackgroundInert(false)
     askEnd.value = false
+    media.value = null
     const target = returnFocusTo
     returnFocusTo = null
     if (target && typeof document !== 'undefined' && document.contains(target)) nextTick(() => target.focus?.())
