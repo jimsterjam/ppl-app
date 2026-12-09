@@ -138,24 +138,29 @@ die lokale Cowork-Sandbox. In Cloud-Sessions gilt stattdessen:
   `main` und GitHub-Dateiänderungen direkt auf `main`).
 - **Vor dem PR:** `bash scripts/check-all.sh` (Client-Änderung: `--build`), deckt Server-, Client-,
   i18n-, Lint- und Website-Prüfungen ab. Ergebnis in die PR-Beschreibung.
-- **Selbst-Review vor dem PR:** erst committen (neue Dateien sind sonst nicht im Blick), dann den
-  eigenen Diff mit frischem Kontext prüfen – `/code-review` (oder ein Sub-Agent ohne Vorwissen),
-  bei Auth, Konto-Speicher, Offline-Sync oder Nutzereingaben zusätzlich `/security-review`.
-  **Stufe „hoch“**, sobald iOS/Capacitor-Plugins, Konto-Speicher, Fenster/Scrollen, Offline-Sync,
-  Auth oder Mitteilungen betroffen sind; sonst mindestens „mittel“. Echte Funde vor dem PR beheben;
-  Zahl der Funde und was behoben ist, steht in der PR-Beschreibung.
+- **Review erst nach Abnahme (Absprache 07.12.):** Selbst-Review und Copilot-Review laufen erst, wenn
+  Jimmy das Ergebnis abgenommen hat (Test auf dem iPhone, „entspricht den Erwartungen“). Vorher gilt:
+  `bash scripts/check-all.sh`, PR öffnen und in der Beschreibung „Review ausstehend (nach Abnahme)“
+  vermerken; keinen Copilot-Review anfordern, kein `/code-review` ausführen. Änderungswünsche vor der
+  Abnahme setze ich um, ohne Review dazwischen. Nach der Abnahme:
+  - **Selbst-Review:** Stand committen (neue Dateien sind sonst nicht im Blick), dann den eigenen Diff mit
+    frischem Kontext prüfen – `/code-review` (oder ein Sub-Agent ohne Vorwissen), bei Auth,
+    Konto-Speicher, Offline-Sync oder Nutzereingaben zusätzlich `/security-review`. **Stufe „hoch“**,
+    sobald iOS/Capacitor-Plugins, Konto-Speicher, Fenster/Scrollen, Offline-Sync, Auth oder
+    Mitteilungen/Wecker betroffen sind; sonst mindestens „mittel“. Echte Funde beheben; Zahl der Funde
+    und was behoben ist, steht in der PR-Beschreibung.
+  - **Copilot-Review:** danach anfordern (GitHub-MCP-Werkzeug `request_copilot_review` der
+    Cloud-Session bzw. `gh api … requested_reviewers`; fehlt beides, Jimmy bitten, ihn in GitHub
+    anzufordern), Ergebnis abwarten (nicht mit `sleep` pollen: PR-Ereignisse abonnieren bzw. eine
+    Rückmeldung planen, soweit die Session das anbietet) und die Funde abarbeiten – höchstens zwei
+    Runden (siehe „Review-Funde“). Erst danach Jimmy den PR als fertig zum Merge melden, mit Zahl der
+    Runden und Funde. Findet Copilot nach zwei Runden noch etwas, Jimmy den Stand zeigen statt weiter
+    zu flicken.
 - **Tests gegen die Gegenannahme:** zu jeder Freigabe, Ausnahme oder Sonderregel ein Test für den
   Fall, der NICHT freigegeben sein darf (z. B. Liste im Hintergrund, anderes Konto, Ende einer Liste).
   Plattformverhalten realistisch nachbilden statt als normales Objekt: Capacitor-Plugins mit dem
   iOS-Proxy-Mock (`capacitorPluginThenable.test.js`), Größen/Layout im echten Browser (happy-dom
   rechnet kein Layout). Bei Bugfixes zeigen, dass der Test vor dem Fix fehlschlägt.
-- **Copilot-Review vor der Meldung an Jimmy:** nach dem Erstellen des PRs den Copilot-Review
-  anfordern (GitHub-MCP-Werkzeug `request_copilot_review` der Cloud-Session; fehlt es, Jimmy bitten,
-  ihn in GitHub anzufordern), Ergebnis abwarten (nicht mit `sleep` pollen: PR-Ereignisse abonnieren
-  bzw. eine Rückmeldung planen, soweit die Session das anbietet) und die Funde abarbeiten.
-  Erst wenn Copilot nichts Blockierendes mehr findet (höchstens zwei Runden, siehe unten), Jimmy den
-  PR als fertig melden – mit Zahl der Copilot-Runden und -Funde. Findet Copilot nach zwei Runden
-  noch etwas, Jimmy den Stand zeigen statt weiter zu flicken.
 - **Vor jedem Push auf einen PR-Branch prüfen, ob der PR noch offen ist** – maßgeblich ist der
   PR-Status in GitHub (`pull_request_read` → `state`/`merged`), nicht Git allein: nach einem
   Squash-Merge ist der Branch kein Vorfahre von `main` (`git merge-base --is-ancestor` erkennt das
@@ -165,7 +170,7 @@ die lokale Cowork-Sandbox. In Cloud-Sessions gilt stattdessen:
   „Risiko" und „Wie zurücknehmen".
 - **Review-Funde** (Copilot, Jimmy): jeden beantworten – beheben oder mit Begründung ablehnen.
   Kommt dieselbe Fehlerart wieder, an der Ursache beheben: Test, Lint-Regel, `CLAUDE.md` oder die
-  Review-Regeln in `.github/copilot-instructions.md`. **Höchstens zwei Review-Runden** pro PR; danach
+  Review-Regeln in `.github/copilot-instructions.md`. **Höchstens zwei Review-Runden** pro PR (gezählt ab der Abnahme); danach
   anhalten, Jimmy den Stand zeigen und den Ansatz überdenken statt weiter einzeln zu flicken.
 - **Bug in Produktion:** bekommt einen Regressionstest, der vor dem Fix fehlschlägt, und in
   `docs/BACKLOG.md` (Abschnitt „Fehler aus Produktion") eine Zeile, welche Prüfung ihn hätte finden sollen (Test, Lint, Review-Regel,

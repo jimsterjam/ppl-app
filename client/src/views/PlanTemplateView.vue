@@ -38,7 +38,8 @@
         </div>
         <ul class="exercise-list">
           <li v-for="item in day.exercises" :key="item.exerciseId" class="exercise-row">
-            <img :src="thumbOf(item.entry)" alt="" class="thumb" @error="onThumbError" />
+            <ExerciseDemo v-if="demoOf(item.entry)" class="thumb thumb--demo" :demo="demoOf(item.entry)" still :title="getTranslatedExerciseName(item.name)" />
+            <img v-else :src="thumbOf(item.entry)" alt="" class="thumb" @error="onThumbError" />
             <span class="exercise-name">{{ getTranslatedExerciseName(item.name) }}</span>
             <span class="muted sets">{{ t('plans.exerciseSets', { count: item.sets }) }}</span>
           </li>
@@ -69,6 +70,8 @@ import { getTrainingPlans } from '@/utils/trainingPlanStorage'
 import { canCreatePlan } from '@/utils/trainingPlan'
 import { getDayMuscleGroups } from '@/utils/planProgress'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
+import ExerciseDemo from '@/components/ExerciseDemo.vue'
+import { findExerciseDemo } from '@/utils/exerciseDemo/demos'
 import { useExerciseTranslation } from '@/utils/exerciseTranslation'
 
 // Vorschau einer Vorlage (Absprache Jimmy 28.10.): Erklärung, Stufe (Anfänger/Fortgeschritten), Tage mit Übungen - erst
@@ -110,6 +113,8 @@ function musclesOf(day) {
   return [...new Set(labels.filter(Boolean))].join(', ')
 }
 
+// Übungen, deren Katalog-Bild falsch ist (z. B. Flutter Kicks), zeigen die Strichfigur wie in der Übungsliste
+const demoOf = (entry) => (entry ? findExerciseDemo(entry) : null)
 const PLACEHOLDER = '/exercises/play.svg'
 function thumbOf(entry) {
   return entry?.thumbnailStaticUrl || entry?.thumbnailUrl || PLACEHOLDER
@@ -160,6 +165,7 @@ function choosePlan() {
 .day-title { font-family: var(--font-heading); }
 .exercise-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .exercise-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.thumb--demo { padding: 3px; object-fit: initial; }
 .thumb { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--surface); border: 1px solid var(--card-border); }
 .exercise-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 600; font-size: 0.9rem; }
 .sets { flex: 0 0 auto; font-size: 0.8rem; }
