@@ -57,8 +57,6 @@ function soundConfig() {
 export const useWodTimerStore = defineStore('wodTimer', {
   state: () => ({ ...emptyState(), nowMs: Date.now(), alarmTexts: { title: '', body: '', stopLabel: '' }, expanded: false, startBlockedTick: 0 }),
   getters: {
-    /** Läuft (auch pausiert oder im Vorlauf) ein Timer dieses Kontos? Dann darf kein neues Workout starten: beide teilen sich Wecker und Mitteilung. */
-    blocksWorkoutStart: (s) => s.status === 'active' && Boolean(s.uid) && s.uid === getActiveUid(),
     wod: (s) => (s.wodId ? getWodById(s.wodId) : null),
     isActive: (s) => s.status === 'active',
     view() {
@@ -114,9 +112,16 @@ export const useWodTimerStore = defineStore('wodTimer', {
       if (!wod || !isDurationAdjustable(wod)) return currentSec
       return clampDurationSec(currentSec + deltaMin * 60)
     },
+    /**
+     * Läuft (auch pausiert oder im Vorlauf) ein Timer dieses Kontos? Dann darf kein neues Workout starten: beide teilen sich Wecker und Mitteilung.
+     * Bewusst eine Funktion und kein Getter: getActiveUid() ist nicht reaktiv, ein zwischengespeicherter Wert könnte nach einem Kontowechsel veralten.
+     */
+    blocksWorkoutStart() {
+      return this.status === 'active' && Boolean(this.uid) && this.uid === getActiveUid()
+    },
     /** Wird ein neues Workout gestartet? Läuft das Workout des Tages, ist es blockiert und der Hinweis wird ausgelöst (true = blockiert). */
     noteBlockedWorkoutStart() {
-      if (!this.blocksWorkoutStart) return false
+      if (!this.blocksWorkoutStart()) return false
       this.startBlockedTick += 1
       return true
     },

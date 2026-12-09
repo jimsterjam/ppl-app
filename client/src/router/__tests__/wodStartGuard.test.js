@@ -1,6 +1,7 @@
 // Läuft das Workout des Tages, startet kein neues Workout (Absprache Jimmy 09.12.)
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { isNavigationFailure, NavigationFailureType } from 'vue-router'
 
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal()
@@ -42,22 +43,35 @@ describe('Sperre neuer Workouts beim laufenden Workout des Tages', () => {
     timer.start('wod-03', 900)
     for (const name of WORKOUT_START_ROUTES) {
       const before = timer.startBlockedTick
-      await router.push({ name })
+      const result = await router.push({ name })
+      expect(isNavigationFailure(result, NavigationFailureType.aborted)).toBe(true) // von der Sperre abgebrochen
       expect(router.currentRoute.value.name).toBe('privacy')
       expect(timer.startBlockedTick).toBe(before + 1)
     }
   })
 
   it('Gegenfall: ohne laufenden Timer wird nichts gesperrt und kein Hinweis ausgelöst', async () => {
-    await router.push({ name: 'workout-builder' })
+    const result = await router.push({ name: 'workout-builder' })
+    expect(isNavigationFailure(result, NavigationFailureType.aborted)).toBe(false) // nicht von der Sperre abgebrochen
     expect(timer.startBlockedTick).toBe(0)
   })
 
-  it('Gegenfall: andere Seiten (Statistik, Entwurf fortsetzen) sind bei laufendem Timer nicht betroffen', async () => {
+  it('direkter Einstieg (App-Start auf der Builder-Adresse) bei laufendem Timer: Weiterleitung statt leerer Seite', async () => {
     timer.start('wod-03', 900)
-    await router.push({ name: 'legal' })
+    vi.resetModules()
+    const { default: freshRouter } = await import('../index.js') // frischer Router ohne vorherige Seite
+    await freshRouter.push({ name: 'workout-builder' })
+    expect(freshRouter.currentRoute.value.name).not.toBe('workout-builder')
+    expect(timer.startBlockedTick).toBeGreaterThan(0)
+  })
+
+  it('Gegenfall: andere Seiten (Impressum, Entwurf fortsetzen) sind bei laufendem Timer nicht betroffen', async () => {
+    timer.start('wod-03', 900)
+    const toLegal = await router.push({ name: 'legal' })
+    expect(toLegal).toBeUndefined()
     expect(router.currentRoute.value.name).toBe('legal')
-    await router.push({ name: 'workout-detail', params: { id: 'abc' } })
+    const toDraft = await router.push({ name: 'workout-detail', params: { id: 'abc' } })
+    expect(isNavigationFailure(toDraft, NavigationFailureType.aborted)).toBe(false) // Entwurf fortsetzen wird nie von der Sperre abgebrochen
     expect(timer.startBlockedTick).toBe(0)
   })
 })
