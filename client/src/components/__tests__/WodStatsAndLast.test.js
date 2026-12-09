@@ -33,6 +33,8 @@ function seed(env, logs, { loaded = true } = {}) {
   store.serverLogs = logs
   store.recompute()
   store.loaded = loaded
+  store.hydrated = true
+  if (loaded) store.lastRefreshAt = Date.now() // frisch geladen: ein erneutes refresh() geht nicht noch einmal zum Server
   return store
 }
 
@@ -206,5 +208,37 @@ describe('Großansicht: „Letztes Mal“ erst, wenn die Zeit läuft (wie im Fen
     await flushPromises()
     expect(tid(full, 'wod-timer-last').text()).toBe('Letztes Mal: 12:34')
     timer.clearMemory()
+  })
+})
+
+describe('Stats-Abschnitt: gleiche Menge für Zahlen und Liste', () => {
+  it('Eintrag zu einem unbekannten Workout zählt weder in den Zahlen noch erscheint er in der Liste', async () => {
+    const env = makeEnv()
+    seed(env, [log('wod-03', ymd(0), { timeSeconds: 700 }), log('wod-99', ymd(0), { timeSeconds: 100 })])
+    const w = mount(WodStatsSection, mountOptions(env))
+    await flushPromises()
+    expect(w.findAll('[data-testid="wod-stats-row"]')).toHaveLength(1)
+    const numbers = w.findAll('.wod-stat strong').map((n) => n.text())
+    expect(numbers[0]).toBe('1') // gesamt: nur das bekannte
+    expect(numbers[2]).toBe('1') // verschiedene
+  })
+
+  it('nur Einträge zu unbekannten Workouts: Hinweis „noch keine Einträge“, kein „Alle ansehen“', async () => {
+    const env = makeEnv()
+    seed(env, [log('wod-99', ymd(0), { timeSeconds: 100 })])
+    const w = mount(WodStatsSection, mountOptions(env))
+    await flushPromises()
+    expect(tid(w, 'wod-stats-empty').exists()).toBe(true)
+    expect(tid(w, 'wod-stats-all').exists()).toBe(false)
+  })
+})
+
+describe('„Letztes Mal“ lädt die Einträge selbst', () => {
+  it('beim Einbinden wird der Speicher aktualisiert (Großansicht kann nach dem App-Start vor dem Dashboard erscheinen)', () => {
+    const env = makeEnv()
+    const store = seed(env, [], { loaded: false })
+    const refresh = vi.spyOn(store, 'refresh').mockResolvedValue(true)
+    mount(WodLastLine, { ...mountOptions(env), props: { wod: getWodById('wod-03') } })
+    expect(refresh).toHaveBeenCalledTimes(1)
   })
 })

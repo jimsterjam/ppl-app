@@ -1,12 +1,12 @@
 <template>
   <!-- Stats-Tab: Ergebnisse des „Workouts des Tages“ (Absprache Jimmy 08.12.). Nur für freigeschaltete Konten; die volle Liste steht auf „Meine WODs“. -->
-  <section v-if="access === 'enabled' && (store.logs.length || store.loaded)" class="wod-stats" :aria-label="t('wod.statsTitle')" data-testid="wod-stats">
+  <section v-if="access === 'enabled' && (knownLogs.length || store.loaded)" class="wod-stats" :aria-label="t('wod.statsTitle')" data-testid="wod-stats">
     <div class="wod-stats-head">
       <h2 class="wod-stats-title">{{ t('wod.statsTitle') }}</h2>
-      <button v-if="store.logs.length" type="button" class="wod-stats-all" data-testid="wod-stats-all" @click="router.push({ name: 'wods' })">{{ t('wod.statsAll') }} ›</button>
+      <button v-if="knownLogs.length" type="button" class="wod-stats-all" data-testid="wod-stats-all" @click="router.push({ name: 'wods' })">{{ t('wod.statsAll') }}<ChevronRight :size="16" aria-hidden="true" /></button>
     </div>
 
-    <p v-if="!store.logs.length" class="wod-stats-empty" data-testid="wod-stats-empty">{{ t('wod.historyEmpty') }}</p>
+    <p v-if="!knownLogs.length" class="wod-stats-empty" data-testid="wod-stats-empty">{{ t('wod.historyEmpty') }}</p>
     <template v-else>
       <div class="wod-stats-numbers">
         <div class="wod-stat"><span>{{ t('wod.statTotal') }}</span><strong>{{ stats.total }}</strong></div>
@@ -30,9 +30,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import { ChevronRight } from 'lucide-vue-next'
 import { WODS } from '@/data/wods'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
@@ -48,15 +49,17 @@ const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
-onMounted(() => { if (access.value === 'enabled') store.refresh().catch(() => {}) })
+// Laden beim Öffnen und bei Konto- oder Zugangswechsel (der Speicher wird beim Wechsel geleert)
+watch([access, () => authStore.uid], ([state]) => { if (state === 'enabled') store.refresh().catch(() => {}) }, { immediate: true })
 
-const stats = computed(() => overallStats(store.logs))
-const bestById = computed(() => new Map(summarizeByWod(store.logs, WODS).map((r) => [r.wod.id, r.best])))
 const wodById = new Map(WODS.map((w) => [w.id, w]))
+// Zahlen und Liste aus derselben Menge: Einträge zu einem inzwischen unbekannten Workout zählen nirgends
+const knownLogs = computed(() => store.logs.filter((log) => wodById.has(log.wodId)))
+const stats = computed(() => overallStats(knownLogs.value))
+const bestById = computed(() => new Map(summarizeByWod(knownLogs.value, WODS).map((r) => [r.wod.id, r.best])))
 
 // Die drei zuletzt eingetragenen Ergebnisse, neueste zuerst; Einträge zu einem inzwischen unbekannten Workout fallen weg
-const recent = computed(() => sortLogsNewestFirst(store.logs)
-  .filter((log) => wodById.has(log.wodId))
+const recent = computed(() => sortLogsNewestFirst(knownLogs.value)
   .slice(0, 3)
   .map((log) => {
     const wod = wodById.get(log.wodId)
@@ -83,7 +86,7 @@ const recent = computed(() => sortLogsNewestFirst(store.logs)
 .wod-stats { padding: 14px; border-radius: var(--card-radius); border: 1px solid var(--card-border); background: var(--card-bg); display: grid; gap: 10px; }
 .wod-stats-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wod-stats-title { margin: 0; font-size: 1rem; }
-.wod-stats-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.wod-stats-all { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
 .wod-stats-empty { margin: 0; color: var(--muted); font-size: 0.85rem; }
 .wod-stats-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .wod-stat { display: grid; gap: 2px; padding: 8px; border-radius: 12px; background: var(--card-soft); text-align: center; }

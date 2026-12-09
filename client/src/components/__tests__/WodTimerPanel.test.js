@@ -251,6 +251,8 @@ describe('WodTimerPanel (Timer im Workout-Fenster)', () => {
     store.serverLogs = [{ clientId: 'wl_a', wodId: 'wod-03', date: '2026-12-06', timeSeconds: 754, createdAt: '2026-12-06T10:00:00.000Z' }]
     store.recompute()
     store.loaded = true
+    store.hydrated = true
+    store.lastRefreshAt = Date.now() // frisch geladen: das Einbinden der Zeile startet keinen neuen Abruf
     const idle = await panel('wod-03')
     expect(tid(idle, 'wod-timer-last').exists()).toBe(false) // Gegenfall: vor dem Start keine Zeile (dort stehen die Voreinstellungen)
     timer.start('wod-03', 900)

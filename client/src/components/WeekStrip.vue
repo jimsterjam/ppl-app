@@ -65,7 +65,7 @@ function dayAria(day) {
 .week-day.done .week-dot { background: var(--accent); border-color: var(--accent); }
 .week-day.wod .week-dot { background: var(--wod-color); border-color: var(--wod-color); color: var(--wod-contrast, #06222f); }
 /* Workout und Workout des Tages am selben Tag: Kreis zweigeteilt (links Akzent = Workout, rechts zweite Farbe = Workout des Tages) */
-.week-day.both .week-dot { border-color: transparent; background: linear-gradient(90deg, var(--accent) 50%, var(--wod-color) 50%); }
+.week-day.both .week-dot { border-color: transparent; background: linear-gradient(90deg, var(--accent) 50%, var(--wod-color) 50%); text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
 .week-day.today { color: var(--fg); }
 .week-day.today .week-dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .week-day.today.done .week-dot, .week-day.today.both .week-dot { color: var(--accent-contrast, #060606); }

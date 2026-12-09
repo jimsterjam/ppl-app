@@ -4,7 +4,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWodStore } from '@/stores/wodStore'
 import { formatWodTime, summarizeByWod } from '@/utils/wodLogs'
@@ -13,6 +13,8 @@ import { wodResultText } from '@/utils/wodDisplay'
 const props = defineProps({ wod: { type: Object, default: null } })
 const { t } = useI18n()
 const store = useWodStore()
+// Die Großansicht kann nach einem App-Start vor dem Dashboard erscheinen: Einträge laden (begrenzt auf alle 2 Minuten, offene Änderungen werden nachgesendet)
+onMounted(() => { store.refresh().catch(() => {}) })
 
 const text = computed(() => {
   const wod = props.wod
