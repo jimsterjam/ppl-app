@@ -12,7 +12,7 @@
 - Lint (`npm run lint`):
 - Website-Tests (`npm run site:test`):
 - Client-Build (`cd client && npm run build`):
-- Selbst-Review vor dem PR (`/code-review`, bei Auth/Speicher/Eingaben auch `/security-review`): Zahl der Funde und was behoben ist
+- Selbst-Review (`/code-review`, bei Auth/Speicher/Eingaben auch `/security-review`): „ausstehend (nach Abnahme)“, danach Zahl der Funde und was behoben ist
 
 ## Nur per Code-Lektüre geprüft
 
