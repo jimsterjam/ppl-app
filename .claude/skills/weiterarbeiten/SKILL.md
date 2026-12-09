@@ -69,11 +69,13 @@ Den vollständigen Diff (`git diff origin/main...HEAD`) lesen und beantworten:
 - Sind die relevanten Tests da – und würden sie ohne den Fix fehlschlagen?
 - Feste Absprachen und Architektur aus `CLAUDE.md`/`agents.md` eingehalten?
 - Keine Secrets, Tokens, personenbezogenen Daten in Code, Logs, PR-Text?
+- `docs/REVIEW-CHECKLISTE.md` durchgegangen (Zustandsmatrix, Konto/Lebenszyklus, asynchrone Reihenfolge, Grenzen, Tests, Texte, Doku)?
 
 Das ist die eigene Durchsicht des Diffs. **`/code-review` und der Copilot-Review laufen erst nach
 Jimmys Abnahme** (Absprache 07.12., siehe `CLAUDE.md`, „Review erst nach Abnahme“): im PR-Text
 „Review ausstehend (nach Abnahme)“ vermerken, nichts davon vorher anfordern. Nach der Abnahme:
 `/code-review` (Stufe nach `CLAUDE.md`), echte Funde beheben, dann Copilot (höchstens zwei Runden).
+Die Funde jeder Runde in die Tabelle „Review-Funde je Thema“ in `docs/BACKLOG.md` eintragen.
 
 ### 7. Dokumentieren
 In **derselben** PR `docs/BACKLOG.md` aktualisieren:
