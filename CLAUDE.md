@@ -138,6 +138,10 @@ die lokale Cowork-Sandbox. In Cloud-Sessions gilt stattdessen:
   `main` und GitHub-Dateiänderungen direkt auf `main`).
 - **Vor dem PR:** `bash scripts/check-all.sh` (Client-Änderung: `--build`), deckt Server-, Client-,
   i18n-, Lint- und Website-Prüfungen ab. Ergebnis in die PR-Beschreibung.
+- **Review-Checkliste (Absprache 09.12.):** Vor dem PR `docs/REVIEW-CHECKLISTE.md` durchgehen und dem
+  Selbst-Review (`/code-review`, Sub-Agent) mitgeben. Nach jeder Review-Runde die Funde in die Tabelle
+  „Review-Funde je Thema“ in `docs/BACKLOG.md` eintragen; ab dem dritten Fund zum selben Thema die
+  Checkliste oder einen Test nachschärfen.
 - **Review erst nach Abnahme (Absprache 07.12.):** Selbst-Review und Copilot-Review laufen erst, wenn
   Jimmy das Ergebnis abgenommen hat (Test auf dem iPhone, „entspricht den Erwartungen“). Vorher gilt:
   `bash scripts/check-all.sh`, PR öffnen und in der Beschreibung „Review ausstehend (nach Abnahme)“
