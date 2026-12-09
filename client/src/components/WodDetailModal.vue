@@ -33,15 +33,15 @@
         <template v-if="wod.format === 'emom'">
           <div v-for="(slot, index) in wod.minutes" :key="index" class="wod-slot">
             <p class="wod-slot-title">{{ t('wod.emomSlot', { n: index + 1 }) }}</p>
-            <ul class="wod-list">
-              <li v-for="mv in slot" :key="mv.exerciseId"><span class="wod-amount">{{ amount(mv) }}</span><span>{{ label(mv) }}</span></li>
+            <ul class="wod-cards">
+              <WodExerciseCard v-for="mv in slot" :key="mv.exerciseId" :movement="mv" :amount="amount(mv)" :label="label(mv)" />
             </ul>
           </div>
           <p class="wod-note-line">{{ t('wod.emomRepeat') }}</p>
         </template>
         <template v-else>
-          <ul class="wod-list">
-            <li v-for="mv in wod.movements" :key="mv.exerciseId"><span class="wod-amount">{{ amount(mv) }}</span><span>{{ label(mv) }}</span></li>
+          <ul class="wod-cards">
+            <WodExerciseCard v-for="mv in wod.movements" :key="mv.exerciseId" :movement="mv" :amount="amount(mv)" :label="label(mv)" />
           </ul>
           <p v-if="wod.ladder" class="wod-note-line">{{ t('wod.ladderHint', { steps: wod.ladder.join('-') }) }}</p>
           <template v-if="wod.format === 'tabata'">
@@ -91,6 +91,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import AppModal from '@/components/AppModal.vue'
 import WodTimerPanel from '@/components/WodTimerPanel.vue'
+import WodExerciseCard from '@/components/WodExerciseCard.vue'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
@@ -249,10 +250,8 @@ function openHistory() {
 .wod-chip { font-size: 0.78rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--card-border); color: var(--fg); }
 .wod-chip.accent { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
 .wod-explain { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
-.wod-task { display: grid; gap: 8px; padding: 6px 14px; border-radius: 12px; background: var(--card-soft); }
-.wod-list { margin: 0; padding: 0; list-style: none; }
-.wod-list li { display: flex; gap: 10px; padding: 9px 0; font-size: 0.98rem; border-bottom: 1px solid color-mix(in srgb, var(--card-border) 60%, transparent); }
-.wod-list li:last-child { border-bottom: none; }
+.wod-task { display: grid; gap: 8px; }
+.wod-cards { margin: 0; padding: 0; list-style: none; }
 .wod-amount { flex: 0 0 3.4em; color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-slot-title { margin: 6px 0 0; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .wod-note-line { margin: 0 0 6px; font-size: 0.82rem; color: var(--muted); line-height: 1.4; }

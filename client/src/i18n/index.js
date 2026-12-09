@@ -1944,6 +1944,12 @@ export const messages = {
       timesDone: '{n}× gemacht',
       lastResult: 'zuletzt {result}',
       pendingNote: 'Noch nicht gesendet',
+      exercise: {
+        openMedia: 'Animation zu {name} öffnen',
+        stepsTitle: 'Ausführung',
+        more: 'Erklärung',
+        less: 'Weniger'
+      },
       skip: {
         button: 'Anderes Workout vorschlagen',
         back: 'Zurück zum heutigen Vorschlag',
@@ -3955,6 +3961,12 @@ export const messages = {
       timesDone: 'done {n}×',
       lastResult: 'last {result}',
       pendingNote: 'Not sent yet',
+      exercise: {
+        openMedia: 'Open animation for {name}',
+        stepsTitle: 'How to do it',
+        more: 'Explanation',
+        less: 'Less'
+      },
       skip: {
         button: 'Suggest another workout',
         back: 'Back to today’s suggestion',

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import catalog from '@/data/default-exercises.json'
-import { EXERCISE_DEMOS, findExerciseDemo } from '../demos'
+import { EXERCISE_DEMOS, MEDIA_REPLACING_DEMO_IDS, findExerciseDemo } from '../demos'
 import { joints, jointUnits, layout, buildFrame, BOX_HEIGHT, BOX_HALF_WIDTH, PLATE_RADIUS, POSE_KEYS, poseAt, timelineAt, keyPositions } from '../engine'
 
 const byId = new Map(catalog.map((e) => [e.id, e]))
@@ -11,12 +11,21 @@ describe('Demos: Abgleich mit dem Katalog', () => {
     const entry = byId.get(d.id)
     expect(entry, d.id).toBeTruthy()
     expect(entry.name_en).toBe(d.name_en)
-    // Demos nur dort, wo es kein echtes Foto/Video gibt
-    expect(entry.imageUrl).toBe('')
-    expect(entry.thumbnailUrl).toBe('')
+    // Demos nur dort, wo es kein echtes Foto/Video gibt – oder wo es bewusst ersetzt wird, weil die Animation falsch ist (MEDIA_REPLACING_DEMO_IDS)
+    if (MEDIA_REPLACING_DEMO_IDS.includes(d.id)) {
+      expect(entry.imageUrl, `${d.id} ersetzt ein Foto/Video`).not.toBe('')
+    } else {
+      expect(entry.imageUrl).toBe('')
+      expect(entry.thumbnailUrl).toBe('')
+    }
     // Halteübungen werden in Sekunden erfasst, Bewegungen (kind 'dynamic', z. B. Clean) mit Wdh. und kg
     if (d.kind === 'dynamic') expect(entry.measureMode).toBeUndefined()
     else expect(entry.measureMode).toBe('time')
+  })
+
+  it('die bewusst ersetzten Katalog-Animationen sind genau die Demos, die ein Foto/Video überdecken', () => {
+    const withMedia = EXERCISE_DEMOS.filter((d) => byId.get(d.id)?.imageUrl).map((d) => d.id)
+    expect(withMedia.sort()).toEqual([...MEDIA_REPLACING_DEMO_IDS].sort())
   })
 
   it('jede Demo-ID und jeder Name kommt nur einmal vor', () => {
@@ -498,11 +507,12 @@ describe('findExerciseDemo', () => {
     expect(findExerciseDemo({ exerciseId: 'custom_x', _id: 'ex_9022' })?.id).toBe('9022')
   })
 
-  it('keine Übung mit echtem Foto/Video bekommt eine Demo (ID- oder Namenstreffer nur bei den Demo-Übungen selbst)', () => {
+  it('keine Übung mit echtem Foto/Video bekommt eine Demo (ID- oder Namenstreffer nur bei den Demo-Übungen selbst, plus die bewusst ersetzten)', () => {
     const demoIds = new Set(EXERCISE_DEMOS.map((d) => d.id))
     for (const e of catalog) {
       const found = findExerciseDemo(e)
-      if (found) expect(demoIds.has(e.id) && e.imageUrl === '', `${e.id} ${e.name_en}`).toBe(true)
+      // Ausnahme: bewusst ersetzte Katalog-Animationen (MEDIA_REPLACING_DEMO_IDS), sonst nur Übungen ohne Foto/Video
+      if (found) expect(demoIds.has(e.id) && (e.imageUrl === '' || MEDIA_REPLACING_DEMO_IDS.includes(e.id)), `${e.id} ${e.name_en}`).toBe(true)
     }
   })
 })
@@ -796,5 +806,62 @@ describe('Demos: Snatch (Langhantel über den Kopf)', () => {
     const rest = jointUnits(d, d.restT, 'wrist')
     expect(rest[1]).toBeLessThan(-2.5)
     expect(jointUnits(demo('9009'), demo('9009').restT, 'wrist')[1]).toBeGreaterThan(rest[1])
+  })
+})
+
+describe('Demo Flutter Kicks (Rückenlage statt Bauchlage auf der Bank)', () => {
+  const d = demo('0459')
+  const legToe = (pose, far) => {
+    const shift = far ? (pose.spread || 0) : 0
+    return joints({ ...pose, thigh: pose.thigh + shift, shin: pose.shin + shift, foot: pose.foot + shift }).toe
+  }
+
+  it('ersetzt das Katalog-Video: die Demo wird für die Übung gefunden (ID und Name), eigene Übungen bekommen sie nie', () => {
+    expect(findExerciseDemo({ id: '0459' })?.id).toBe('0459')
+    expect(findExerciseDemo({ _id: 'ex_0459', name_en: 'flutter kicks' })?.id).toBe('0459')
+    expect(findExerciseDemo({ id: '0459', _isCustom: true })).toBe(null) // Gegenfall
+    expect(MEDIA_REPLACING_DEMO_IDS).toContain('0459')
+  })
+
+  it('liegt auf dem Rücken am Boden ohne Bank oder Stange: Rumpf waagerecht, Kopf und Hände am Körper, Hüfte am Boden', () => {
+    expect(d.props).toBeUndefined() // keine Bank, Stange, Wand
+    for (const pose of d.keys) {
+      expect(pose.torso).toBe(0) // Rumpf waagerecht (Kopf rechts, Füße links)
+      const j = joints(pose)
+      expect(j.shoulder[1]).toBeCloseTo(0, 5) // Schulter auf Bodenhöhe: auf dem Rücken, nicht in der Luft
+      expect(j.wrist[0]).toBeLessThan(j.shoulder[0]) // Hände neben dem Körper, nicht über dem Kopf
+      expect(j.head[1]).toBeLessThanOrEqual(0.03) // Kopf liegt auf dem Boden
+      expect(jointUnits(d, 0, 'hip')[1]).toBe(0)
+    }
+  })
+
+  it('beide Beine sind gestreckt und gehoben, und sie tauschen die Höhe (abwechselnd, eins höher als das andere)', () => {
+    const [a, b] = d.keys
+    for (const pose of [a, b]) {
+      expect(pose.thigh).toBe(pose.shin)
+      expect(pose.shin).toBe(pose.foot) // gestreckt
+      for (const far of [false, true]) expect(legToe(pose, far)[1], 'Beine über dem Boden').toBeLessThan(-0.1)
+    }
+    // A: vorderes Bein höher als das hintere; B: umgekehrt
+    expect(legToe(a, false)[1]).toBeLessThan(legToe(a, true)[1])
+    expect(legToe(b, false)[1]).toBeGreaterThan(legToe(b, true)[1])
+    // Gegenfall: nie Beine auf gleicher Höhe in den Endhaltungen
+    expect(Math.abs(legToe(a, false)[1] - legToe(a, true)[1])).toBeGreaterThan(0.3)
+  })
+
+  it('Schleife: zwei Kicks, Anfang gleich Ende, Beine in keinem Bild unter dem Boden und im Zeichenbereich', () => {
+    expect(d.kind).toBe('dynamic')
+    const lay = layout(d)
+    for (let i = 0; i <= 80; i++) {
+      const f = buildFrame(d, lay, i / 80, false)
+      for (const l of [...f.near, ...f.far]) {
+        for (const [x, y] of [[l.x1, l.y1], [l.x2, l.y2]]) {
+          expect(x).toBeGreaterThanOrEqual(0)
+          expect(x).toBeLessThanOrEqual(lay.width)
+          expect(y).toBeGreaterThanOrEqual(0)
+          expect(y).toBeLessThanOrEqual(lay.floorY + 6)
+        }
+      }
+    }
   })
 })
