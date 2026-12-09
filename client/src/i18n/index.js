@@ -148,6 +148,9 @@ export const messages = {
   ,lastTrainingHint: 'Zuletzt: {type}'
   ,shortFavorites: 'Favoriten'
   ,weekStreak: '🔥 {count} Woche in Folge | 🔥 {count} Wochen in Folge'
+  ,weekDayWorkout: '{day}: Workout'
+  ,weekDayWod: '{day}: Workout des Tages'
+  ,weekDayBoth: '{day}: Workout und Workout des Tages'
   ,favoritesHint: 'Wähle einen Favoriten, um direkt zu starten oder anzupassen.'
   ,favoritesEmpty: 'Noch keine Favoriten für diesen Typ gespeichert.'
   ,favoritesLimitHint: 'Du kannst pro Typ maximal {count} Favoriten speichern.'
@@ -1910,6 +1913,8 @@ export const messages = {
       easierLabel: 'Leichter',
       harderLabel: 'Schwerer',
       myWods: 'Meine WODs',
+      statsTitle: 'Workouts des Tages',
+      statsAll: 'Alle ansehen',
       lastTime: 'Letztes Mal ({date}): {result}',
       resultRounds: '{n} Runde | {n} Runden',
       resultDone: 'erledigt',
@@ -1944,6 +1949,12 @@ export const messages = {
       timesDone: '{n}× gemacht',
       lastResult: 'zuletzt {result}',
       pendingNote: 'Noch nicht gesendet',
+      exercise: {
+        openMedia: 'Animation zu {name} öffnen',
+        stepsTitle: 'Ausführung',
+        more: 'Erklärung',
+        less: 'Weniger'
+      },
       skip: {
         button: 'Anderes Workout vorschlagen',
         back: 'Zurück zum heutigen Vorschlag',
@@ -2001,6 +2012,8 @@ export const messages = {
         rowPaused: 'Pausiert · {time}',
         rowDone: 'Fertig · Ergebnis eintragen',
         blocksWorkout: 'Dein Workout des Tages läuft noch. Beende es zuerst, dann kannst du ein Workout starten.',
+        lastLine: 'Letztes Mal: {result}',
+        lastLineBest: 'Letztes Mal: {result} · {best}',
         alarmTitle: 'Workout beendet',
         alarmBody: 'Dein Workout des Tages ist zu Ende.',
         alarmStop: 'Stopp'
@@ -2181,6 +2194,9 @@ export const messages = {
   ,lastTrainingHint: 'Last: {type}'
   ,shortFavorites: 'Favorites'
   ,weekStreak: '🔥 {count} week in a row | 🔥 {count} weeks in a row'
+  ,weekDayWorkout: '{day}: workout'
+  ,weekDayWod: '{day}: workout of the day'
+  ,weekDayBoth: '{day}: workout and workout of the day'
   ,favoritesHint: 'Select a favorite to start immediately or adjust it.'
   ,favoritesEmpty: 'No favorites saved for this type yet.'
   ,favoritesLimitHint: 'You can save up to {count} favorites per type.'
@@ -3922,6 +3938,8 @@ export const messages = {
       easierLabel: 'Easier',
       harderLabel: 'Harder',
       myWods: 'My WODs',
+      statsTitle: 'Workouts of the day',
+      statsAll: 'View all',
       lastTime: 'Last time ({date}): {result}',
       resultRounds: '{n} round | {n} rounds',
       resultDone: 'done',
@@ -3956,6 +3974,12 @@ export const messages = {
       timesDone: 'done {n}×',
       lastResult: 'last {result}',
       pendingNote: 'Not sent yet',
+      exercise: {
+        openMedia: 'Open animation for {name}',
+        stepsTitle: 'How to do it',
+        more: 'Explanation',
+        less: 'Less'
+      },
       skip: {
         button: 'Suggest another workout',
         back: 'Back to today’s suggestion',
@@ -4013,6 +4037,8 @@ export const messages = {
         rowPaused: 'Paused · {time}',
         rowDone: 'Done · enter result',
         blocksWorkout: 'Your workout of the day is still running. Finish it first, then you can start a workout.',
+        lastLine: 'Last time: {result}',
+        lastLineBest: 'Last time: {result} · {best}',
         alarmTitle: 'Workout finished',
         alarmBody: 'Your workout of the day is over.',
         alarmStop: 'Stop'

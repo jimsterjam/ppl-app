@@ -1,8 +1,8 @@
 <template>
   <section class="week-strip" :aria-label="caption">
     <div class="week-days">
-      <div v-for="day in days" :key="day.key" class="week-day" :class="{ done: day.done, today: day.isToday }" :aria-current="day.isToday ? 'date' : undefined">
-        <span class="week-dot" aria-hidden="true">{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</span>
+      <div v-for="day in days" :key="day.key" class="week-day" :class="{ done: day.done && !day.wod, wod: day.wod && !day.done, both: day.done && day.wod, today: day.isToday }" :aria-current="day.isToday ? 'date' : undefined" role="img" :aria-label="dayAria(day)">
+        <span class="week-dot" aria-hidden="true"><Zap v-if="day.wod && !day.done" :size="15" /><template v-else>{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</template></span>
         <span class="week-label">{{ day.label }}</span>
       </div>
     </div>
@@ -14,18 +14,28 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { Zap } from 'lucide-vue-next'
 import { buildWeekDays } from '@/utils/weekStrip'
 
 // Die Woche (Montag bis Sonntag) auf einen Blick: Haken an Tagen, an denen trainiert wurde, heute hervorgehoben.
 const props = defineProps({
   workouts: { type: Array, default: () => [] },
+  // Einträge des „Workouts des Tages“ (nur für freigeschaltete Konten): markieren den Tag in der zweiten Farbe, zählen aber nicht fürs Wochenziel
+  wodLogs: { type: Array, default: () => [] },
   caption: { type: String, default: '' },
   // Wochen in Folge mit erreichtem Wochenziel (0 = nichts anzeigen)
   streak: { type: Number, default: 0 }
 })
 
 const { t, locale } = useI18n()
-const days = computed(() => buildWeekDays({ workouts: props.workouts, locale: String(locale.value || 'de') }))
+const days = computed(() => buildWeekDays({ workouts: props.workouts, wodLogs: props.wodLogs, locale: String(locale.value || 'de') }))
+// Ohne Farbe lesbar (Screenreader): Tag und was an dem Tag gemacht wurde; Tage ohne Training nennen nur den Tagesnamen
+function dayAria(day) {
+  if (day.done && day.wod) return t('dashboard.weekDayBoth', { day: day.label })
+  if (day.wod) return t('dashboard.weekDayWod', { day: day.label })
+  if (day.done) return t('dashboard.weekDayWorkout', { day: day.label })
+  return day.label
+}
 </script>
 
 <style scoped>
@@ -53,9 +63,13 @@ const days = computed(() => buildWeekDays({ workouts: props.workouts, locale: St
   color: var(--accent-contrast, #060606);
 }
 .week-day.done .week-dot { background: var(--accent); border-color: var(--accent); }
+.week-day.wod .week-dot { background: var(--wod-color); border-color: var(--wod-color); color: var(--wod-contrast, #06222f); }
+/* Workout und Workout des Tages am selben Tag: Kreis zweigeteilt (links Akzent = Workout, rechts zweite Farbe = Workout des Tages) */
+.week-day.both .week-dot { border-color: transparent; background: linear-gradient(90deg, var(--accent) 50%, var(--wod-color) 50%); text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
 .week-day.today { color: var(--fg); }
 .week-day.today .week-dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
-.week-day.today.done .week-dot { color: var(--accent-contrast, #060606); }
+.week-day.today.done .week-dot, .week-day.today.both .week-dot { color: var(--accent-contrast, #060606); }
+.week-day.today.wod .week-dot { color: var(--wod-contrast, #06222f); border-color: var(--accent); }
 .week-caption { margin: 0; text-align: center; color: var(--muted); font-size: 0.8rem; }
 .week-streak { margin: -4px 0 0; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: 700; }
 </style>

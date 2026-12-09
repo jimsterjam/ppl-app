@@ -33,6 +33,7 @@
       <p class="wt-big wt-big--xl" :class="{ 'wt-big--paused': phase === 'paused' }" role="timer" aria-live="off" data-testid="wod-timer-time">{{ clock(view.displaySec) }}</p>
       <p v-if="view.direction === 'up'" class="wt-hint">{{ t('wod.timer.timeCap', { time: clock(timer.durationSec) }) }}</p>
       <p v-else class="wt-hint">{{ t('wod.timer.elapsed', { time: clock(view.elapsedSec) }) }}</p>
+      <WodLastLine :wod="wod" />
 
       <!-- EMOM: Minute und Aufgabe der Minute -->
       <div v-if="seg && seg.type === 'minute'" class="wt-now" data-testid="wod-timer-emom">
@@ -81,6 +82,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import WodLastLine from '@/components/WodLastLine.vue'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { defaultDurationSec, formatClock, isDurationAdjustable, PREP_SEC } from '@/utils/wodTimerPlan'
 import { wodAmountText, wodExerciseLabel } from '@/utils/wodDisplay'
