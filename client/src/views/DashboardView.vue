@@ -288,6 +288,7 @@ import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { useRestTimerStore } from '@/stores/restTimerStore'
 import { useWarmupTimerStore } from '@/stores/warmupTimerStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { isOnline, getWorkoutOffline, saveWorkoutOffline } from '@/utils/offlineStorage'
 import { isDraftDeleted } from '@/utils/draftTombstones'
 import { deleteWorkout } from '@/api/workouts'
@@ -346,6 +347,7 @@ const { weekWodLogs } = useWeekWodLogs()
 const sessionStopwatchStore = useSessionStopwatchStore()
 const restTimerStore = useRestTimerStore()
 const warmupTimerStore = useWarmupTimerStore()
+const wodTimerStore = useWodTimerStore()
 const draftStateVersion = ref(0)
 const user = ref(null)
 const isSignedIn = ref(false)
@@ -782,6 +784,7 @@ function startQuick(type, goal) {
 
 
 function openStartMode(type) {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
   pendingWorkoutType.value = normalizeBuilderWorkoutType(type)
   startFlowStep.value = 'mode'
   favoriteInfoText.value = ''
@@ -1044,6 +1047,7 @@ const todaySubline = computed(() => {
 
 // Tag des Plans starten: wie ein Favorit (inkl. Zielabfrage bei alten Favoriten), plus Plan/Tag zum Speichern am Workout.
 async function startPlanDay(plan, day) {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
   const info = getPlanDayInfo(getCurrentFavoritesUserId(), plan.id, day.id)
   let catalog = []
   try { catalog = await loadDefaultExercises() } catch { catalog = [] }
@@ -1120,6 +1124,7 @@ function onFavoriteMenuConfirm() {
 }
 
 function startFavoriteWorkout(favorite) {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
   const goal = favoriteGoalOf(favorite)
   if (!goal) {
     openGoalModal({ kind: 'favorite', favorite })
@@ -1133,6 +1138,7 @@ function startFavoriteWorkout(favorite) {
 }
 
 async function adjustFavoriteWorkout(favorite) {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
   try {
     await openFavoriteAdjustInDetail(favorite)
   } catch {
