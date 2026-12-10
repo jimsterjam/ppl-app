@@ -4,6 +4,7 @@
 /** Übungsname englisch wie im Katalog, Wörter groß: "push-up" -> "Push-up", "3/4 sit-up" -> "3/4 Sit-up". */
 export function wodExerciseLabel(name) {
   return String(name || '')
+    .replace(/\s*\((?:male|female)\)\s*$/i, '') // Katalog-Zusatz „(male)“ gehört nicht in die Anzeige
     .split(' ')
     .map((word) => (word ? word.charAt(0).toUpperCase() + word.slice(1) : word))
     .join(' ')

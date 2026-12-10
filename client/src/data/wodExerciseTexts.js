@@ -204,6 +204,43 @@ export const WOD_EXERCISE_TEXTS_DE = Object.freeze({
       'Schaue zum Boden: Der Rücken hängt nicht durch und das Gesäß ragt nicht nach oben.',
       'Halte die Position für die vorgegebene Zeit und atme ruhig weiter.'
     ]
+  },
+  // star jump (male)
+  '3223': { steps: [
+    'Stelle dich mit schulterbreit geöffneten Füßen hin, die Arme hängen an den Seiten.',
+    'Beuge die Knie leicht und springe kraftvoll nach oben.',
+    'Spreize im Sprung die Beine und strecke die Arme seitlich aus, sodass dein Körper in der Luft einen Stern bildet.',
+    'Lande weich auf den Fußballen, die Knie bleiben leicht gebeugt.',
+    REPEAT
+  ] },
+  // dumbbell push press
+  '1700': {
+    description: 'Das Kurzhantel-Push-Press ist eine Ganzkörper-Kraftübung: Du holst mit einem kleinen Kniebeugen-Schwung Schwung und drückst die Hanteln über den Kopf. Sie trainiert vor allem die Schultern, dazu Trizeps und Rumpf.',
+    steps: [
+      'Stelle dich schulterbreit hin und halte in jeder Hand eine Kurzhantel auf Schulterhöhe.',
+      'Beuge die Knie leicht und senke dich ein kleines Stück ab. Strecke dann kraftvoll die Beine und drücke die Hanteln über den Kopf.',
+      'Strecke die Arme oben ganz aus und senke die Hanteln dann kontrolliert wieder auf Schulterhöhe ab.',
+      REPEAT
+    ]
+  },
+  // kettlebell sumo high pull
+  '0548': { steps: [
+    'Stelle dich mit den Füßen weiter als schulterbreit hin, die Zehen zeigen nach außen.',
+    'Halte eine Kettlebell mit beiden Händen vor dem Körper, die Arme sind nach unten gestreckt.',
+    'Beuge die Knie und senke die Hüfte in die Hocke, der Rücken bleibt gerade.',
+    'Drücke dich durch die Fersen nach oben, strecke Hüfte und Knie kraftvoll und ziehe die Kettlebell in Richtung Kinn.',
+    'Halte beim Hochziehen die Ellbogen hoch und weit außen und ziehe die Schulterblätter zusammen.',
+    'Senke die Kettlebell zurück in die Ausgangsposition und wiederhole die Bewegung.'
+  ] },
+  // wall sit
+  '9024': {
+    description: 'Der Wall Sit ist eine Halteübung für die Beine: Dein Rücken lehnt an der Wand, Hüfte und Knie sind im rechten Winkel gebeugt, als würdest du auf einem unsichtbaren Stuhl sitzen. Er trainiert vor allem den Quadrizeps.',
+    steps: [
+      'Stelle dich mit dem Rücken an eine Wand, die Füße stehen etwa einen Schritt von der Wand entfernt.',
+      'Rutsche an der Wand nach unten, bis Hüfte und Knie im rechten Winkel gebeugt sind.',
+      'Die Knie stehen über den Füßen, der Rücken bleibt an der Wand und die Hände liegen nicht auf den Oberschenkeln.',
+      'Halte die Position für die geplante Zeit und rutsche dann wieder nach oben.'
+    ]
   }
 })
 
