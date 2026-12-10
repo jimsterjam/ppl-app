@@ -15,6 +15,8 @@ describe('wodDisplay', () => {
     expect(wodExerciseLabel('push-up')).toBe('Push-up')
     expect(wodExerciseLabel('3/4 sit-up')).toBe('3/4 Sit-up')
     expect(wodExerciseLabel('kettlebell goblet squat')).toBe('Kettlebell Goblet Squat')
+    expect(wodExerciseLabel('star jump (male)')).toBe('Star Jump') // Katalog-Zusatz „(male)“ wird nicht angezeigt
+    expect(wodExerciseLabel('push-up (male) variant')).toBe('Push-up (male) Variant') // Gegenfall: nur am Ende
   })
 
   it('Mengen', () => {

@@ -85,6 +85,100 @@ export const WODS = Object.freeze([
   {
     id: 'wod-12', key: 'wod12', format: 'amrap', resultType: 'rounds', durationMin: 10, equipment: ['none'],
     movements: [m('0471', 'handstand push-up', { reps: 4 }), m('0514', 'jump squat', { reps: 12 }), m('0459', 'flutter kicks', { reps: 20 })]
+  },
+  {
+    id: 'wod-13', key: 'wod13', format: 'amrap', resultType: 'rounds', durationMin: 8, equipment: ['none'],
+    movements: [m('3223', 'star jump (male)', { reps: 15 }), m('0662', 'push-up', { reps: 8 }), m('0630', 'mountain climber', { reps: 16 })]
+  },
+  {
+    id: 'wod-14', key: 'wod14', format: 'amrap', resultType: 'rounds', durationMin: 10, equipment: ['dumbbell'],
+    movements: [m('1700', 'dumbbell push press', { reps: 8 }), m('0431', 'dumbbell step-up', { reps: 10 }), m('2133', 'farmers walk', { meters: 20 })]
+  },
+  {
+    id: 'wod-15', key: 'wod15', format: 'amrap', resultType: 'rounds', durationMin: 11, equipment: ['none'],
+    movements: [m('1460', 'walking lunge', { reps: 12 }), m('0514', 'jump squat', { reps: 10 }), m('9024', 'wall sit', { seconds: 30 })]
+  },
+  {
+    id: 'wod-16', key: 'wod16', format: 'amrap', resultType: 'rounds', durationMin: 9, equipment: ['kettlebell'],
+    movements: [m('0548', 'kettlebell sumo high pull', { reps: 8 }), m('0534', 'kettlebell goblet squat', { reps: 8 }), m('0630', 'mountain climber', { reps: 20 })]
+  },
+  {
+    id: 'wod-17', key: 'wod17', format: 'amrap', resultType: 'rounds', durationMin: 8, equipment: ['none'],
+    movements: [m('0459', 'flutter kicks', { reps: 20 }), m('0687', 'russian twist', { reps: 16 }), m('9019', 'plank', { seconds: 30 })]
+  },
+  {
+    id: 'wod-18', key: 'wod18', format: 'emom', resultType: 'none', durationMin: 12, equipment: ['none'],
+    minutes: [
+      [m('0514', 'jump squat', { reps: 12 })],
+      [m('0662', 'push-up', { reps: 10 })],
+      [m('0630', 'mountain climber', { reps: 20 })]
+    ]
+  },
+  {
+    id: 'wod-19', key: 'wod19', format: 'emom', resultType: 'none', durationMin: 10, equipment: ['kettlebell'],
+    minutes: [
+      [m('0549', 'kettlebell swing', { reps: 15 })],
+      [m('0534', 'kettlebell goblet squat', { reps: 8 })]
+    ]
+  },
+  {
+    id: 'wod-20', key: 'wod20', format: 'emom', resultType: 'none', durationMin: 15, equipment: ['dumbbell'],
+    minutes: [
+      [m('1700', 'dumbbell push press', { reps: 6 })],
+      [m('0431', 'dumbbell step-up', { reps: 8 })],
+      [m('2133', 'farmers walk', { meters: 20 })]
+    ]
+  },
+  {
+    id: 'wod-21', key: 'wod21', format: 'emom', resultType: 'none', durationMin: 12, equipment: ['barbell', 'pullUpBar'],
+    minutes: [
+      [m('0652', 'pull-up', { reps: 5 })],
+      [m('0032', 'barbell deadlift', { reps: 6 })],
+      [m('1160', 'burpee', { reps: 6 })]
+    ]
+  },
+  {
+    id: 'wod-22', key: 'wod22', format: 'emom', resultType: 'none', durationMin: 10, equipment: ['rope'],
+    minutes: [
+      [m('2612', 'jump rope', { seconds: 40 })],
+      [m('0662', 'push-up', { reps: 10 })]
+    ]
+  },
+  {
+    id: 'wod-23', key: 'wod23', format: 'forTime', resultType: 'time', rounds: 5, timeCapMin: 18, equipment: ['none'],
+    movements: [m('3223', 'star jump (male)', { reps: 10 }), m('1160', 'burpee', { reps: 8 }), m('1460', 'walking lunge', { reps: 12 })]
+  },
+  {
+    id: 'wod-24', key: 'wod24', format: 'forTime', resultType: 'time', rounds: 3, timeCapMin: 15, equipment: ['dumbbell'],
+    movements: [m('1700', 'dumbbell push press', { reps: 10 }), m('0431', 'dumbbell step-up', { reps: 12 }), m('2133', 'farmers walk', { meters: 30 })]
+  },
+  {
+    id: 'wod-25', key: 'wod25', format: 'forTime', resultType: 'time', ladder: [12, 9, 6, 3], timeCapMin: 12, equipment: ['kettlebell'],
+    movements: [m('0549', 'kettlebell swing'), m('0662', 'push-up')]
+  },
+  {
+    id: 'wod-26', key: 'wod26', format: 'forTime', resultType: 'time', rounds: 4, timeCapMin: 20, equipment: ['barbell'],
+    movements: [m('3305', 'barbell thruster', { reps: 8 }), m('0662', 'push-up', { reps: 12 }), m('0514', 'jump squat', { reps: 12 })]
+  },
+  {
+    id: 'wod-27', key: 'wod27', format: 'tabata', resultType: 'none', durationMin: 9, equipment: ['none'],
+    tabata: { workSec: 20, restSec: 10, rounds: 8, betweenBlocksSec: 60 },
+    movements: [m('0630', 'mountain climber'), m('0459', 'flutter kicks')]
+  },
+  {
+    id: 'wod-28', key: 'wod28', format: 'tabata', resultType: 'none', durationMin: 9, equipment: ['none'],
+    tabata: { workSec: 20, restSec: 10, rounds: 8, betweenBlocksSec: 60 },
+    movements: [m('3223', 'star jump (male)'), m('0514', 'jump squat')]
+  },
+  {
+    id: 'wod-29', key: 'wod29', format: 'tabata', resultType: 'none', durationMin: 9, equipment: ['none'],
+    tabata: { workSec: 20, restSec: 10, rounds: 8, betweenBlocksSec: 60 },
+    movements: [m('0662', 'push-up'), m('9024', 'wall sit')]
+  },
+  {
+    id: 'wod-30', key: 'wod30', format: 'tabata', resultType: 'none', durationMin: 9, equipment: ['kettlebell'],
+    tabata: { workSec: 20, restSec: 10, rounds: 8, betweenBlocksSec: 60 },
+    movements: [m('0549', 'kettlebell swing'), m('0534', 'kettlebell goblet squat')]
   }
 ])
 

@@ -20,7 +20,25 @@ export const WOD_RESULT_TYPE_BY_ID = Object.freeze({
   'wod-09': 'none',
   'wod-10': 'time',
   'wod-11': 'time',
-  'wod-12': 'rounds'
+  'wod-12': 'rounds',
+  'wod-13': 'rounds',
+  'wod-14': 'rounds',
+  'wod-15': 'rounds',
+  'wod-16': 'rounds',
+  'wod-17': 'rounds',
+  'wod-18': 'none',
+  'wod-19': 'none',
+  'wod-20': 'none',
+  'wod-21': 'none',
+  'wod-22': 'none',
+  'wod-23': 'time',
+  'wod-24': 'time',
+  'wod-25': 'time',
+  'wod-26': 'time',
+  'wod-27': 'none',
+  'wod-28': 'none',
+  'wod-29': 'none',
+  'wod-30': 'none'
 });
 
 export const WOD_IDS = Object.freeze(Object.keys(WOD_RESULT_TYPE_BY_ID));
