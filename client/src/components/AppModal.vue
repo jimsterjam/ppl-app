@@ -18,12 +18,12 @@
         </div>
         <!-- Gestapelt: Bestätigen steht auch im DOM zuerst (Lese- und Tab-Reihenfolge = Anzeige, VoiceOver) -->
         <div v-if="stackedActions" class="modal-actions actions-stacked">
-          <button ref="confirmBtn" class="btn primary" :class="type" @click="onConfirm">{{ confirmText || t('common.confirm') }}</button>
+          <button ref="confirmBtn" class="btn primary" :class="type" :disabled="confirmDisabled" @click="onConfirm">{{ confirmText || t('common.confirm') }}</button>
           <button v-if="showCancel" class="btn secondary" @click="onCancel">{{ cancelText || t('common.cancel') }}</button>
         </div>
         <div v-else class="modal-actions">
           <button v-if="showCancel" class="btn secondary" @click="onCancel">{{ cancelText || t('common.cancel') }}</button>
-          <button ref="confirmBtn" class="btn primary" :class="type" @click="onConfirm">{{ confirmText || t('common.confirm') }}</button>
+          <button ref="confirmBtn" class="btn primary" :class="type" :disabled="confirmDisabled" @click="onConfirm">{{ confirmText || t('common.confirm') }}</button>
         </div>
         <!-- Optionaler dritter, alternativer Weg (z.B. "Später bewerten") - bewusst als eigene,
              volle Zeile UNTER dem Bestätigen/Abbrechen-Paar statt als dritter Button daneben:
@@ -52,6 +52,8 @@ const props = defineProps({
   showCancel: { type: Boolean, default: true },
   persistent: { type: Boolean, default: false },
   closeOnConfirm: { type: Boolean, default: true },
+  // true: Bestätigen-Knopf ausgegraut (z. B. „Pro kommt bald“, solange es nichts zu bestätigen gibt)
+  confirmDisabled: { type: Boolean, default: false },
   // Optionaler dritter Button (siehe modal-actions oben) - leer = wie bisher nur
   // Abbrechen/Bestätigen, kein Verhaltensunterschied für bestehende AppModal-Nutzungen.
   extraText: { type: String, default: '' },

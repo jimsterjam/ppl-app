@@ -32,12 +32,12 @@ export const useWodSkipStore = defineStore('wodSkip', {
       if (this.uid !== getActiveUid()) return 0
       return this.day === wodDayKey(date) ? this.offset : 0
     },
-    /** Nächsten Vorschlag zeigen; nach einer vollen Runde wieder der ursprüngliche. */
-    skip(date = new Date()) {
+    /** Nächsten Vorschlag zeigen; nach einer vollen Runde wieder der ursprüngliche. `size` = Länge der Vorschlagsliste (Free: nur die freien). */
+    skip(date = new Date(), size = WODS.length) {
       const uid = getActiveUid()
       if (!uid) return false
       const current = this.offsetFor(date)
-      const next = (current + 1) % WODS.length
+      const next = (current + 1) % Math.max(1, size)
       this.uid = uid
       this.day = wodDayKey(date)
       this.offset = next

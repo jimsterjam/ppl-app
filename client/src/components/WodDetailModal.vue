@@ -98,6 +98,7 @@ import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodSkipStore } from '@/stores/wodSkipStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useWodAccess } from '@/composables/useWodAccess'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { defaultDurationSec } from '@/utils/wodTimerPlan'
 import { formatWodDate, formatWodTime, minSecFromSeconds, secondsFromMinSec } from '@/utils/wodLogs'
@@ -122,6 +123,7 @@ const router = useRouter()
 const store = useWodStore()
 const timer = useWodTimerStore()
 const skipStore = useWodSkipStore()
+const wodAccess = useWodAccess()
 const toast = useToastStore()
 const authStore = useAuthStore()
 // Konto, zu dem das Fenster beim Öffnen gehörte: wechselt das Konto bei offenem Fenster, wird nichts gespeichert (Notiz des alten
@@ -204,7 +206,7 @@ const skipDay = () => props.skipDate || new Date()
 const skipOffset = computed(() => skipStore.offsetFor(skipDay()))
 function skipToday() {
   if (skipBlocked.value) return
-  skipStore.skip(skipDay())
+  skipStore.skip(skipDay(), wodAccess.suggestionList.value.length)
 }
 
 // Der Start des Timers öffnet die Großansicht: das Fenster macht Platz (der Timer läuft weiter)

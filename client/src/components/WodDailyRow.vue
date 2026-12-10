@@ -1,7 +1,7 @@
 <template>
   <!-- "Your Workout of the Day": schmale Zeile unter der Karte "Heute" (Absprache 07.12.). Sichtbarkeit: utils/wodAccess.js -->
-  <template v-if="access !== 'hidden' && wod">
-    <button v-if="access === 'enabled'" type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="onRowClick">
+  <template v-if="access === 'enabled' && wod">
+    <button type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="onRowClick">
       <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
       <span class="wod-text">
         <span class="wod-eyebrow">{{ t('wod.title') }}</span>
@@ -12,17 +12,12 @@
       </span>
       <ChevronRight class="wod-chev" aria-hidden="true" />
     </button>
-    <div v-else class="wod-row wod-row--locked" role="group" aria-disabled="true" :aria-label="t('wod.lockedAria', { name })" data-testid="wod-row-locked">
-      <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
-      <span class="wod-text">
-        <span class="wod-eyebrow">{{ t('wod.title') }}</span>
-        <span class="wod-line">
-          <span class="wod-name">{{ name }}</span>
-          <span class="wod-meta">{{ meta }}</span>
-        </span>
-      </span>
-      <span class="wod-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.lockedBadge') }}</span>
-    </div>
+    <!-- Liste aller Workouts: Free sieht dort die freien und die gesperrten (nur Titel, Absprache 10.12.) -->
+    <button v-if="access === 'enabled'" type="button" class="wod-all" data-testid="wod-all-link" @click="router.push({ name: 'wod-list' })">
+      <span class="wod-all-label">{{ t('wod.list.openAll') }}</span>
+      <span v-if="!fullAccess" class="wod-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.list.proCount', { n: lockedCount }) }}</span>
+      <ChevronRight class="wod-chev" aria-hidden="true" />
+    </button>
 
     <WodDetailModal v-if="access === 'enabled'" v-model="show" :wod-id="wod.id" allow-skip :skip-date="today" />
   </template>
@@ -33,28 +28,28 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronRight, Lock, Zap } from 'lucide-vue-next'
 import WodDetailModal from '@/components/WodDetailModal.vue'
-import { useAuthStore } from '@/stores/authStore'
-import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useRouter } from 'vue-router'
+import { useWodAccess } from '@/composables/useWodAccess'
+import { WODS, FREE_WODS } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodSkipStore } from '@/stores/wodSkipStore'
 import { formatClock } from '@/utils/wodTimerPlan'
-import { wodAccessState } from '@/utils/wodAccess'
 import { wodForDateWithOffset } from '@/utils/wodDaily'
 
 const { t } = useI18n()
-const authStore = useAuthStore()
-const subscription = useSubscriptionStore()
+const router = useRouter()
+const { access, fullAccess, suggestionList } = useWodAccess()
+const lockedCount = WODS.length - FREE_WODS.length
 const store = useWodStore()
 const timer = useWodTimerStore()
 const skipStore = useWodSkipStore()
 
 const show = ref(false)
 const today = ref(new Date())
-const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
 // Läuft ein Timer oder wartet sein Ergebnis noch (auch über Mitternacht hinaus), zeigt und öffnet die Zeile dieses Workout statt des heutigen:
 // so bleibt „Ergebnis eintragen“ bzw. „Zurücksetzen“ erreichbar
-const wod = computed(() => (timer.status !== 'idle' && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value))))
+const wod = computed(() => (timer.status !== 'idle' && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value), suggestionList.value)))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 // Läuft der Timer, führt die Zeile zurück in die Großansicht statt ins Fenster
 function onRowClick() {
@@ -125,7 +120,8 @@ watch(access, (state) => {
   cursor: pointer;
   flex-shrink: 0;
 }
-.wod-row--locked { opacity: 0.5; cursor: default; }
+.wod-all { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; margin: 8px 0 0; border-radius: var(--card-radius); border: 1px solid var(--card-border); background: var(--card-bg); color: var(--fg); font: inherit; text-align: left; cursor: pointer; flex-shrink: 0; }
+.wod-all-label { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 0.92rem; }
 .wod-ico {
   flex: 0 0 auto;
   display: grid;

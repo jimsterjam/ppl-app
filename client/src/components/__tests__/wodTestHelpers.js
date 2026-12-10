@@ -21,6 +21,7 @@ export function makeEnv({ uid = ADMIN_UID, lang = 'de' } = {}) {
     routes: [
       { path: '/dashboard', name: 'dashboard', component: Dummy },
       { path: '/wods', name: 'wods', component: Dummy },
+      { path: '/wods/list', name: 'wod-list', component: Dummy },
       { path: '/wods/:id', name: 'wod-history', component: Dummy }
     ]
   })
