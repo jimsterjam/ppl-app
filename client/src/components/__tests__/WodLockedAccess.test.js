@@ -6,8 +6,14 @@ import { mount, flushPromises } from '@vue/test-utils'
 const api = vi.hoisted(() => ({ listWodLogs: vi.fn(), saveWodLog: vi.fn(), deleteWodLog: vi.fn() }))
 vi.mock('@/api/wodLogs', () => api)
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token-1') }))
+vi.mock('@/utils/timerAudio', () => ({ emitTimerSignal: vi.fn(), ensureAudioUnlocked: vi.fn() }))
+vi.mock('@/utils/restEndSignal', () => ({ scheduleRestEndSignal: vi.fn().mockResolvedValue('alarm'), cancelRestEndSignal: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('@/utils/keepAwakeGuard', () => ({ acquireKeepAwake: vi.fn().mockResolvedValue(undefined), releaseKeepAwake: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/components/HeaderBar.vue', () => ({ default: { props: ['title'], template: '<header class="header-stub">{{ title }}</header>' } }))
 
+import WodDailyRow from '../WodDailyRow.vue'
+import WodTimerFullscreen from '../WodTimerFullscreen.vue'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import WodDetailModal from '../WodDetailModal.vue'
 import WodWorkoutHistoryView from '../../views/WodWorkoutHistoryView.vue'
 import { makeEnv, mountOptions } from './wodTestHelpers'
@@ -63,5 +69,46 @@ describe('Gesperrte Workouts bleiben zu', () => {
     await flushPromises()
     expect(w.find('[data-testid="wod-again"]').exists()).toBe(true)
     expect(w.text()).toContain('Aufgabe')
+  })
+
+  it('Free mit laufendem Timer eines Pro-Workouts (z. B. nach Planwechsel): Zeile zeigt den normalen Vorschlag, Großansicht bleibt zu', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    const timer = useWodTimerStore()
+    timer.start(PRO_WOD, 600)
+    timer.expand()
+    const row = mount(WodDailyRow, mountOptions(env))
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    await flushPromises()
+    const proName = env.i18n.global.t('wod.items.wod01.name')
+    expect(row.find('.wod-name').text()).not.toBe(proName)
+    expect(row.find('[data-testid="wod-row-meta"]').classes()).not.toContain('wod-meta--live')
+    expect(full.find('.ft').exists()).toBe(false)
+    expect(full.text()).not.toContain(proName)
+    timer.clear()
+  })
+
+  it('Gegenfall: Pro mit laufendem Timer desselben Workouts sieht den Timer in der Zeile', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    useSubscriptionStore().subscription.plan = 'pro'
+    const timer = useWodTimerStore()
+    timer.start(PRO_WOD, 600)
+    timer.expand()
+    const full = mount(WodTimerFullscreen, mountOptions(env))
+    const row = mount(WodDailyRow, mountOptions(env))
+    await flushPromises()
+    expect(full.find('.ft').exists()).toBe(true) // belegt, dass der Selektor oben etwas Echtes prüft
+    expect(row.find('.wod-name').text()).toBe(env.i18n.global.t('wod.items.wod01.name'))
+    expect(row.find('[data-testid="wod-row-meta"]').classes()).toContain('wod-meta--live')
+    timer.clear()
+  })
+
+  it('Free: „Bearbeiten“ fehlt bei alten Pro-Einträgen, Löschen bleibt', async () => {
+    api.listWodLogs.mockResolvedValue({ status: 'ok', data: [{ clientId: 'wl_alt_0001', wodId: PRO_WOD, date: '2026-12-02', rounds: 6, timeSeconds: null, note: '', createdAt: '2026-12-02T10:00:00Z' }] })
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    await env.router.push(`/wods/${PRO_WOD}`)
+    const w = mount(WodWorkoutHistoryView, mountOptions(env))
+    await flushPromises()
+    expect(w.find('[data-testid="wod-edit"]').exists()).toBe(false)
+    expect(w.find('[data-testid="wod-delete"]').exists()).toBe(true)
   })
 })

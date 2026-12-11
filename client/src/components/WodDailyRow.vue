@@ -39,7 +39,7 @@ import { wodForDateWithOffset } from '@/utils/wodDaily'
 
 const { t } = useI18n()
 const router = useRouter()
-const { access, fullAccess, suggestionList } = useWodAccess()
+const { access, fullAccess, suggestionList, canUse } = useWodAccess()
 const lockedCount = WODS.length - FREE_WODS.length
 const store = useWodStore()
 const timer = useWodTimerStore()
@@ -47,19 +47,21 @@ const skipStore = useWodSkipStore()
 
 const show = ref(false)
 const today = ref(new Date())
+// Ein Timer zu einem gesperrten Workout (Pro, Konto jetzt Free) wird nicht angezeigt: die Zeile zeigt den normalen Vorschlag
 // Läuft ein Timer oder wartet sein Ergebnis noch (auch über Mitternacht hinaus), zeigt und öffnet die Zeile dieses Workout statt des heutigen:
 // so bleibt „Ergebnis eintragen“ bzw. „Zurücksetzen“ erreichbar
-const wod = computed(() => (timer.status !== 'idle' && timer.wod ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value), suggestionList.value)))
+const timerShown = computed(() => timer.status !== 'idle' && !!timer.wod && canUse(timer.wod.id))
+const wod = computed(() => (timerShown.value ? timer.wod : wodForDateWithOffset(today.value, skipStore.offsetFor(today.value), suggestionList.value)))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 // Läuft der Timer, führt die Zeile zurück in die Großansicht statt ins Fenster
 function onRowClick() {
-  if (timer.status === 'active') timer.expand()
+  if (timerShown.value && timer.status === 'active') timer.expand()
   else show.value = true
 }
 
 // Läuft ein Timer (auch bei geschlossenem Fenster): Stand direkt in der Zeile, Tippen führt zurück
 const timerLine = computed(() => {
-  if (access.value !== 'enabled') return ''
+  if (access.value !== 'enabled' || !timerShown.value) return ''
   // Fertig, aber noch nicht gespeichert: die Zeile sagt es (sonst weiß man nicht, dass ein Ergebnis wartet)
   if (timer.status === 'done') return t('wod.timer.rowDone')
   if (timer.status !== 'active') return ''

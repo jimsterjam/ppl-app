@@ -48,7 +48,7 @@
                 <button type="button" class="link" @click="confirmId = ''">{{ t('common.cancel') }}</button>
               </template>
               <template v-else>
-                <button type="button" class="link" data-testid="wod-edit" @click="startEdit(log)">{{ t('wod.edit') }}</button>
+                <button v-if="usable" type="button" class="link" data-testid="wod-edit" @click="startEdit(log)">{{ t('wod.edit') }}</button>
                 <button type="button" class="link" data-testid="wod-delete" @click="confirmId = log.clientId">{{ t('wod.delete') }}</button>
               </template>
             </div>

@@ -83,7 +83,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useScrollLock } from '@/composables/useScrollLock'
-import { wodAccessState } from '@/utils/wodAccess'
+import { canUseWod, wodAccessState } from '@/utils/wodAccess'
 import { formatClock, ringShare } from '@/utils/wodTimerPlan'
 import { wodAmountText, wodExerciseLabel } from '@/utils/wodDisplay'
 
@@ -103,7 +103,11 @@ const minimizeBtn = ref(null)
 const showDetail = ref(false)
 
 // Nur für freigeschaltete Konten (wie die Dashboard-Zeile); der Timer gehört ohnehin zum Konto
-const enabled = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }) === 'enabled')
+// Zusätzlich muss das Workout des Timers für das Konto nutzbar sein (Pro-Workout nach Wechsel zu Free bleibt zu, Review-Fund 11.12.)
+const enabled = computed(() => {
+  const input = { uid: authStore.uid || '', isPremium: subscription.isPremium }
+  return wodAccessState(input) === 'enabled' && (!timer.wodId || canUseWod(timer.wodId, input))
+})
 const wod = computed(() => timer.wod)
 const view = computed(() => timer.view)
 const visible = computed(() => enabled.value && timer.expanded && timer.status !== 'idle' && !!wod.value)
