@@ -2,7 +2,7 @@ import express from 'express';
 import WodLog from '../models/WodLog.js';
 import { parseAdminUids } from '../middleware/adminAuth.js';
 import UserProfile from '../models/UserProfile.js';
-import { resolvePlan } from '../utils/entitlements.js';
+import { resolvePlan, storedPlanOf } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
 import { validateWodLogInput, WOD_LOG_LIMITS } from '../utils/wodLog.js';
@@ -15,8 +15,8 @@ import { WOD_IDS, isFreeWodId } from '../utils/wodCatalog.js';
 // zeigt gesperrte Workouts nur mit Titel; dies ist die Prüfung dahinter (Antwort 403, nichts wird gespeichert).
 // Eigene Einträge ansehen und löschen bleibt immer möglich (z. B. nach einem Wechsel zurück zu Free).
 async function loadStoredPlan(userId) {
-  const profile = await UserProfile.findOne({ uid: userId }).select('subscription.plan').lean();
-  return profile?.subscription?.plan;
+  const profile = await UserProfile.findOne({ uid: userId }).select('subscription').lean();
+  return storedPlanOf(profile?.subscription);
 }
 
 // Austauschbar für Tests (Profil-Suche und Umgebung). Fehler der Suche werden nicht verschluckt: Die Route antwortet dann 500.

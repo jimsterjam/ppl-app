@@ -29,7 +29,7 @@ import {
   REPORT_HISTORY_DAYS
 } from '../utils/monthlyReport.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
-import { resolvePlan } from '../utils/entitlements.js';
+import { resolvePlan, storedPlanOf } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -61,8 +61,8 @@ function summaryOf(report) {
 const defaultDeps = {
   auth: lazyFirebaseAuth,
   async loadProfile(userId) {
-    const profile = await UserProfile.findOne({ uid: userId }).select('subscription.plan').lean();
-    return { paid: resolvePlan(profile?.subscription?.plan || 'free', userId).paid };
+    const profile = await UserProfile.findOne({ uid: userId }).select('subscription').lean();
+    return { paid: resolvePlan(storedPlanOf(profile?.subscription), userId).paid };
   },
   async loadLastReport(userId) {
     return MonthlyReport.findOne({ userId }).sort({ periodEnd: -1 }).select('periodEnd').lean();

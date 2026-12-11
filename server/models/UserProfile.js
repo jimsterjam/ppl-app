@@ -49,7 +49,15 @@ const userProfileSchema = new mongoose.Schema({
     expiresAt: {
       type: Date,
       default: null
-    }
+    },
+    // Herkunft des bezahlten Plans: 'revenuecat' = echtes App-Store-Abo (Webhook, utils/revenueCat.js). Nur dafür gilt
+    // das Ablaufdatum (utils/entitlements.js storedPlanOf). Geschrieben ausschließlich vom Webhook.
+    source: { type: String, enum: ['revenuecat', null], default: null },
+    // Testphase läuft (für die Anzeige „Testphase“ in der App).
+    trial: { type: Boolean, default: false },
+    // Zuletzt verarbeitetes Ereignis: Reihenfolge und doppelte Zustellung (siehe routes/revenueCatWebhook.js).
+    lastEventId: { type: String, default: null },
+    lastEventAtMs: { type: Number, default: null }
   },
   // Umgestellt von wöchentlichem auf monatliches Kontingent-Fenster (Feld hieß vorher
   // weekWindowStart/weeklyCount) - bestehende Dokumente mit den alten Feldnamen starten dadurch

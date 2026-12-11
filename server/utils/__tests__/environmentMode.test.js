@@ -26,10 +26,10 @@ describe('Startwarnung: Umgebung ist nicht production', () => {
   })
 
   it('nennt riskante Variablen nur beim Namen, nie mit Wert', () => {
-    const notice = describeEnvironmentMode({ NODE_ENV: 'development', RENDER: 'true', SUBSCRIPTION_FORCE_PLAN: 'pro', ALLOW_MOCK_UPGRADE: 'true', SHOW_EMAIL_LINKS: '' })
+    const notice = describeEnvironmentMode({ NODE_ENV: 'development', RENDER: 'true', SUBSCRIPTION_FORCE_PLAN: 'pro', SUBSCRIPTION_FORCE_SCOPE: 'allowlist', SHOW_EMAIL_LINKS: '' })
     const text = notice.lines.join('\n')
     assert.match(text, /SUBSCRIPTION_FORCE_PLAN/)
-    assert.match(text, /ALLOW_MOCK_UPGRADE/)
+    assert.match(text, /SUBSCRIPTION_FORCE_SCOPE/)
     assert.doesNotMatch(text, /SHOW_EMAIL_LINKS/) // leer = nicht gesetzt
     assert.doesNotMatch(text, /\bpro\b|true/)
   })

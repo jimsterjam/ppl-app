@@ -221,12 +221,12 @@ export const validateEnv = () => {
 }
 
 // Variablen, die außerhalb von NODE_ENV=production riskantes Verhalten freischalten (siehe utils/entitlements.js,
-// utils/mockUpgradeGate.js, routes/auth.js). Nur die Namen werden gemeldet, nie die Werte.
-const NON_PRODUCTION_RISK_VARS = ['SUBSCRIPTION_FORCE_PLAN', 'SUBSCRIPTION_FORCE_SCOPE', 'SUBSCRIPTION_FORCE_ALLOWLIST', 'ALLOW_MOCK_UPGRADE', 'SHOW_EMAIL_LINKS']
+// routes/auth.js). Nur die Namen werden gemeldet, nie die Werte.
+const NON_PRODUCTION_RISK_VARS = ['SUBSCRIPTION_FORCE_PLAN', 'SUBSCRIPTION_FORCE_SCOPE', 'SUBSCRIPTION_FORCE_ALLOWLIST', 'SHOW_EMAIL_LINKS']
 
 /**
  * Meldung für den Serverstart, wenn NODE_ENV nicht "production" ist. Auf Render (Umgebungsvariable RENDER) ist das fast
- * sicher ein Fehler: Fehlerdetails (Stacktraces) in Antworten, ein erzwungener Plan, Demo-Upgrade und ausführlichere Logs
+ * sicher ein Fehler: Fehlerdetails (Stacktraces) in Antworten, ein erzwungener Plan und ausführlichere Logs
  * sind dann aktiv, und die Grenzen sind lockerer.
  * @returns {{ level: 'error'|'warn', lines: string[] }|null} null = alles in Ordnung (production)
  */
@@ -239,7 +239,7 @@ export function describeEnvironmentMode(env = process.env) {
   const lines = onRender
     ? [
         `NODE_ENV ist ${shown}, auf Render muss es "production" sein.`,
-        'Dadurch sind Entwicklungsfunktionen aktiv: Fehlerantworten mit Stacktrace, erzwungener Plan, Demo-Upgrade, E-Mail-Links in den Logs.',
+        'Dadurch sind Entwicklungsfunktionen aktiv: Fehlerantworten mit Stacktrace, erzwungener Plan, E-Mail-Links in den Logs.',
         'Bitte in Render unter Environment NODE_ENV=production setzen.'
       ]
     : [`NODE_ENV ist ${shown} (Entwicklungsmodus): Das ist lokal in Ordnung, in der Produktion muss es "production" sein.`]
