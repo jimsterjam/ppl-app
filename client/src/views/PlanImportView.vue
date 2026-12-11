@@ -1,0 +1,284 @@
+<template>
+  <div class="plan-import-view">
+    <HeaderBar :title="t('planImport.title')" />
+
+    <div class="content">
+      <button type="button" class="back-btn" @click="goBack">
+        <span aria-hidden="true">←</span> {{ t('common.back') }}
+      </button>
+
+      <!-- Schritt 1: Text einfügen -->
+      <template v-if="step === 'input' || step === 'loading'">
+        <p class="muted">{{ t('planImport.intro') }}</p>
+        <label class="field">
+          <span>{{ t('planImport.textLabel') }}</span>
+          <textarea
+            v-model="text"
+            class="text-input"
+            rows="12"
+            :maxlength="MAX_TEXT"
+            :placeholder="t('planImport.textPlaceholder')"
+            :disabled="step === 'loading'"
+          ></textarea>
+        </label>
+        <p class="muted small counter">{{ t('planImport.counter', { count: text.length, max: MAX_TEXT }) }}</p>
+        <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
+        <p v-if="!canCreate" class="muted" role="status">{{ t('plans.limitHint') }}</p>
+        <button type="button" class="btn-primary" :disabled="!canSubmit" @click="submit">
+          {{ step === 'loading' ? t('planImport.creating') : t('planImport.create') }}
+        </button>
+        <p v-if="step === 'loading'" class="muted small" role="status">{{ t('planImport.creatingHint') }}</p>
+        <p class="muted small">{{ t('planImport.privacy') }}</p>
+      </template>
+
+      <!-- Schritt 2: Vorschau und Auswahl -->
+      <template v-else-if="preview">
+        <h2 class="section-title">{{ t('planImport.previewTitle') }}</h2>
+        <p class="muted">{{ t('planImport.previewDays', { count: stats.days }, stats.days) }} · {{ t('planImport.previewExercises', { count: stats.exercises }, stats.exercises) }}</p>
+
+        <div v-if="preview.weeksDetected" class="note note--info" role="note">
+          <strong>{{ t('planImport.weeksTitle') }}</strong> {{ t('planImport.weeksText') }}
+        </div>
+        <div v-if="preview.weightsInPercent" class="note note--warn" role="note">{{ t('planImport.percentText') }}</div>
+        <div v-if="preview.cut.days" class="note note--warn" role="note">
+          {{ t('planImport.cutDays', { count: preview.cut.days, max: PLAN_LIMITS.maxDays, names: preview.cut.dayLabels.join(', ') }, preview.cut.days) }}
+        </div>
+        <div v-if="preview.cut.exercises" class="note note--warn" role="note">
+          {{ t('planImport.cutExercises', { count: preview.cut.exercises, max: PLAN_LIMITS.maxExercises, names: preview.cut.exerciseNames.join(', ') }, preview.cut.exercises) }}
+        </div>
+        <div v-if="stats.similar || stats.custom" class="note note--warn" role="note">{{ t('planImport.checkMarked') }}</div>
+
+        <div v-for="(day, dIndex) in preview.days" :key="dIndex" class="card day-card">
+          <strong class="day-title">{{ day.label || t('plans.custom.dayHeading', { n: dIndex + 1 }) }}</strong>
+          <ul class="exercise-list">
+            <li v-for="(item, eIndex) in day.exercises" :key="eIndex" class="exercise-row" :class="{ 'exercise-row--skipped': item.choice === 'skip' }">
+              <div class="exercise-main">
+                <span class="exercise-name">{{ shownName(item) }}</span>
+                <span class="exercise-meta muted">
+                  {{ t('plans.exerciseSets', { count: item.sets }) }}<template v-if="item.weightKg && !item.timed"> · {{ t('planImport.weightValue', { weight: item.weightKg }) }}</template>
+                </span>
+                <span v-if="item.choice === 'skip'" class="tag tag--skip">{{ t('planImport.tagSkipped') }}</span>
+                <span v-else-if="item.match === 'similar' && item.choice === 'catalog'" class="tag tag--warn">{{ t('planImport.tagSimilar') }}</span>
+                <span v-else-if="item.choice === 'custom'" class="tag tag--warn">{{ t('planImport.tagCustom') }}</span>
+              </div>
+              <template v-if="item.match !== 'exact'">
+                <p class="muted small hint">
+                  {{ item.match === 'similar' ? t('planImport.similarHint', { name: item.name }) : t('planImport.unknownHint') }}
+                </p>
+                <div class="choice-group" role="group" :aria-label="t('planImport.choiceAria', { name: item.name })">
+                  <button
+                    v-if="item.entry"
+                    type="button"
+                    class="choice"
+                    :class="{ active: item.choice === 'catalog' }"
+                    :aria-pressed="item.choice === 'catalog'"
+                    @click="choose(dIndex, eIndex, 'catalog')"
+                  >{{ t('planImport.choiceCatalog') }}: {{ getTranslatedExerciseName(catalogName(item.entry)) }}</button>
+                  <button
+                    type="button"
+                    class="choice"
+                    :class="{ active: item.choice === 'custom' }"
+                    :aria-pressed="item.choice === 'custom'"
+                    @click="choose(dIndex, eIndex, 'custom')"
+                  >{{ t('planImport.choiceCustom') }}</button>
+                  <button
+                    type="button"
+                    class="choice"
+                    :class="{ active: item.choice === 'skip' }"
+                    :aria-pressed="item.choice === 'skip'"
+                    @click="choose(dIndex, eIndex, 'skip')"
+                  >{{ t('planImport.choiceSkip') }}</button>
+                </div>
+              </template>
+            </li>
+          </ul>
+        </div>
+
+        <p v-if="stats.startWeights" class="muted small">{{ t('planImport.startWeightNote') }}</p>
+
+        <label class="field">
+          <span>{{ t('planImport.planNameLabel') }}</span>
+          <input v-model="planName" type="text" :maxlength="PLAN_LIMITS.maxName" />
+        </label>
+        <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
+        <button type="button" class="btn-primary" :disabled="saving || !stats.exercises" @click="save">
+          {{ saving ? t('planImport.saving') : t('planImport.save') }}
+        </button>
+        <button type="button" class="btn-secondary" :disabled="saving" @click="backToText">{{ t('planImport.backToText') }}</button>
+      </template>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import HeaderBar from '@/components/HeaderBar.vue'
+import { useToastStore } from '@/stores/toastStore'
+import { useAiConsentStore } from '@/stores/aiConsentStore'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { useFirebaseAuth } from '@/utils/firebaseAuth'
+import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
+import { getMergedSortedExercises } from '@/utils/exerciseList'
+import { createTrainingPlan, getTrainingPlans } from '@/utils/trainingPlanStorage'
+import { canCreatePlan, PLAN_LIMITS } from '@/utils/trainingPlan'
+import { planImportAvailable } from '@/utils/planImportAccess'
+import { parsePlanText } from '@/api/planImport'
+import { createCustomExercise } from '@/api/customExercises'
+import { buildImportPreview, countImportStats, customExercisesToCreate, previewToPlanInput, setExerciseChoice } from '@/utils/planImport'
+
+// Plan-Import (Absprache Jimmy 11.12.): Text einfügen -> Vorschau -> Plan speichern. Zunächst nur für das Admin-Konto
+// (Anzeige hier, Prüfung am Server). Die KI liefert nur die Vorschau; angelegt wird erst nach dem Bestätigen.
+const MAX_TEXT = 4000
+const { t, locale } = useI18n()
+const router = useRouter()
+const toast = useToastStore()
+const aiConsent = useAiConsentStore()
+const userId = usePlanUserId()
+const { getIdToken } = useFirebaseAuth()
+const { getTranslatedExerciseName } = useExerciseTranslation()
+
+const step = ref('input') // 'input' | 'loading' | 'preview'
+const text = ref('')
+const errorText = ref('')
+const preview = ref(null)
+const planName = ref('')
+const saving = ref(false)
+const catalog = ref([])
+
+const canCreate = computed(() => canCreatePlan(getTrainingPlans(userId.value)))
+const canSubmit = computed(() => step.value === 'input' && canCreate.value && text.value.trim().length > 0)
+const stats = computed(() => countImportStats(preview.value))
+
+onMounted(async () => {
+  if (!planImportAvailable({ uid: userId.value })) {
+    router.replace({ name: 'plans' })
+    return
+  }
+  try {
+    catalog.value = await getMergedSortedExercises({ locale: String(locale.value || ''), includeRemote: false, userId: userId.value })
+  } catch {
+    catalog.value = []
+  }
+})
+
+function goBack() {
+  router.push({ name: 'plan-new' })
+}
+
+const catalogName = (entry) => getEnglishExerciseName(entry)
+const shownName = (item) => getTranslatedExerciseName(item.entry && item.choice === 'catalog' ? catalogName(item.entry) : item.name)
+
+const ERROR_KEYS = {
+  tooShort: 'planImport.errorTooShort',
+  noPlan: 'planImport.errorNoPlan',
+  rateLimited: 'planImport.errorRateLimited',
+  aiUnavailable: 'planImport.errorAiUnavailable',
+  consent: 'planImport.errorConsent',
+  notAllowed: 'planImport.errorGeneric',
+  error: 'planImport.errorGeneric'
+}
+
+async function submit() {
+  if (!canSubmit.value) return
+  errorText.value = ''
+  // Ohne Einwilligung zur KI-Weitergabe nichts senden (Fenster öffnet sich bei Bedarf).
+  if (!(await aiConsent.request())) {
+    errorText.value = t('planImport.errorConsent')
+    return
+  }
+  step.value = 'loading'
+  const token = await getIdToken().catch(() => null)
+  const result = await parsePlanText(text.value, String(locale.value || '').startsWith('en') ? 'en' : 'de', token)
+  if (result.status !== 'ok') {
+    if (result.status === 'consent') aiConsent.noteServerRefusal()
+    errorText.value = t(ERROR_KEYS[result.status] || 'planImport.errorGeneric')
+    step.value = 'input'
+    return
+  }
+  preview.value = buildImportPreview(result.plan, catalog.value)
+  planName.value = preview.value.name || t('planImport.defaultName')
+  step.value = 'preview'
+}
+
+function choose(dayIndex, exIndex, choice) {
+  preview.value = setExerciseChoice(preview.value, dayIndex, exIndex, choice)
+}
+
+function backToText() {
+  errorText.value = ''
+  preview.value = null
+  step.value = 'input'
+}
+
+async function save() {
+  if (saving.value || !preview.value) return
+  errorText.value = ''
+  if (!stats.value.exercises) { errorText.value = t('planImport.errorEmpty'); return }
+  if (!canCreatePlan(getTrainingPlans(userId.value))) { errorText.value = t('plans.errorLimit'); return }
+  saving.value = true
+  try {
+    // Eigene Übungen zuerst anlegen (je Name einmal), damit der Plan ihre IDs kennt.
+    const createdIds = new Map()
+    const token = await getIdToken().catch(() => null)
+    for (const { key, ...payload } of customExercisesToCreate(preview.value)) {
+      const created = await createCustomExercise(payload, token)
+      const id = String(created?._id || '')
+      if (!id) throw new Error('custom exercise without id')
+      createdIds.set(key, id)
+    }
+    const input = previewToPlanInput(preview.value, {
+      createdIds,
+      planName: planName.value,
+      dayFallback: (n) => t('plans.custom.dayHeading', { n })
+    })
+    if (!input.name) input.name = t('planImport.defaultName')
+    if (!input.days.length) { errorText.value = t('planImport.errorEmpty'); return }
+    const result = createTrainingPlan({ userId: userId.value, name: input.name, days: input.days })
+    if (!result.ok) { errorText.value = result.error === 'limit' ? t('plans.errorLimit') : t('planImport.errorSave'); return }
+    toast.show(t('planImport.saved', { name: result.plan.name }), { type: 'success' })
+    if (result.plan.active) router.replace({ name: 'dashboard' })
+    else router.replace({ name: 'plan-detail', params: { id: result.plan.id } })
+  } catch {
+    errorText.value = t('planImport.errorSave')
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<style scoped>
+.plan-import-view { min-height: 100vh; background: var(--bg); color: var(--fg); padding-bottom: 70px; }
+.content { padding: 20px; padding-bottom: 90px; max-width: 920px; margin: 0 auto; display: grid; gap: 12px; }
+.back-btn { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+.muted { color: var(--muted); margin: 0; font-size: 0.9rem; }
+.small { font-size: 0.8rem; line-height: 1.5; }
+.error { color: var(--danger); margin: 0; font-size: 0.9rem; }
+.field { display: grid; gap: 6px; font-size: 0.9rem; }
+.field input, .text-input { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--card-border); background: var(--bg); color: var(--fg); font: inherit; }
+.field input { min-height: 44px; padding: 0 12px; }
+.text-input { min-height: 220px; resize: vertical; line-height: 1.5; font-size: 16px; }
+.counter { text-align: right; }
+.note { border-radius: 12px; padding: 10px 12px; font-size: 0.85rem; line-height: 1.45; border: 1px solid var(--card-border); }
+.note--info { background: rgba(94, 200, 255, 0.12); border-color: rgba(94, 200, 255, 0.45); }
+.note--warn { background: var(--warning-bg); border-color: var(--warning); }
+.day-card { display: grid; gap: 8px; }
+.day-title { font-family: var(--font-heading); }
+.exercise-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.exercise-row { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--card-border); }
+.exercise-row--skipped .exercise-name { text-decoration: line-through; opacity: 0.6; }
+.exercise-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.exercise-name { font-weight: 600; }
+.tag { font-size: 0.72rem; font-weight: 700; border-radius: 8px; padding: 1px 8px; }
+.tag--warn { background: var(--warning-bg); color: var(--warning-text); }
+.tag--skip { background: var(--surface-strong); color: var(--muted); }
+.hint { margin: 0; }
+.choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
+.choice { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; }
+.choice.active { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #060606); font-weight: 700; }
+.btn-primary { min-height: 52px; border: none; border-radius: 14px; background: var(--accent); color: var(--accent-contrast, #060606); font: inherit; font-weight: 800; cursor: pointer; }
+.btn-primary:disabled { opacity: 0.5; cursor: default; }
+.btn-secondary { min-height: 48px; border-radius: 14px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
+.btn-secondary:disabled { opacity: 0.4; cursor: default; }
+</style>

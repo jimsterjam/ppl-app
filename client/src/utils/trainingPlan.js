@@ -39,6 +39,16 @@ export function sanitizePlanRef(value) {
   return id && id.length <= 64 && /^[A-Za-z0-9_.:-]+$/.test(id) ? id : null
 }
 
+// Startgewicht einer Plan-Übung (Plan-Import): nur ein vorbelegter Wert fürs erste Training, nie ein Vorschlag.
+// Gleiche Regel wie am Server (utils/trainingPlanValidation.js): Zahl > 0 und <= 500, auf 0,5 kg gerundet, sonst kein Feld.
+export const PLAN_MAX_START_WEIGHT = 500
+
+export function sanitizeStartWeight(value) {
+  const number = typeof value === 'string' ? Number(value.replace(',', '.')) : value
+  if (typeof number !== 'number' || !Number.isFinite(number) || number <= 0 || number > PLAN_MAX_START_WEIGHT) return null
+  return Math.round(number * 2) / 2 || null
+}
+
 export function makePlanId() {
   return `plan_${Date.now()}_${randomPart()}`
 }
@@ -72,7 +82,11 @@ export function normalizePlanExercises(value) {
       muscleGroup: cleanPlanText(raw.muscleGroup, PLAN_LIMITS.maxMuscleGroup),
       sets: Number.isInteger(sets) ? Math.min(PLAN_LIMITS.maxSets, Math.max(1, sets)) : 3,
       // Messart nur bei Zeit-Übungen ('time'/'repsTime'); Gewicht (Standard) bleibt ohne Feld, alte Pläne ändern sich nicht.
-      ...measureModeField(raw.measureMode)
+      ...measureModeField(raw.measureMode),
+      // Startgewicht nur bei Gewicht-Übungen (nicht bei Zeit-Übungen) und nur wenn gültig.
+      ...(!measureModeField(raw.measureMode).measureMode && sanitizeStartWeight(raw.startWeight) !== null
+        ? { startWeight: sanitizeStartWeight(raw.startWeight) }
+        : {})
     })
   }
   return out

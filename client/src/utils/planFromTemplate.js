@@ -1,7 +1,7 @@
 import { PLAN_TEMPLATES, PLAN_TEMPLATE_GOAL, PLAN_TEMPLATE_LEVELS, DEFAULT_PLAN_LEVEL } from './planTemplates'
 import { getFavoritesByType } from './workoutFavorites'
 import { createTrainingPlan, getTrainingPlans } from './trainingPlanStorage'
-import { canCreatePlan, normalizePlanLevel } from './trainingPlan'
+import { canCreatePlan, normalizePlanLevel, sanitizeStartWeight } from './trainingPlan'
 import { blankSetForMode } from './measureMode'
 
 // Plan aus einer Vorlage anlegen (Absprache Jimmy 28.10.): die Übungen jedes Trainingstages werden direkt im Plan
@@ -15,8 +15,14 @@ export function getAllFavorites(userId) {
 }
 
 /** Übung für den Favoriten: Katalogeintrag plus Sätze. Wiederholungen/Gewicht wie bei jedem neuen Favoriten (10 / 0 kg). */
-export function buildTemplateExercise(entry, sets) {
+export function buildTemplateExercise(entry, sets, startWeight = null) {
   const count = Math.max(1, Number(sets) || 3)
+  // Startgewicht (Plan-Import): nur bei Gewicht-Übungen, in allen Sätzen vorbelegt. Es ist der Ausgangswert der Vorlage: Gibt es
+  // schon ein früheres Training dieser Übung, ersetzt die bestehende Vorbelegung beim Start (WorkoutDetailView,
+  // maybePrefillFromLastFavoritePerformance, gilt auch für Plan-Tage) ihn durch den letzten Stand.
+  const preset = sanitizeStartWeight(startWeight)
+  const weighted = !entry.measureMode || entry.measureMode === 'weight'
+  const weight = weighted && preset !== null ? preset : 0
   return {
     ...entry,
     // Übungsnamen werden immer englisch gespeichert (Katalogfeld `name` ist deutsch).
@@ -24,9 +30,12 @@ export function buildTemplateExercise(entry, sets) {
     exerciseId: entry._id,
     sets: count,
     reps: 10,
-    weight: 0,
+    weight,
     rest: 90,
-    setDetails: Array.from({ length: count }, () => blankSetForMode(entry.measureMode))
+    setDetails: Array.from({ length: count }, () => {
+      const blank = blankSetForMode(entry.measureMode)
+      return weighted && preset !== null ? { ...blank, weight: preset } : blank
+    })
   }
 }
 
