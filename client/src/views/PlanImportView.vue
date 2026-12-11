@@ -249,6 +249,13 @@ const ERROR_KEYS = {
   error: 'planImport.errorGeneric'
 }
 
+// Datum, ab dem das Monatskontingent wieder gilt (erster Tag des Folgemonats, UTC), in der App-Sprache.
+function formatResetDate(iso) {
+  const time = new Date(iso).getTime()
+  if (!Number.isFinite(time)) return ''
+  return new Intl.DateTimeFormat(String(locale.value || 'de'), { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(time)
+}
+
 async function submit() {
   if (!canSubmit.value) return
   errorText.value = ''
@@ -262,7 +269,9 @@ async function submit() {
   const result = await parsePlanText(text.value, String(locale.value || '').startsWith('en') ? 'en' : 'de', token)
   if (result.status !== 'ok') {
     if (result.status === 'consent') aiConsent.noteServerRefusal()
-    errorText.value = t(ERROR_KEYS[result.status] || 'planImport.errorGeneric')
+    errorText.value = result.status === 'monthlyLimit'
+      ? t('planImport.errorMonthlyLimit', { limit: result.limit, date: formatResetDate(result.resetsAt) })
+      : t(ERROR_KEYS[result.status] || 'planImport.errorGeneric')
     step.value = 'input'
     return
   }

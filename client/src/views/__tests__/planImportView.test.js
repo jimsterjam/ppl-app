@@ -192,6 +192,21 @@ describe('PlanImportView', () => {
     expect(wrapper.text()).toContain('Several weeks detected')
   })
 
+  it('Monatskontingent erschöpft: klarer Hinweis mit Limit und Datum, Eingabe bleibt stehen (DE und EN)', async () => {
+    parsePlanText.mockResolvedValue({ status: 'monthlyLimit', limit: 30, resetsAt: '2027-02-01T00:00:00.000Z' })
+    const de = mountView('de')
+    await flushPromises()
+    await fillAndSubmit(de)
+    expect(de.find('[role="alert"]').text()).toContain('30 Pläne')
+    expect(de.find('[role="alert"]').text()).toContain('1. Februar')
+    expect(de.find('textarea').element.value).toContain('Bench Press')
+    const en = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(en)
+    expect(en.find('[role="alert"]').text()).toContain('30 plans')
+    expect(en.find('[role="alert"]').text()).toContain('February 1')
+  })
+
   it('Fehler des Servers werden als Text gezeigt, die Eingabe bleibt stehen', async () => {
     parsePlanText.mockResolvedValue({ status: 'noPlan' })
     const wrapper = mountView()

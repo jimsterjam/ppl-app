@@ -4,7 +4,7 @@ import { AI_CONSENT_TEXT_VERSION } from '@/config/aiConsentVersion'
 
 // Plan-Import (Server: routes/planImport.js): Text -> Vorschau. Wirft nie, sondern liefert einen Status:
 // { status: 'ok', plan } | 'consent' (KI-Einwilligung fehlt) | 'notAllowed' (Konto nicht freigeschaltet) | 'tooShort' |
-// 'noPlan' (die KI fand keinen Trainingsplan) | 'rateLimited' | 'aiUnavailable' | 'error' (Netz, Serverfehler)
+// 'noPlan' (die KI fand keinen Trainingsplan) | 'rateLimited' | 'monthlyLimit' (30 pro Monat, `resetsAt` = ISO-Datum) | 'aiUnavailable' | 'error' (Netz, Serverfehler)
 // Die KI braucht beim Wecken des Relays bis zu etwa einer Minute, deshalb der lange Timeout.
 const api = createResourceApi('plan-import', { timeout: 90000 })
 
@@ -24,6 +24,9 @@ export async function parsePlanText(text, language, token) {
     if (res.status === 403) return { status: code === 'AI_CONSENT_REQUIRED' ? 'consent' : 'notAllowed' }
     if (res.status === 400) return { status: 'tooShort' }
     if (res.status === 422) return { status: 'noPlan' }
+    if (res.status === 429 && code === 'PLAN_IMPORT_LIMIT') {
+      return { status: 'monthlyLimit', limit: Number(res.data?.limit) || 30, resetsAt: String(res.data?.resetsAt || '') }
+    }
     if (res.status === 429) return { status: 'rateLimited' }
     if (res.status === 502 || res.status === 503) return { status: 'aiUnavailable' }
     if (res.status === 401) return { status: 'error' }
