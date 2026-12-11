@@ -28,7 +28,7 @@ import {
   WINDOW_DAYS
 } from '../utils/stagnationDiagnosis.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
-import { resolvePlan } from '../utils/entitlements.js';
+import { resolvePlan, storedPlanOf } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -52,8 +52,8 @@ async function lazyFirebaseAuth(req, res, next) {
 const defaultDeps = {
   auth: lazyFirebaseAuth,
   async loadProfile(userId) {
-    const profile = await UserProfile.findOne({ uid: userId }).select('subscription.plan coachDiagnosisAcks').lean();
-    const { paid } = resolvePlan(profile?.subscription?.plan || 'free', userId);
+    const profile = await UserProfile.findOne({ uid: userId }).select('subscription coachDiagnosisAcks').lean();
+    const { paid } = resolvePlan(storedPlanOf(profile?.subscription), userId);
     return { paid, acks: Array.isArray(profile?.coachDiagnosisAcks) ? profile.coachDiagnosisAcks : [] };
   },
   async saveAcks(userId, acks) {
