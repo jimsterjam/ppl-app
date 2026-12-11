@@ -98,6 +98,7 @@ import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodSkipStore } from '@/stores/wodSkipStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useWodAccess } from '@/composables/useWodAccess'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { defaultDurationSec } from '@/utils/wodTimerPlan'
 import { formatWodDate, formatWodTime, minSecFromSeconds, secondsFromMinSec } from '@/utils/wodLogs'
@@ -128,7 +129,9 @@ const authStore = useAuthStore()
 // Kontos darf nie unter dem neuen landen)
 const ownerUid = ref('')
 
-const wod = computed(() => getWodById(props.wodId))
+const wodAccess = useWodAccess()
+// Gesperrte Workouts (Pro) zeigen nie Übungen, Ablauf oder Timer – auch nicht über alte Links oder den Verlauf (Absprache 10.12.)
+const wod = computed(() => (wodAccess.canUse(props.wodId) ? getWodById(props.wodId) : null))
 const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 const chips = computed(() => (wod.value ? wodChips(wod.value, t) : []))
 const amount = (mv) => wodAmountText(mv, t)
@@ -204,7 +207,7 @@ const skipDay = () => props.skipDate || new Date()
 const skipOffset = computed(() => skipStore.offsetFor(skipDay()))
 function skipToday() {
   if (skipBlocked.value) return
-  skipStore.skip(skipDay())
+  skipStore.skip(skipDay(), wodAccess.suggestionList.value.length)
 }
 
 // Der Start des Timers öffnet die Großansicht: das Fenster macht Platz (der Timer läuft weiter)

@@ -48,14 +48,14 @@
                 <button type="button" class="link" @click="confirmId = ''">{{ t('common.cancel') }}</button>
               </template>
               <template v-else>
-                <button type="button" class="link" data-testid="wod-edit" @click="startEdit(log)">{{ t('wod.edit') }}</button>
+                <button v-if="usable" type="button" class="link" data-testid="wod-edit" @click="startEdit(log)">{{ t('wod.edit') }}</button>
                 <button type="button" class="link" data-testid="wod-delete" @click="confirmId = log.clientId">{{ t('wod.delete') }}</button>
               </template>
             </div>
           </article>
         </section>
 
-        <section class="card">
+        <section v-if="usable" class="card">
           <h2 class="card-heading">{{ t('wod.taskTitle') }}<small>{{ chips[0]?.text }}</small></h2>
           <ul class="list">
             <template v-if="wod.format === 'emom'">
@@ -71,7 +71,7 @@
           </ul>
         </section>
 
-        <button type="button" class="cta" data-testid="wod-again" @click="startNew">{{ t('wod.doAgain') }}</button>
+        <button v-if="usable" type="button" class="cta" data-testid="wod-again" @click="startNew">{{ t('wod.doAgain') }}</button>
       </template>
     </div>
 
@@ -89,7 +89,7 @@ import { getWodById } from '@/data/wods'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodStore } from '@/stores/wodStore'
-import { wodAccessState } from '@/utils/wodAccess'
+import { canUseWod, wodAccessState } from '@/utils/wodAccess'
 import { barHeights, formatWodDate, formatWodTime, sortLogsNewestFirst, summarizeByWod } from '@/utils/wodLogs'
 import { wodAmountText, wodChips, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
 
@@ -101,6 +101,8 @@ const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 
 const wod = computed(() => getWodById(String(route.params.id || '')))
+// Gesperrtes Workout (z. B. nach Wechsel von Pro zu Free): Verlauf bleibt lesbar, aber keine Übungen und kein Neustart
+const usable = computed(() => Boolean(wod.value) && canUseWod(wod.value.id, { uid: authStore.uid || '', isPremium: subscription.isPremium }))
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
 watch(access, (state) => { if (state !== 'enabled') router.replace({ name: 'dashboard' }) }, { immediate: true })
 onMounted(() => { if (access.value === 'enabled') store.refresh().catch(() => {}) })

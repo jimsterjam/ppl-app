@@ -182,6 +182,13 @@ export const WODS = Object.freeze([
   }
 ])
 
+// Freie Workouts (Absprache 10.12.): drei feste, ohne Gerät, je ein anderes Format (AMRAP, Tabata, EMOM).
+// Keine Rotation – so bleibt der Rest ein Grund für Pro. Muss mit FREE_WOD_IDS in server/utils/wodCatalog.js
+// übereinstimmen (Test wodCatalog.test.js). IDs nie ändern, sonst verlieren Nutzer den Zugang zu ihrem Verlauf.
+export const FREE_WOD_IDS = Object.freeze(['wod-13', 'wod-28', 'wod-18'])
+export const FREE_WODS = Object.freeze(FREE_WOD_IDS.map((id) => WODS.find((w) => w.id === id)))
+export const isFreeWod = (id) => FREE_WOD_IDS.includes(id)
+
 export function getWodById(id) {
   return WODS.find((w) => w.id === id) || null
 }

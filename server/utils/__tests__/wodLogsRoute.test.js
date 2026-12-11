@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
-import { createWodLogsRouter } from '../../routes/wodLogs.js'
+import { createWodLogsRouter, createFullAccessCheck } from '../../routes/wodLogs.js'
 import { WOD_LOG_LIMITS } from '../wodLog.js'
+import { FREE_WOD_IDS } from '../wodCatalog.js'
 
 const NOW = new Date('2026-12-07T10:00:00Z')
 
@@ -54,7 +55,8 @@ describe('/api/wod-logs', () => {
         req.auth = { userId: uid }
         next()
       },
-      gate: (req, res, next) => (req.headers['x-test-admin'] === '1' ? next() : res.status(403).json({ error: 'Forbidden' })),
+      // 'free1' hat nur Free-Zugang, alle anderen vollen Zugang (Admin oder Pro)
+      fullAccess: async (userId) => userId !== 'free1',
       store,
       now: () => NOW,
       limiter: () => limitDecision
@@ -67,10 +69,10 @@ describe('/api/wod-logs', () => {
   after(() => new Promise((r) => server.close(r)))
   beforeEach(() => { store.rows.clear(); limitDecision = { allowed: true, retryAfterSec: 0 } })
 
-  const call = (method, url, { user = 'u1', admin = '1', body } = {}) =>
+  const call = (method, url, { user = 'u1', body } = {}) =>
     fetch(url, {
       method,
-      headers: { 'content-type': 'application/json', ...(user ? { 'x-test-user': user } : {}), ...(admin ? { 'x-test-admin': admin } : {}) },
+      headers: { 'content-type': 'application/json', ...(user ? { 'x-test-user': user } : {}) },
       body: body ? JSON.stringify(body) : undefined
     })
 
@@ -82,11 +84,28 @@ describe('/api/wod-logs', () => {
     assert.equal(store.rows.size, 0)
   })
 
-  test('Gegenfall: eingeloggt, aber nicht freigeschaltet (kein Admin): 403 bei allen Aufrufen, nichts gespeichert', async () => {
-    assert.equal((await call('GET', base, { admin: null })).status, 403)
-    assert.equal((await call('POST', base, { admin: null, body: entry() })).status, 403)
-    assert.equal((await call('DELETE', `${base}/wl_abcdef123456`, { admin: null })).status, 403)
+  test('Gegenfall: Free-Konto darf kein Pro-Workout speichern oder dazu laden: 403, nichts gespeichert', async () => {
+    assert.equal(FREE_WOD_IDS.includes('wod-01'), false)
+    const post = await call('POST', base, { user: 'free1', body: entry({ wodId: 'wod-01' }) })
+    assert.equal(post.status, 403)
+    assert.equal((await post.json()).code, 'PRO_REQUIRED')
+    assert.equal((await call('GET', `${base}?wodId=wod-01`, { user: 'free1' })).status, 403)
     assert.equal(store.rows.size, 0)
+  })
+
+  test('Free-Konto: alle freien Workouts gehen (speichern, laden, löschen), die ganze Liste des Kontos ist lesbar', async () => {
+    for (const id of FREE_WOD_IDS) {
+      const clientId = `wl_free_${id.replace('-', '')}`
+      assert.equal((await call('POST', base, { user: 'free1', body: entry({ clientId, wodId: id, rounds: 3, timeSeconds: undefined }) })).status, 201, id)
+      assert.equal((await call('GET', `${base}?wodId=${id}`, { user: 'free1' })).status, 200, id)
+    }
+    const all = await (await call('GET', base, { user: 'free1' })).json()
+    assert.equal(all.length, FREE_WOD_IDS.length)
+    assert.equal((await call('DELETE', `${base}/wl_free_wod13`, { user: 'free1' })).status, 200)
+  })
+
+  test('Konto mit vollem Zugang darf auch Pro-Workouts speichern', async () => {
+    assert.equal((await call('POST', base, { body: entry({ wodId: 'wod-01' }) })).status, 201)
   })
 
   test('Anlegen: 201 und der bereinigte Eintrag kommt zurück', async () => {
@@ -224,5 +243,36 @@ describe('Konto-Export und -Löschung kennen WodLog', () => {
   })
   test('Löschbericht enthält wodLogs von Anfang an (auch wenn das Löschen fehlschlägt)', () => {
     assert.match(src, /monthlyReports: 0,\s*\n\s*wodLogs: 0\s*\n\s*\}/)
+  })
+})
+
+describe('Voller Zugang (Admin oder bezahlter Plan)', () => {
+  const env = { ADMIN_UIDS: 'admin1, admin2', NODE_ENV: 'production' }
+  const plans = { free1: 'free', pro1: 'pro', elite1: 'elite', odd1: 'kaputt' }
+  const check = createFullAccessCheck({ loadPlan: async (id) => plans[id], env })
+
+  test('Admin-UID, Pro und Elite ja', async () => {
+    assert.equal(await check('admin1'), true)
+    assert.equal(await check('admin2'), true)
+    assert.equal(await check('pro1'), true)
+    assert.equal(await check('elite1'), true)
+  })
+
+  test('Gegenfall: Free, fehlendes Profil, unbekannter Plan, leere UID nein', async () => {
+    assert.equal(await check('free1'), false)
+    assert.equal(await check('ohneProfil'), false)
+    assert.equal(await check('odd1'), false)
+    assert.equal(await check(''), false)
+    assert.equal(await check(undefined), false)
+  })
+
+  test('ADMIN_UIDS nicht gesetzt: niemand ist Admin (Gegenfall, nie offen)', async () => {
+    const noAdmin = createFullAccessCheck({ loadPlan: async () => 'free', env: { NODE_ENV: 'production' } })
+    assert.equal(await noAdmin('admin1'), false)
+  })
+
+  test('Test-Überschreibung des Plans (SUBSCRIPTION_FORCE_PLAN) gilt in Produktion nicht', async () => {
+    const forced = createFullAccessCheck({ loadPlan: async () => 'free', env: { NODE_ENV: 'production', SUBSCRIPTION_FORCE_PLAN: 'pro' } })
+    assert.equal(await forced('free1'), false)
   })
 })

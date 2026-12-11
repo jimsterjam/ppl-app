@@ -1,15 +1,34 @@
 import express from 'express';
 import WodLog from '../models/WodLog.js';
-import { requireAdminUid } from '../middleware/adminAuth.js';
+import { parseAdminUids } from '../middleware/adminAuth.js';
+import UserProfile from '../models/UserProfile.js';
+import { resolvePlan } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
 import { validateWodLogInput, WOD_LOG_LIMITS } from '../utils/wodLog.js';
-import { WOD_IDS } from '../utils/wodCatalog.js';
+import { WOD_IDS, isFreeWodId } from '../utils/wodCatalog.js';
 
 // "Your Workout of the Day": Ergebnisse speichern und laden (kein KI-Aufruf, kein Einfluss auf Workouts/Statistik).
 //
-// Zugang: vorerst nur Konten aus ADMIN_UIDS (Absprache 07.12.). Später wird `gate` durch die Premium-Prüfung
-// ersetzt – die Route selbst bleibt gleich. Nicht konfiguriert = gesperrt (503), nie offen.
+// Zugang (Absprache 10.12.): Die freien Workouts (FREE_WOD_IDS in utils/wodCatalog.js) darf jedes angemeldete Konto
+// laden und speichern. Alle anderen nur Konten mit vollem Zugang: Admin (ADMIN_UIDS) oder bezahlter Plan. Der Client
+// zeigt gesperrte Workouts nur mit Titel; dies ist die Prüfung dahinter (Antwort 403, nichts wird gespeichert).
+// Eigene Einträge ansehen und löschen bleibt immer möglich (z. B. nach einem Wechsel zurück zu Free).
+async function loadStoredPlan(userId) {
+  const profile = await UserProfile.findOne({ uid: userId }).select('subscription.plan').lean();
+  return profile?.subscription?.plan;
+}
+
+// Austauschbar für Tests (Profil-Suche und Umgebung). Fehler der Suche werden nicht verschluckt: Die Route antwortet dann 500.
+export function createFullAccessCheck({ loadPlan = loadStoredPlan, env = process.env } = {}) {
+  return async (userId) => {
+    if (!userId) return false;
+    if (parseAdminUids(env.ADMIN_UIDS).has(userId)) return true;
+    return resolvePlan(await loadPlan(userId), userId, env).paid;
+  };
+}
+const defaultFullAccess = createFullAccessCheck();
+
 // Die Firebase-Anmeldung wird erst beim ersten Aufruf geladen (wie routes/monthlyReports.js): Das Admin-SDK
 // verlangt beim Laden Zugangsdaten, die in Tests nicht vorhanden sind.
 async function lazyFirebaseAuth(req, res, next) {
@@ -62,7 +81,9 @@ const defaultStore = {
 
 export function createWodLogsRouter(overrides = {}) {
   const auth = overrides.auth || lazyFirebaseAuth;
-  const gate = overrides.gate || requireAdminUid;
+  const fullAccess = overrides.fullAccess || defaultFullAccess;
+  // Darf dieses Konto dieses Workout nutzen? Freie Workouts immer, die übrigen nur mit vollem Zugang.
+  const mayUse = async (userId, wodId) => isFreeWodId(wodId) || (await fullAccess(userId));
   const store = overrides.store || defaultStore;
   const now = overrides.now || (() => new Date());
   const checkLimit = overrides.limiter || createUserRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: RATE_LIMIT_MAX });
@@ -80,11 +101,12 @@ export function createWodLogsRouter(overrides = {}) {
     next();
   }
 
-  router.get('/', auth, gate, limited, async (req, res) => {
+  router.get('/', auth, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
       const wodId = typeof req.query.wodId === 'string' ? req.query.wodId : '';
       if (wodId && !WOD_IDS.includes(wodId)) return res.status(400).json({ error: 'invalid wodId' });
+      if (wodId && !(await mayUse(userId, wodId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
       const logs = await store.list(userId, { wodId: wodId || undefined });
       res.json(logs.map(publicShape));
     } catch (err) {
@@ -94,12 +116,13 @@ export function createWodLogsRouter(overrides = {}) {
   });
 
   // Anlegen ODER ändern (Upsert nach clientId): erneutes Senden erzeugt nie einen Doppel-Eintrag.
-  router.post('/', auth, gate, limited, async (req, res) => {
+  router.post('/', auth, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
 
       const checked = validateWodLogInput(req.body, { now });
       if (checked.error) return res.status(400).json({ error: checked.error });
+      if (!(await mayUse(userId, checked.value.wodId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
 
       // Weiche Grenze (Missbrauchsschutz, kein Abrechnungszähler): Bei gleichzeitigen Anfragen verschiedener clientIds kann sie
       // um wenige Einträge überschritten werden. Das Anfrage-Limit je Minute begrenzt die Abweichung; eine exakte,
@@ -125,7 +148,7 @@ export function createWodLogsRouter(overrides = {}) {
     }
   });
 
-  router.delete('/:clientId', auth, gate, limited, async (req, res) => {
+  router.delete('/:clientId', auth, limited, async (req, res) => {
     try {
       const { userId } = req.auth;
       const removed = await store.remove(userId, String(req.params.clientId || ''));

@@ -6,6 +6,7 @@
 import { defineStore } from 'pinia'
 import { deleteWodLog, listWodLogs, saveWodLog } from '@/api/wodLogs'
 import { getAuthToken } from '@/utils/authToken'
+import { isFreeWod } from '@/data/wods'
 import { createAccountGuard } from '@/utils/accountGuard'
 import { belongsToActiveAccount, getActiveUid, readPref, writePref } from '@/utils/userScopedStorage'
 import { mergeServerAndPending, newWodLogClientId, localDateString } from '@/utils/wodLogs'
@@ -194,7 +195,13 @@ export const useWodStore = defineStore('wod', {
             if (myEpoch !== epoch || !guard.isStillActive() || !guard.tokenMatches(token)) return
             const res = op.op === 'delete' ? await deleteWodLog(token, op.clientId) : await saveWodLog(token, op.log)
             if (myEpoch !== epoch || !guard.isStillActive()) return
-            if (res.status === 'locked') { this.locked = true; return }
+            if (res.status === 'locked') {
+              // 403 gilt je Workout: ein Pro-Workout, das dieses Konto nicht nutzen darf (z. B. nach Wechsel zu Free), kann nie
+              // gesendet werden. Auftrag verwerfen, damit er die übrigen nicht blockiert. Bei freien Workouts bleibt es beim Kontosperre.
+              if (op.op === 'save' && op.log?.wodId && !isFreeWod(op.log.wodId)) { this.dropOp(op); this.recompute(); this.persist(); continue }
+              this.locked = true
+              return
+            }
             if (res.status === 'rate_limited' || res.status === 'error') return // später erneut
             if (res.status === 'limit') {
               // Höchstzahl an Einträgen erreicht: Eintrag bleibt lokal (mit Hinweis), wird aber nicht in einer Schleife wiederholt

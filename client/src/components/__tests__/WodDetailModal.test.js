@@ -167,7 +167,8 @@ describe('WodDetailModal', () => {
   })
 
   it('Gegenfall: Wechselt die angezeigte Konto-ID bei offenem Fenster, schließt es und verwirft die Eingaben', async () => {
-    const w = await open()
+    // freies Workout: bleibt auch für das andere (Free-)Konto offen, so zeigt der Test, dass die Eingabe wirklich verworfen wird
+    const w = await open({ wodId: 'wod-13' })
     await w.find('[data-testid="wod-note"]').setValue('Notiz von Konto A')
     useAuthStore().user = { uid: 'uid-b', emailVerified: true }
     await flushPromises()
