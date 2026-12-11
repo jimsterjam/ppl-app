@@ -83,11 +83,21 @@ describe('wodStore', () => {
 
   it('Kein Zugang ("locked"): Auftrag bleibt, Funktion meldet gesperrt, kein erneuter Versuch in einer Schleife', async () => {
     api.saveWodLog.mockResolvedValue({ status: 'locked' })
-    store.save(entry())
+    store.save(entry({ wodId: 'wod-13' })) // freies Workout: 403 heißt wirklich „Konto gesperrt“
     await flushAll()
     expect(store.locked).toBe(true)
     expect(store.pending).toHaveLength(1)
     expect(api.saveWodLog).toHaveBeenCalledTimes(1)
+  })
+
+  it('403 bei einem Pro-Workout, das das Konto nicht nutzen darf: nur dieser Auftrag fällt weg, spätere freie Einträge werden trotzdem gesendet', async () => {
+    api.saveWodLog.mockImplementation(async (_t, log) => (log.wodId === 'wod-01' ? { status: 'locked' } : { status: 'ok', data: log }))
+    store.save(entry({ wodId: 'wod-01' }))
+    const free = store.save(entry({ wodId: 'wod-13' }))
+    await flushAll()
+    expect(store.locked).toBe(false)
+    expect(store.pending).toHaveLength(0)
+    expect(store.serverLogs.map((l) => l.clientId)).toEqual([free.clientId])
   })
 
   it('Löschen: sofort weg, Löschauftrag wird gesendet; "nicht gefunden" gilt als erledigt', async () => {

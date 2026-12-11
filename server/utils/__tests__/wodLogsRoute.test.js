@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
-import { createWodLogsRouter } from '../../routes/wodLogs.js'
+import { createWodLogsRouter, createFullAccessCheck } from '../../routes/wodLogs.js'
 import { WOD_LOG_LIMITS } from '../wodLog.js'
 import { FREE_WOD_IDS } from '../wodCatalog.js'
 
@@ -243,5 +243,36 @@ describe('Konto-Export und -Löschung kennen WodLog', () => {
   })
   test('Löschbericht enthält wodLogs von Anfang an (auch wenn das Löschen fehlschlägt)', () => {
     assert.match(src, /monthlyReports: 0,\s*\n\s*wodLogs: 0\s*\n\s*\}/)
+  })
+})
+
+describe('Voller Zugang (Admin oder bezahlter Plan)', () => {
+  const env = { ADMIN_UIDS: 'admin1, admin2', NODE_ENV: 'production' }
+  const plans = { free1: 'free', pro1: 'pro', elite1: 'elite', odd1: 'kaputt' }
+  const check = createFullAccessCheck({ loadPlan: async (id) => plans[id], env })
+
+  test('Admin-UID, Pro und Elite ja', async () => {
+    assert.equal(await check('admin1'), true)
+    assert.equal(await check('admin2'), true)
+    assert.equal(await check('pro1'), true)
+    assert.equal(await check('elite1'), true)
+  })
+
+  test('Gegenfall: Free, fehlendes Profil, unbekannter Plan, leere UID nein', async () => {
+    assert.equal(await check('free1'), false)
+    assert.equal(await check('ohneProfil'), false)
+    assert.equal(await check('odd1'), false)
+    assert.equal(await check(''), false)
+    assert.equal(await check(undefined), false)
+  })
+
+  test('ADMIN_UIDS nicht gesetzt: niemand ist Admin (Gegenfall, nie offen)', async () => {
+    const noAdmin = createFullAccessCheck({ loadPlan: async () => 'free', env: { NODE_ENV: 'production' } })
+    assert.equal(await noAdmin('admin1'), false)
+  })
+
+  test('Test-Überschreibung des Plans (SUBSCRIPTION_FORCE_PLAN) gilt in Produktion nicht', async () => {
+    const forced = createFullAccessCheck({ loadPlan: async () => 'free', env: { NODE_ENV: 'production', SUBSCRIPTION_FORCE_PLAN: 'pro' } })
+    assert.equal(await forced('free1'), false)
   })
 })

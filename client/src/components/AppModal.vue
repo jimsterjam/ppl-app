@@ -2,6 +2,8 @@
   <teleport to="body">
     <div v-if="modelValue" class="modal-overlay" role="presentation" @click.self="overlayClick">
       <div
+        ref="dialogEl"
+        tabindex="-1"
         :class="['modal', 'glass-strong', type, modalClass]"
         role="dialog"
         aria-modal="true"
@@ -95,13 +97,16 @@ function onKey(e) {
   if (e.key === 'Escape' && !props.persistent) { onDismiss() }
 }
 
+const dialogEl = ref(null)
 const { lock: lockBodyScroll, unlock: unlockBodyScroll } = useScrollLock()
 
 watch(() => props.modelValue, async (open) => {
   if (open) {
     lockBodyScroll()
     await nextTick()
-    confirmBtn.value?.focus?.()
+    // Ein ausgegrauter Bestätigen-Knopf nimmt keinen Fokus: dann auf das Fenster selbst, damit es vorgelesen wird
+    if (props.confirmDisabled) dialogEl.value?.focus?.()
+    else confirmBtn.value?.focus?.()
     window.addEventListener('keydown', onKey)
   } else {
     unlockBodyScroll()

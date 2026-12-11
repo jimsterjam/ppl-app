@@ -14,12 +14,20 @@ import { WOD_IDS, isFreeWodId } from '../utils/wodCatalog.js';
 // laden und speichern. Alle anderen nur Konten mit vollem Zugang: Admin (ADMIN_UIDS) oder bezahlter Plan. Der Client
 // zeigt gesperrte Workouts nur mit Titel; dies ist die Prüfung dahinter (Antwort 403, nichts wird gespeichert).
 // Eigene Einträge ansehen und löschen bleibt immer möglich (z. B. nach einem Wechsel zurück zu Free).
-async function defaultFullAccess(userId) {
-  if (!userId) return false;
-  if (parseAdminUids(process.env.ADMIN_UIDS).has(userId)) return true;
+async function loadStoredPlan(userId) {
   const profile = await UserProfile.findOne({ uid: userId }).select('subscription.plan').lean();
-  return resolvePlan(profile?.subscription?.plan, userId).paid;
+  return profile?.subscription?.plan;
 }
+
+// Austauschbar für Tests (Profil-Suche und Umgebung). Fehler der Suche werden nicht verschluckt: Die Route antwortet dann 500.
+export function createFullAccessCheck({ loadPlan = loadStoredPlan, env = process.env } = {}) {
+  return async (userId) => {
+    if (!userId) return false;
+    if (parseAdminUids(env.ADMIN_UIDS).has(userId)) return true;
+    return resolvePlan(await loadPlan(userId), userId, env).paid;
+  };
+}
+const defaultFullAccess = createFullAccessCheck();
 
 // Die Firebase-Anmeldung wird erst beim ersten Aufruf geladen (wie routes/monthlyReports.js): Das Admin-SDK
 // verlangt beim Laden Zugangsdaten, die in Tests nicht vorhanden sind.
