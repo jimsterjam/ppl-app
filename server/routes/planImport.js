@@ -48,10 +48,15 @@ async function defaultRunModel(messages, { requestId }) {
     model: MODEL,
     messages,
     temperature: 0,
-    max_tokens: 3000,
+    max_tokens: 6000,
     response_format: { type: 'json_object' }
-  }, { timeout: AI_TIMEOUT_MS }));
+  }, { timeout: AI_TIMEOUT_MS }), { attempts: 0 }); // ein Versuch: Wake (15 s) + 30 s bleibt unter dem 90-s-Limit des Clients
   markRelayContact();
+  if (completion?.choices?.[0]?.finish_reason === 'length') {
+    const truncated = new Error('AI response truncated');
+    truncated.code = 'AI_TRUNCATED';
+    throw truncated;
+  }
   logAiUsage('plan-import', completion?.usage, { model: MODEL, requestId });
   return parseJsonSafely(completion?.choices?.[0]?.message?.content || '', { requestId, context: 'plan-import' });
 }

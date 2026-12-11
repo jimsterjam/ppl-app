@@ -213,11 +213,13 @@ export function previewToPlanInput(preview, { createdIds = new Map(), planName =
   const days = []
   for (const day of preview?.days || []) {
     const exercises = []
+    const usedIds = new Set() // eine Übung je Tag nur einmal (wie im Plan-Builder)
     for (const ex of day.exercises) {
       if (ex.choice === 'skip') continue
       const isCatalog = ex.choice === 'catalog' && ex.entry
       const exerciseId = isCatalog ? entryId(ex.entry) : createdIds.get(ex.name.trim().toLowerCase())
-      if (!exerciseId) continue
+      if (!exerciseId || usedIds.has(exerciseId)) continue
+      usedIds.add(exerciseId)
       // Messart und Gewicht richten sich nach der Übung selbst (Katalog) bzw. der Angabe der KI (eigene Übung).
       const mode = isCatalog ? ex.entry.measureMode : (ex.timed ? 'time' : 'weight')
       const weighted = !mode || mode === 'weight'

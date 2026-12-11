@@ -162,9 +162,9 @@ Review-Runde die Funde hier eintragen. Ein Thema, das zum dritten Mal auftaucht,
 | Thema | Auswertung bis #240 | seit 09.12. |
 |---|---|---|
 | Zustände und Randfälle der Oberfläche | 9 | 0 |
-| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 2 (#241) |
+| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 4 (#241, #248: userId fehlte an eigener Übung, UID-Prüfung nur beim Mounten) |
 | Asynchrone Reihenfolge | 5 | 0 |
-| Randwerte, Rundung, Null | 4 | 0 |
+| Randwerte, Rundung, Null | 4 | 3 (#248: Duplikate je Tag, KI-Antwort ohne Typprüfung, max_tokens/Timeout-Budget) |
 | Zusage im PR-Text nicht ganz eingehalten | 4 | 0 |
 | Grenzen und Limits | 4 | 0 |
 | Tests ohne Aussage | 3 | 0 |

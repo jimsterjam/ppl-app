@@ -92,6 +92,19 @@ describe('PlanImportView', () => {
     expect(parsePlanText).not.toHaveBeenCalled()
   })
 
+  it('Kaltstart: UID zuerst "guest" wirft den Admin nicht raus, erst ein fremdes Konto wird zurückgeschickt', async () => {
+    uid.value = 'guest'
+    mountView()
+    await flushPromises()
+    expect(router.replace).not.toHaveBeenCalled()
+    uid.value = ADMIN
+    await flushPromises()
+    expect(router.replace).not.toHaveBeenCalled()
+    uid.value = 'someone-else'
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledWith({ name: 'plans' })
+  })
+
   it('Text -> Vorschau: Hinweis zu mehreren Wochen, ähnliche und neue Übung markiert, Startgewicht sichtbar', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -115,7 +128,7 @@ describe('PlanImportView', () => {
     await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
     await flushPromises()
     expect(createCustomExercise).toHaveBeenCalledTimes(1)
-    expect(createCustomExercise.mock.calls[0][0]).toEqual({ name: 'Face Pull', muscleGroup: 'shoulders' })
+    expect(createCustomExercise.mock.calls[0][0]).toEqual({ name: 'Face Pull', muscleGroup: 'shoulders', userId: ADMIN })
     const plans = getTrainingPlans(ADMIN)
     expect(plans).toHaveLength(1)
     const exercises = plans[0].days[0].exercises

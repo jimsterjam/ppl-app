@@ -141,6 +141,17 @@ describe('previewToPlanInput', () => {
     expect(build(preview, { createdIds: new Map([['cable crossover special', 'c1']]) }).days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_3', 'c1', 'ex_5'])
   })
 
+  it('dieselbe Übung zweimal in einem Tag landet nur einmal im Plan (erste bleibt), an anderen Tagen bleibt sie erlaubt', () => {
+    const plan = serverPlan({ days: [
+      { label: 'A', exercises: [{ name: 'Bench Press Barbell', sets: 3 }, { name: 'Bench Press Barbell', sets: 5 }] },
+      { label: 'B', exercises: [{ name: 'Bench Press Barbell', sets: 3 }] }
+    ] })
+    const input = build(buildImportPreview(plan, CATALOG))
+    expect(input.days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_1'])
+    expect(input.days[0].exercises[0].sets).toBe(3)
+    expect(input.days[1].exercises.map((e) => e.exerciseId)).toEqual(['ex_1'])
+  })
+
   it('eigene Übung ohne angelegte ID wird nicht in den Plan geschrieben (nie eine Übung ohne ID)', () => {
     const input = build(buildImportPreview(serverPlan(), CATALOG), { createdIds: new Map() })
     expect(input.days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_1', 'ex_3', 'ex_5'])
@@ -161,8 +172,9 @@ describe('previewToPlanInput', () => {
   })
 
   it('höchstens 7 Tage und 12 Übungen je Tag, auch wenn die Vorschau mehr enthält', () => {
-    const many = Array.from({ length: 10 }, (_, i) => ({ label: `D${i}`, exercises: Array.from({ length: 15 }, () => ({ name: 'Bench Press Barbell', sets: 3 })) }))
-    const plan = createPlan(build(buildImportPreview(serverPlan({ days: many }), CATALOG)))
+    const many = Array.from({ length: 10 }, (_, i) => ({ label: `D${i}`, exercises: Array.from({ length: 15 }, (_, j) => ({ name: `Move ${j}`, sets: 3 })) }))
+    const createdIds = new Map(Array.from({ length: 15 }, (_, j) => [`move ${j}`, `c${j}`]))
+    const plan = createPlan(build(buildImportPreview(serverPlan({ days: many }), CATALOG), { createdIds }))
     expect(plan.days).toHaveLength(7)
     expect(plan.days[0].exercises).toHaveLength(12)
   })

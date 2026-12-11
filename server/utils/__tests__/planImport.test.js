@@ -49,6 +49,16 @@ describe('buildImportMessages (Prompt-Injection-Schutz)', () => {
 })
 
 describe('normalizeImportResult', () => {
+  test('Namen und Bezeichnungen, die keine Texte sind, ergeben nie "[object Object]"', () => {
+    const r = normalizeImportResult(ai([
+      { label: { en: 'Push' }, exercises: [ex({ en: 'Bench Press' }), ex(['Squat']), ex('Row')] }
+    ], { planName: ['PPL'] }))
+    assert.equal(r.ok, true)
+    assert.deepEqual(r.plan.days[0].exercises.map((e) => e.name), ['Row'])
+    assert.equal(r.plan.days[0].label, '')
+    assert.equal(r.plan.name, '')
+  })
+
   test('gültige Antwort wird übernommen', () => {
     const r = normalizeImportResult(ai([{ label: 'Push', exercises: [ex('Bench Press', { sets: 4, weightKg: 60 })] }], { planName: 'PPL' }))
     assert.equal(r.ok, true)

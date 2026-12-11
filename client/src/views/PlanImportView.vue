@@ -111,7 +111,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderBar from '@/components/HeaderBar.vue'
@@ -151,17 +151,32 @@ const canCreate = computed(() => canCreatePlan(getTrainingPlans(userId.value)))
 const canSubmit = computed(() => step.value === 'input' && canCreate.value && text.value.trim().length > 0)
 const stats = computed(() => countImportStats(preview.value))
 
-onMounted(async () => {
-  if (!planImportAvailable({ uid: userId.value })) {
+// Die Anmeldung wird beim Kaltstart erst nach dem Mounten wiederhergestellt (UID zuerst 'guest'):
+// erst entscheiden, wenn ein Konto bekannt ist, und beim Kontowechsel nichts vom alten Konto behalten.
+async function loadCatalog(uid) {
+  try {
+    const list = await getMergedSortedExercises({ locale: String(locale.value || ''), includeRemote: false, userId: uid })
+    if (uid === userId.value) catalog.value = list
+  } catch {
+    if (uid === userId.value) catalog.value = []
+  }
+}
+
+watch(userId, (uid, previous) => {
+  if (uid === 'guest') return
+  if (!planImportAvailable({ uid })) {
     router.replace({ name: 'plans' })
     return
   }
-  try {
-    catalog.value = await getMergedSortedExercises({ locale: String(locale.value || ''), includeRemote: false, userId: userId.value })
-  } catch {
-    catalog.value = []
+  if (previous && previous !== 'guest' && previous !== uid) {
+    text.value = ''
+    preview.value = null
+    planName.value = ''
+    errorText.value = ''
+    step.value = 'input'
   }
-})
+  loadCatalog(uid)
+}, { immediate: true })
 
 function goBack() {
   router.push({ name: 'plan-new' })
@@ -223,7 +238,7 @@ async function save() {
     const createdIds = new Map()
     const token = await getIdToken().catch(() => null)
     for (const { key, ...payload } of customExercisesToCreate(preview.value)) {
-      const created = await createCustomExercise(payload, token)
+      const created = await createCustomExercise({ ...payload, userId: userId.value }, token)
       const id = String(created?._id || '')
       if (!id) throw new Error('custom exercise without id')
       createdIds.set(key, id)

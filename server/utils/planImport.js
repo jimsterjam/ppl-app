@@ -61,6 +61,7 @@ export function buildImportMessages(text, language = 'de') {
 }
 
 function cleanLine(value, max) {
+  if (typeof value !== 'string') return '';
   const cleaned = String(clampText(String(value ?? '').replace(/[<>]/g, ''), 10000)).replace(/\s+/g, ' ').trim();
   return String(clampText(cleaned, max)).trim();
 }
