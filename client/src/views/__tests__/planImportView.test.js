@@ -1,0 +1,166 @@
+// @vitest-environment happy-dom
+// Plan-Import (Absprache Jimmy 11.12.): Ablauf Text -> Vorschau -> Plan speichern, mit gemockten Server-Aufrufen.
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { ref } from 'vue'
+import { createI18nInstance } from '@/i18n'
+
+const ADMIN = '6zCFJN4TH3eqm470FiLgGBG337r2'
+const uid = ref(ADMIN)
+const router = { push: vi.fn(), replace: vi.fn() }
+const parsePlanText = vi.fn()
+const createCustomExercise = vi.fn()
+
+vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => ({ params: {}, query: {} }) }))
+vi.mock('@/composables/usePlanUserId', () => ({ usePlanUserId: () => uid, formatPlanDate: () => '' }))
+vi.mock('@/utils/firebaseAuth', () => ({ useFirebaseAuth: () => ({ getIdToken: async () => 'token' }) }))
+vi.mock('@/api/planImport', () => ({ parsePlanText: (...args) => parsePlanText(...args) }))
+vi.mock('@/api/customExercises', () => ({ createCustomExercise: (...args) => createCustomExercise(...args) }))
+vi.mock('@/api/trainingPlans', () => ({
+  fetchTrainingPlansRemote: vi.fn().mockResolvedValue([]),
+  pushTrainingPlanRemote: vi.fn().mockResolvedValue({}),
+  deleteTrainingPlanRemote: vi.fn().mockResolvedValue(true)
+}))
+vi.mock('@/api/favoriteWorkouts', () => ({
+  fetchFavoriteWorkoutsRemote: vi.fn().mockResolvedValue([]),
+  pushFavoriteWorkoutRemote: vi.fn().mockResolvedValue({}),
+  deleteFavoriteWorkoutRemote: vi.fn().mockResolvedValue(true)
+}))
+vi.mock('@/utils/exerciseList', () => ({
+  getMergedSortedExercises: async () => [
+    { _id: 'ex_1', name: 'Bankdrücken', name_en: 'bench press barbell', muscleGroup: 'Brust', category: 'push' },
+    { _id: 'ex_3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' }
+  ]
+}))
+vi.mock('@/stores/aiConsentStore', () => ({ useAiConsentStore: () => ({ request: async () => true, noteServerRefusal: vi.fn() }) }))
+
+import PlanImportView from '../PlanImportView.vue'
+import { getTrainingPlans } from '@/utils/trainingPlanStorage'
+
+const SERVER_PLAN = {
+  name: 'PPL',
+  weeksDetected: true,
+  weightsInPercent: false,
+  cut: { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] },
+  days: [{
+    label: 'Push',
+    cutExercises: 0,
+    exercises: [
+      { name: 'Bench Press Barbell', sets: 4, weightKg: 60, muscleGroup: 'chest', timed: false },
+      { name: 'Incline Dumbbell Press', sets: 3, weightKg: null, muscleGroup: 'chest', timed: false },
+      { name: 'Face Pull', sets: 3, weightKg: 20, muscleGroup: 'shoulders', timed: false }
+    ]
+  }]
+}
+
+function mountView(locale = 'de') {
+  const i18n = createI18nInstance()
+  i18n.global.locale.value = locale
+  return mount(PlanImportView, { global: { plugins: [createPinia(), i18n], stubs: { HeaderBar: true } } })
+}
+
+async function fillAndSubmit(wrapper) {
+  await wrapper.find('textarea').setValue('Tag 1 Push: Bench Press 4x8 60kg, Incline Dumbbell Press 3x10, Face Pull 3x15')
+  await wrapper.find('button.btn-primary').trigger('click')
+  await flushPromises()
+}
+
+describe('PlanImportView', () => {
+  beforeEach(() => {
+    const data = new Map()
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => (data.has(k) ? data.get(k) : null),
+      setItem: (k, v) => data.set(k, String(v)),
+      removeItem: (k) => data.delete(k)
+    })
+    setActivePinia(createPinia())
+    uid.value = ADMIN
+    router.push.mockClear()
+    router.replace.mockClear()
+    parsePlanText.mockReset()
+    createCustomExercise.mockReset()
+    parsePlanText.mockResolvedValue({ status: 'ok', plan: SERVER_PLAN })
+    createCustomExercise.mockResolvedValue({ _id: 'custom_42' })
+  })
+
+  it('Gegenannahme: andere Konten werden sofort zurück zur Planliste geschickt, ohne KI-Aufruf', async () => {
+    uid.value = 'someone-else'
+    mountView()
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledWith({ name: 'plans' })
+    expect(parsePlanText).not.toHaveBeenCalled()
+  })
+
+  it('Text -> Vorschau: Hinweis zu mehreren Wochen, ähnliche und neue Übung markiert, Startgewicht sichtbar', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(parsePlanText).toHaveBeenCalledTimes(1)
+    expect(parsePlanText.mock.calls[0][1]).toBe('de')
+    const html = wrapper.text()
+    expect(html).toContain('Mehrere Wochen erkannt')
+    expect(html).toContain('60 kg')
+    expect(html).toContain('1 Tag · 3 Übungen')
+    expect(wrapper.findAll('.tag--warn').map((n) => n.text())).toEqual(['ähnlich', 'neu'])
+  })
+
+  it('Speichern legt eigene Übung an und den Plan mit Startgewicht; weggelassene Übung fehlt', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    // "Face Pull" ist unbekannt: Standard = eigene Übung; die ähnliche (Incline) weglassen
+    const skipButtons = wrapper.findAll('.choice').filter((b) => b.text() === 'Weglassen')
+    await skipButtons[0].trigger('click')
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    expect(createCustomExercise).toHaveBeenCalledTimes(1)
+    expect(createCustomExercise.mock.calls[0][0]).toEqual({ name: 'Face Pull', muscleGroup: 'shoulders' })
+    const plans = getTrainingPlans(ADMIN)
+    expect(plans).toHaveLength(1)
+    const exercises = plans[0].days[0].exercises
+    expect(exercises.map((e) => e.exerciseId)).toEqual(['ex_1', 'custom_42'])
+    expect(exercises[0].startWeight).toBe(60)
+    expect(exercises[1].startWeight).toBe(20)
+    expect(router.replace).toHaveBeenCalled()
+  })
+
+  it('App auf Englisch: Sprache "en" geht an den Server, Texte sind englisch', async () => {
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(parsePlanText.mock.calls[0][1]).toBe('en')
+    expect(wrapper.text()).toContain('Several weeks detected')
+  })
+
+  it('Fehler des Servers werden als Text gezeigt, die Eingabe bleibt stehen', async () => {
+    parsePlanText.mockResolvedValue({ status: 'noPlan' })
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.error').text()).toContain('keinen Trainingsplan gefunden')
+    expect(wrapper.find('textarea').element.value).toContain('Bench Press')
+    expect(getTrainingPlans(ADMIN)).toHaveLength(0)
+  })
+
+  it('Alles weggelassen: Speichern ist gesperrt, es wird nichts angelegt', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    for (const button of wrapper.findAll('.choice').filter((b) => b.text() === 'Weglassen')) await button.trigger('click')
+    // exakte Übung (Bench) lässt sich nicht weglassen; zwei andere sind weg
+    expect(wrapper.findAll('.tag--skip')).toHaveLength(2)
+    expect(createCustomExercise).not.toHaveBeenCalled()
+  })
+
+  it('Gegenannahme: Plan-Limit (3 Pläne) verhindert den KI-Aufruf', async () => {
+    const { createTrainingPlan } = await import('@/utils/trainingPlanStorage')
+    const day = { label: 'A', type: 'push', goal: 'hypertrophy', exercises: [{ exerciseId: 'ex_1', name: 'x', muscleGroup: '', sets: 3 }] }
+    for (let i = 0; i < 3; i += 1) createTrainingPlan({ userId: ADMIN, name: `P${i}`, days: [day] })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.find('textarea').setValue('Tag 1 Push: Bench Press 4x8 60kg, Squat 3x5')
+    expect(wrapper.find('button.btn-primary').attributes('disabled')).toBeDefined()
+    expect(parsePlanText).not.toHaveBeenCalled()
+  })
+})

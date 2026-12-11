@@ -26,6 +26,7 @@ const PlanNewView = () => import('../views/PlanNewView.vue')
 const PlanTemplateView = () => import('../views/PlanTemplateView.vue')
 const PlanCustomInfoView = () => import('../views/PlanCustomInfoView.vue')
 const PlanBuilderView = () => import('../views/PlanBuilderView.vue')
+const PlanImportView = () => import('../views/PlanImportView.vue')
 const PlanDetailView = () => import('../views/PlanDetailView.vue')
 const WodListView = () => import('../views/WodListView.vue')
 const WodHistoryView = () => import('../views/WodHistoryView.vue')
@@ -62,6 +63,7 @@ const routes = [
       { path: 'plans/new', name: 'plan-new', component: PlanNewView },
       { path: 'plans/new/custom', name: 'plan-custom-info', component: PlanCustomInfoView },
       { path: 'plans/new/custom/build', name: 'plan-builder', component: PlanBuilderView },
+      { path: 'plans/new/import', name: 'plan-import', component: PlanImportView },
       { path: 'plans/new/:templateId', name: 'plan-template', component: PlanTemplateView },
       { path: 'plans/:id/edit', name: 'plan-edit', component: PlanBuilderView },
       { path: 'plans/:id', name: 'plan-detail', component: PlanDetailView },

@@ -1,0 +1,243 @@
+import { buildCatalogIndex, catalogNames, findCatalogEntryByName } from './exerciseMatch'
+import { PLAN_LIMITS, cleanPlanText } from './trainingPlan'
+import { deriveDayType } from './planBuilder'
+import { measureModeField } from './measureMode'
+
+// Plan-Import (Absprache Jimmy 11.12.): Die KI (Server, routes/planImport.js) liefert Tage, Übungen, Sätze und Startgewichte
+// als Vorschau. Hier der Teil im Client: jede Übung dem Katalog zuordnen, dem Nutzer die Wahl lassen, was mit Unbekanntem
+// geschieht, und aus der bestätigten Vorschau die Eingabe für den Plan bauen. Reine Funktionen, ohne Netz und Speicher.
+//
+// Zuordnung je Übung:
+//   exact   – Name im Katalog (auch andere Wortreihenfolge): wird ohne Rückfrage übernommen
+//   similar – ein Katalogeintrag mit ähnlichem Namen: wird vorgeschlagen und ist in der Vorschau sichtbar markiert
+//   unknown – nichts Passendes: eigene Übung anlegen (Standard) oder weglassen
+// Wahl (`choice`): 'catalog' | 'custom' | 'skip'
+
+export const SIMILAR_MIN_SCORE = 0.6
+
+const ABBREVIATIONS = Object.freeze({
+  db: ['dumbbell'], dbs: ['dumbbell'], bb: ['barbell'], kb: ['kettlebell'], ohp: ['overhead', 'press'], rdl: ['romanian', 'deadlift'],
+  bw: ['bodyweight']
+})
+// Gängige Namen aus Trainingsplänen, die der Katalog anders nennt. Das Ergebnis gilt immer nur als Vorschlag ("similar") und
+// ist in der Vorschau sichtbar. Jeder Eintrag muss im Katalog existieren (Test planImport.test.js).
+export const IMPORT_ALIASES = Object.freeze({
+  'squat': 'barbell high bar squat', 'back squat': 'barbell high bar squat', 'barbell squat': 'barbell high bar squat', 'barbell back squat': 'barbell high bar squat',
+  'front squat': 'front squat barbell',
+  'deadlift': 'barbell deadlift', 'conventional deadlift': 'barbell deadlift',
+  'overhead press': 'barbell seated overhead press', 'barbell overhead press': 'barbell seated overhead press', 'standing overhead press': 'barbell seated overhead press', 'military press': 'barbell seated overhead press', 'shoulder press': 'barbell seated overhead press',
+  'dumbbell shoulder press': 'dumbbell seated shoulder press', 'dumbbell overhead press': 'dumbbell standing overhead press',
+  'tricep pushdown': 'cable pushdown', 'triceps pushdown': 'cable pushdown', 'tricep pushdowns': 'cable pushdown', 'rope pushdown': 'cable pushdown (with rope attachment)',
+  'lat pulldown': 'lat pulldown wide grip', 'wide grip lat pulldown': 'lat pulldown wide grip',
+  'barbell row': 'barbell bent over row', 'bent over row': 'barbell bent over row', 'bent over barbell row': 'barbell bent over row', 'dumbbell row': 'dumbbell bent over row',
+  'pull up': 'pull-up', 'pullup': 'pull-up', 'chin up': 'chin-up', 'chinup': 'chin-up', 'dip': 'chest dip', 'dips': 'chest dip',
+  'lateral raise': 'dumbbell lateral raise', 'side raise': 'dumbbell lateral raise', 'side lateral raise': 'dumbbell lateral raise',
+  'biceps curl': 'dumbbell biceps curl', 'bicep curl': 'dumbbell biceps curl',
+  'skull crusher': 'barbell lying triceps extension skull crusher', 'skullcrusher': 'barbell lying triceps extension skull crusher',
+  'leg curl': 'lever lying leg curl', 'lying leg curl': 'lever lying leg curl', 'seated leg curl': 'lever seated leg curl',
+  'leg press': 'sled 45° leg press',
+  'cable fly': 'cable standing fly', 'cable crossover': 'cable standing fly',
+  'lunge': 'dumbbell lunge', 'lunges': 'dumbbell lunge'
+})
+
+const STOP_WORDS = new Set(['the', 'a', 'an', 'with', 'of', 'on', 'to', 'and', 'der', 'die', 'das', 'mit'])
+
+// Einfache Mehrzahl: "presses" -> "press", "curls" -> "curl"; "press" und kurze Wörter bleiben.
+function singular(word) {
+  if (word.length <= 3) return word
+  if (word.endsWith('sses')) return word.slice(0, -2)
+  return word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word
+}
+
+/** Wörter eines Übungsnamens: klein, ohne Satzzeichen, Abkürzungen ausgeschrieben, einfache Mehrzahl entfernt. */
+export function nameTokens(name) {
+  const words = String(name || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+  const out = []
+  for (const word of words) {
+    if (STOP_WORDS.has(word)) continue
+    for (const part of ABBREVIATIONS[word] || [word]) {
+      out.push(singular(part))
+    }
+  }
+  return new Set(out)
+}
+
+function jaccard(a, b) {
+  if (!a.size || !b.size) return 0
+  let shared = 0
+  for (const token of a) if (b.has(token)) shared += 1
+  return shared / (a.size + b.size - shared)
+}
+
+/** Schlüssel für die Alias-Tabelle: klein, ohne Satzzeichen, Leerzeichen einfach, Abkürzungen ausgeschrieben. */
+function aliasKey(name) {
+  const words = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+  return words.flatMap((word) => ABBREVIATIONS[word] || [word]).join(' ')
+}
+
+/** Einmal je Katalog aufbauen (ca. 1.300 Einträge): Index für exakte Treffer und Wortmengen für ähnliche. */
+export function buildImportMatcher(catalog) {
+  const list = Array.isArray(catalog) ? catalog : []
+  return {
+    index: buildCatalogIndex(list),
+    tokens: list.map((entry) => ({ entry, sets: catalogNames(entry).map(nameTokens).filter((set) => set.size) }))
+  }
+}
+
+/** @returns {{ status: 'exact'|'similar'|'unknown', entry: object|null, score: number }} */
+export function matchImportedExercise(matcher, name) {
+  const exact = findCatalogEntryByName(matcher.index, name)
+  if (exact) return { status: 'exact', entry: exact, score: 1 }
+  const aliasTarget = IMPORT_ALIASES[aliasKey(name)]
+  const aliased = aliasTarget ? findCatalogEntryByName(matcher.index, aliasTarget) : null
+  if (aliased) return { status: 'similar', entry: aliased, score: 0.9 }
+  const wanted = nameTokens(name)
+  let best = null
+  let bestScore = 0
+  for (const { entry, sets } of matcher.tokens) {
+    for (const set of sets) {
+      const score = jaccard(wanted, set)
+      const contains = [...wanted].every((token) => set.has(token))
+      // Bei gleichem Wert gewinnt ein Name, der alle gesuchten Wörter enthält, dann der kürzere (Grundübung statt Variante).
+      const better = score > bestScore
+        || (score === bestScore && best && ((contains && !best.contains) || (contains === best.contains && set.size < best.size)))
+      if (better) {
+        best = { entry, size: set.size, contains }
+        bestScore = score
+      }
+    }
+  }
+  return bestScore >= SIMILAR_MIN_SCORE
+    ? { status: 'similar', entry: best.entry, score: Math.round(bestScore * 100) / 100 }
+    : { status: 'unknown', entry: null, score: 0 }
+}
+
+const entryId = (entry) => String(entry?._id || entry?.exerciseId || entry?.id || '')
+const englishName = (entry) => String(entry?.name_en || entry?.name || '')
+
+/**
+ * Antwort des Servers (`plan`) zu einer Vorschau machen: je Übung Zuordnung und Standard-Wahl.
+ * Die Vorschau ist die einzige Quelle für das Anlegen; sie wird in der Ansicht nur per Wahl verändert.
+ */
+export function buildImportPreview(serverPlan, catalog) {
+  const matcher = buildImportMatcher(catalog)
+  const days = (Array.isArray(serverPlan?.days) ? serverPlan.days : []).map((day) => ({
+    label: String(day?.label || ''),
+    cutExercises: Number(day?.cutExercises) || 0,
+    exercises: (Array.isArray(day?.exercises) ? day.exercises : []).map((item) => {
+      const match = matchImportedExercise(matcher, item?.name)
+      return {
+        name: String(item?.name || ''),
+        sets: item?.sets,
+        weightKg: item?.weightKg ?? null,
+        muscleGroup: item?.muscleGroup || 'other',
+        timed: item?.timed === true,
+        match: match.status,
+        entry: match.entry,
+        choice: match.status === 'unknown' ? 'custom' : 'catalog'
+      }
+    })
+  }))
+  const cut = serverPlan?.cut || {}
+  return {
+    name: String(serverPlan?.name || ''),
+    days,
+    weeksDetected: serverPlan?.weeksDetected === true,
+    weightsInPercent: serverPlan?.weightsInPercent === true,
+    cut: {
+      days: Number(cut.days) || 0,
+      dayLabels: Array.isArray(cut.dayLabels) ? cut.dayLabels : [],
+      exercises: Number(cut.exercises) || 0,
+      exerciseNames: Array.isArray(cut.exerciseNames) ? cut.exerciseNames : []
+    }
+  }
+}
+
+export function countImportStats(preview) {
+  const all = (preview?.days || []).flatMap((day) => day.exercises)
+  return {
+    days: (preview?.days || []).length,
+    exercises: all.filter((ex) => ex.choice !== 'skip').length,
+    similar: all.filter((ex) => ex.match === 'similar').length,
+    custom: all.filter((ex) => ex.choice === 'custom').length,
+    skipped: all.filter((ex) => ex.choice === 'skip').length,
+    startWeights: all.filter((ex) => ex.choice !== 'skip' && ex.weightKg && !ex.timed).length
+  }
+}
+
+/** Neue Wahl für eine Übung (ändert die Vorschau nicht, gibt eine neue zurück). 'catalog' nur, wenn es einen Katalogeintrag gibt. */
+export function setExerciseChoice(preview, dayIndex, exIndex, choice) {
+  return {
+    ...preview,
+    days: preview.days.map((day, i) => (i !== dayIndex ? day : {
+      ...day,
+      exercises: day.exercises.map((ex, j) => {
+        if (j !== exIndex) return ex
+        if (choice === 'catalog' && !ex.entry) return ex
+        return ['catalog', 'custom', 'skip'].includes(choice) ? { ...ex, choice } : ex
+      })
+    }))
+  }
+}
+
+/** Eigene Übungen, die vor dem Speichern angelegt werden müssen (je Name einmal). `key` = Schlüssel für `createdIds`. */
+export function customExercisesToCreate(preview) {
+  const seen = new Set()
+  const out = []
+  for (const day of preview?.days || []) {
+    for (const ex of day.exercises) {
+      if (ex.choice !== 'custom') continue
+      const key = ex.name.trim().toLowerCase()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      out.push({ key, name: ex.name.trim().slice(0, 60), muscleGroup: ex.muscleGroup || 'other', ...measureModeField(ex.timed ? 'time' : 'weight') })
+    }
+  }
+  return out
+}
+
+/**
+ * Eingabe für `createTrainingPlan` aus der bestätigten Vorschau.
+ * @param {object} preview
+ * @param {{ createdIds?: Map<string, string>, planName?: string, dayFallback?: (n: number) => string }} [options]
+ *   `createdIds`: kleingeschriebener Name -> ID der eben angelegten eigenen Übung
+ * @returns {{ name: string, days: object[] }}
+ */
+export function previewToPlanInput(preview, { createdIds = new Map(), planName = '', dayFallback = (n) => `Day ${n}` } = {}) {
+  const days = []
+  for (const day of preview?.days || []) {
+    const exercises = []
+    for (const ex of day.exercises) {
+      if (ex.choice === 'skip') continue
+      const isCatalog = ex.choice === 'catalog' && ex.entry
+      const exerciseId = isCatalog ? entryId(ex.entry) : createdIds.get(ex.name.trim().toLowerCase())
+      if (!exerciseId) continue
+      // Messart und Gewicht richten sich nach der Übung selbst (Katalog) bzw. der Angabe der KI (eigene Übung).
+      const mode = isCatalog ? ex.entry.measureMode : (ex.timed ? 'time' : 'weight')
+      const weighted = !mode || mode === 'weight'
+      exercises.push({
+        exerciseId,
+        name: isCatalog ? englishName(ex.entry) : ex.name.trim(),
+        muscleGroup: isCatalog ? (ex.entry.muscleGroup || '') : (ex.muscleGroup || ''),
+        category: isCatalog ? (ex.entry.category || '') : '',
+        sets: ex.sets,
+        measureMode: mode,
+        ...(weighted && ex.weightKg ? { startWeight: ex.weightKg } : {})
+      })
+    }
+    if (!exercises.length) continue
+    days.push({
+      label: cleanPlanText(day.label, PLAN_LIMITS.maxLabel) || dayFallback(days.length + 1),
+      type: deriveDayType(exercises),
+      goal: 'hypertrophy',
+      exercises
+    })
+  }
+  return { name: cleanPlanText(planName || preview?.name, PLAN_LIMITS.maxName), days: days.slice(0, PLAN_LIMITS.maxDays) }
+}

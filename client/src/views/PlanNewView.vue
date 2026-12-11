@@ -34,19 +34,33 @@
         </span>
         <span class="chevron" aria-hidden="true"></span>
       </button>
+
+      <!-- Plan-Import: zunächst nur für das Admin-Konto (utils/planImportAccess.js) -->
+      <button v-if="importAvailable" type="button" class="card template-card" @click="router.push({ name: 'plan-import' })">
+        <span class="template-main">
+          <span class="card-title">{{ t('planImport.cardTitle') }}</span>
+          <span class="muted">{{ t('planImport.cardSub') }}</span>
+        </span>
+        <span class="chevron" aria-hidden="true"></span>
+      </button>
     </div>
 
   </div>
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { PLAN_TEMPLATES, PLAN_TEMPLATE_IDS } from '@/utils/planTemplates'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { planImportAvailable } from '@/utils/planImportAccess'
 
 const { t } = useI18n()
 const router = useRouter()
+const planUserId = usePlanUserId()
+const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
 
 const templates = PLAN_TEMPLATE_IDS.map((id) => PLAN_TEMPLATES[id])
 

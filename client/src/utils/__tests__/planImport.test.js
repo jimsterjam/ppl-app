@@ -1,0 +1,249 @@
+import { describe, it, expect } from 'vitest'
+import {
+  buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
+  customExercisesToCreate, previewToPlanInput, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+} from '../planImport.js'
+import rawCatalog from '../../data/default-exercises.json'
+import { curateDefaultExercises } from '../exerciseCuration.js'
+import { normalizeDefaultExercises } from '../normalizeDefaultExercises.js'
+import { normalizePlanExercises, createPlan, sanitizeStartWeight } from '../trainingPlan.js'
+import { planImportAvailable } from '../planImportAccess.js'
+
+const CATALOG = [
+  { _id: 'ex_1', id: '1', name: 'Bankdrücken', name_en: 'bench press barbell', muscleGroup: 'Brust', category: 'push' },
+  { _id: 'ex_2', id: '2', name: 'Schulterdrücken', name_en: 'overhead press', muscleGroup: 'Schultern', category: 'push' },
+  { _id: 'ex_3', id: '3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' },
+  { _id: 'ex_4', id: '4', name: 'Kniebeuge', name_en: 'full squat', muscleGroup: 'Beine', category: 'legs' },
+  { _id: 'ex_5', id: '5', name: 'Plank', name_en: 'plank', muscleGroup: 'Bauch', category: 'push', measureMode: 'time' },
+  { _id: 'ex_6', id: '6', name: 'Kabel Gesichtszug', name_en: 'cable face pull', muscleGroup: 'Schultern', category: 'pull' },
+  { _id: 'ex_7', id: '7', name: 'Rudern', name_en: 'barbell bent over row', muscleGroup: 'Rücken', category: 'pull' }
+]
+const matcher = buildImportMatcher(CATALOG)
+
+const serverPlan = (extra = {}) => ({
+  name: 'PPL',
+  weeksDetected: false,
+  weightsInPercent: false,
+  cut: { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] },
+  days: [{
+    label: 'Push',
+    cutExercises: 0,
+    exercises: [
+      { name: 'Bench Press Barbell', sets: 4, weightKg: 60, muscleGroup: 'chest', timed: false },
+      { name: 'Incline Dumbbell Press', sets: 3, weightKg: null, muscleGroup: 'chest', timed: false },
+      { name: 'Cable Crossover Special', sets: 3, weightKg: 20, muscleGroup: 'chest', timed: false },
+      { name: 'Plank', sets: 3, weightKg: 10, muscleGroup: 'abs', timed: true }
+    ]
+  }],
+  ...extra
+})
+
+describe('nameTokens', () => {
+  it('Abkürzungen ausgeschrieben, Mehrzahl entfernt, Füllwörter raus', () => {
+    expect([...nameTokens('Incline DB Presses with the BB')].sort()).toEqual(['barbell', 'dumbbell', 'incline', 'press'].sort())
+    expect([...nameTokens('RDL')].sort()).toEqual(['deadlift', 'romanian'])
+  })
+})
+
+describe('matchImportedExercise', () => {
+  it('Name aus dem Katalog (auch andere Wortreihenfolge) ist ein exakter Treffer', () => {
+    expect(matchImportedExercise(matcher, 'Bench Press Barbell').status).toBe('exact')
+    expect(matchImportedExercise(matcher, 'barbell bench press').entry._id).toBe('ex_1')
+  })
+
+  it('ähnlicher Name wird vorgeschlagen, nicht still übernommen', () => {
+    const m = matchImportedExercise(matcher, 'Incline Dumbbell Press')
+    expect(m.status).toBe('similar')
+    expect(m.entry._id).toBe('ex_3')
+    expect(m.score).toBeGreaterThanOrEqual(SIMILAR_MIN_SCORE)
+  })
+
+  it('Gegenannahme: andere Übung mit gleichem Wort (Dumbbell Curl vs. Barbell Row) wird NICHT zugeordnet', () => {
+    expect(matchImportedExercise(matcher, 'Dumbbell Curl').status).toBe('unknown')
+    expect(matchImportedExercise(matcher, 'Barbell Curl').status).toBe('unknown')
+    expect(matchImportedExercise(matcher, 'Leg Press').status).toBe('unknown')
+  })
+
+  it('leerer oder fehlender Name ist unbekannt, nie ein Fehler', () => {
+    for (const name of ['', '   ', null, undefined, '???']) {
+      expect(matchImportedExercise(matcher, name)).toEqual({ status: 'unknown', entry: null, score: 0 })
+    }
+  })
+
+  it('leerer Katalog: alles unbekannt', () => {
+    expect(matchImportedExercise(buildImportMatcher([]), 'Bench Press').status).toBe('unknown')
+    expect(matchImportedExercise(buildImportMatcher(null), 'Bench Press').status).toBe('unknown')
+  })
+})
+
+describe('buildImportPreview und Wahl', () => {
+  it('Standard-Wahl: exakt und ähnlich = Katalog, unbekannt = eigene Übung', () => {
+    const preview = buildImportPreview(serverPlan(), CATALOG)
+    expect(preview.days[0].exercises.map((e) => [e.match, e.choice])).toEqual([
+      ['exact', 'catalog'], ['similar', 'catalog'], ['unknown', 'custom'], ['exact', 'catalog']
+    ])
+  })
+
+  it('Hinweise des Servers (mehrere Wochen, Prozent, Kürzungen) kommen in der Vorschau an', () => {
+    const preview = buildImportPreview(serverPlan({
+      weeksDetected: true, weightsInPercent: true,
+      cut: { days: 2, dayLabels: ['A', 'B'], exercises: 1, exerciseNames: ['X'] }
+    }), CATALOG)
+    expect(preview.weeksDetected).toBe(true)
+    expect(preview.weightsInPercent).toBe(true)
+    expect(preview.cut).toEqual({ days: 2, dayLabels: ['A', 'B'], exercises: 1, exerciseNames: ['X'] })
+  })
+
+  it('kaputte Serverantwort ergibt eine leere Vorschau statt eines Fehlers', () => {
+    for (const bad of [null, undefined, {}, { days: 'x' }, { days: [null, { exercises: null }] }]) {
+      expect(() => buildImportPreview(bad, CATALOG)).not.toThrow()
+    }
+    expect(buildImportPreview(null, CATALOG).days).toEqual([])
+  })
+
+  it('Wahl ändern: weglassen, eigene Übung; Katalog nur, wenn es einen Eintrag gibt; Vorschau bleibt unverändert', () => {
+    const preview = buildImportPreview(serverPlan(), CATALOG)
+    const skipped = setExerciseChoice(preview, 0, 1, 'skip')
+    expect(skipped.days[0].exercises[1].choice).toBe('skip')
+    expect(preview.days[0].exercises[1].choice).toBe('catalog')
+    // unbekannte Übung hat keinen Katalogeintrag: 'catalog' wird abgelehnt
+    expect(setExerciseChoice(preview, 0, 2, 'catalog').days[0].exercises[2].choice).toBe('custom')
+    // ungültige Wahl wird ignoriert
+    expect(setExerciseChoice(preview, 0, 0, 'delete-everything').days[0].exercises[0].choice).toBe('catalog')
+  })
+
+  it('Zahlen für die Vorschau', () => {
+    const preview = setExerciseChoice(buildImportPreview(serverPlan(), CATALOG), 0, 1, 'skip')
+    expect(countImportStats(preview)).toEqual({ days: 1, exercises: 3, similar: 1, custom: 1, skipped: 1, startWeights: 2 })
+  })
+})
+
+describe('previewToPlanInput', () => {
+  const build = (preview, options) => previewToPlanInput(preview, options)
+
+  it('Katalog-Übung: englischer Katalogname, ID, Muskelgruppe, Startgewicht', () => {
+    const input = build(buildImportPreview(serverPlan(), CATALOG), { createdIds: new Map([['cable crossover special', 'custom_9']]) })
+    const [bench, incline, custom, plank] = input.days[0].exercises
+    expect(bench).toMatchObject({ exerciseId: 'ex_1', name: 'bench press barbell', muscleGroup: 'Brust', sets: 4, startWeight: 60 })
+    expect(incline).toMatchObject({ exerciseId: 'ex_3', name: 'dumbbell incline bench press' })
+    expect('startWeight' in incline).toBe(false)
+    expect(custom).toMatchObject({ exerciseId: 'custom_9', name: 'Cable Crossover Special', startWeight: 20 })
+    // Zeit-Übung bekommt nie ein Startgewicht, auch wenn die KI eines geliefert hat
+    expect(plank.measureMode).toBe('time')
+    expect('startWeight' in plank).toBe(false)
+  })
+
+  it('weggelassene Übungen fehlen, ein Tag ohne Übungen entfällt', () => {
+    let preview = buildImportPreview(serverPlan(), CATALOG)
+    for (let i = 0; i < 4; i += 1) preview = setExerciseChoice(preview, 0, i, 'skip')
+    expect(build(preview).days).toEqual([])
+    preview = setExerciseChoice(buildImportPreview(serverPlan(), CATALOG), 0, 0, 'skip')
+    expect(build(preview, { createdIds: new Map([['cable crossover special', 'c1']]) }).days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_3', 'c1', 'ex_5'])
+  })
+
+  it('eigene Übung ohne angelegte ID wird nicht in den Plan geschrieben (nie eine Übung ohne ID)', () => {
+    const input = build(buildImportPreview(serverPlan(), CATALOG), { createdIds: new Map() })
+    expect(input.days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_1', 'ex_3', 'ex_5'])
+  })
+
+  it('Tagesart aus den Kategorien, Tagesname-Ersatz und Planname', () => {
+    const preview = buildImportPreview(serverPlan({ days: [{ label: '', exercises: [{ name: 'Bench Press Barbell', sets: 3 }, { name: 'Overhead Press', sets: 3 }] }] }), CATALOG)
+    const input = build(preview, { planName: '  Mein Plan  ', dayFallback: (n) => `Tag ${n}` })
+    expect(input.name).toBe('Mein Plan')
+    expect(input.days[0]).toMatchObject({ label: 'Tag 1', type: 'push', goal: 'hypertrophy' })
+  })
+
+  it('Ergebnis lässt sich als Plan anlegen und behält das Startgewicht (Gegenprobe: Prozent/Text wird nie zum Gewicht)', () => {
+    const input = build(buildImportPreview(serverPlan(), CATALOG), { createdIds: new Map([['cable crossover special', 'c1']]) })
+    const plan = createPlan(input)
+    expect(plan.days[0].exercises[0].startWeight).toBe(60)
+    expect(plan.days[0].exercises.find((e) => e.exerciseId === 'ex_5').startWeight).toBeUndefined()
+  })
+
+  it('höchstens 7 Tage und 12 Übungen je Tag, auch wenn die Vorschau mehr enthält', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ label: `D${i}`, exercises: Array.from({ length: 15 }, () => ({ name: 'Bench Press Barbell', sets: 3 })) }))
+    const plan = createPlan(build(buildImportPreview(serverPlan({ days: many }), CATALOG)))
+    expect(plan.days).toHaveLength(7)
+    expect(plan.days[0].exercises).toHaveLength(12)
+  })
+})
+
+describe('customExercisesToCreate', () => {
+  it('je Name einmal, nur Wahl "eigene Übung", Zeit-Übungen mit Messart', () => {
+    const plan = serverPlan()
+    plan.days.push({ label: 'B', exercises: [{ name: 'cable crossover special', sets: 3 }, { name: 'Hold Thing', sets: 3, timed: true }] })
+    const list = customExercisesToCreate(buildImportPreview(plan, CATALOG))
+    expect(list.map((c) => c.key)).toEqual(['cable crossover special', 'hold thing'])
+    expect(list[1].measureMode).toBe('time')
+    expect(list[0]).toMatchObject({ name: 'Cable Crossover Special', muscleGroup: 'chest' })
+    expect('measureMode' in list[0]).toBe(false)
+  })
+
+  it('weggelassene unbekannte Übungen werden nicht angelegt; Name auf 60 Zeichen gekürzt', () => {
+    const long = 'L'.repeat(90)
+    const preview = buildImportPreview(serverPlan({ days: [{ label: 'A', exercises: [{ name: long, sets: 3 }, { name: 'Other Thing', sets: 3 }] }] }), CATALOG)
+    expect(customExercisesToCreate(preview)[0].name).toHaveLength(60)
+    expect(customExercisesToCreate(setExerciseChoice(setExerciseChoice(preview, 0, 0, 'skip'), 0, 1, 'skip'))).toEqual([])
+  })
+})
+
+describe('Startgewicht im Plan', () => {
+  it('gleiche Regel wie am Server: > 0 und <= 500, auf 0,5 gerundet, sonst kein Feld', () => {
+    expect(sanitizeStartWeight(60)).toBe(60)
+    expect(sanitizeStartWeight('62,3')).toBe(62.5)
+    for (const bad of [0, -1, 501, 'viel', NaN, Infinity, null, undefined, {}, true]) expect(sanitizeStartWeight(bad)).toBeNull()
+  })
+
+  it('normalizePlanExercises: Zeit-Übungen und ungültige Werte bekommen kein Feld, ältere Pläne bleiben gleich', () => {
+    const base = { exerciseId: 'ex_1', name: 'x', muscleGroup: '', sets: 3 }
+    const out = normalizePlanExercises([
+      { ...base, startWeight: 40 },
+      { ...base, startWeight: 40, measureMode: 'time' },
+      { ...base, startWeight: 'abc' },
+      { ...base }
+    ])
+    expect(out[0].startWeight).toBe(40)
+    expect('startWeight' in out[1]).toBe(false)
+    expect('startWeight' in out[2]).toBe(false)
+    expect('startWeight' in out[3]).toBe(false)
+  })
+})
+
+describe('planImportAvailable', () => {
+  it('nur das Admin-Konto; kein Konto, anderes Konto, Gast: nein', () => {
+    expect(planImportAvailable({ uid: '6zCFJN4TH3eqm470FiLgGBG337r2' })).toBe(true)
+    for (const uid of ['', undefined, 'guest', 'someone-else', ' 6zCFJN4TH3eqm470FiLgGBG337r2']) {
+      expect(planImportAvailable({ uid })).toBe(false)
+    }
+    expect(planImportAvailable()).toBe(false)
+  })
+})
+
+describe('Alias-Tabelle gegen den echten Katalog', () => {
+  const real = normalizeDefaultExercises(curateDefaultExercises(rawCatalog, { enableCuration: true, enableExoticFilter: true }))
+  const realMatcher = buildImportMatcher(real)
+
+  it('jedes Ziel der Alias-Tabelle gibt es im Katalog, und das Alias wird als Vorschlag (nicht als exakt) zugeordnet', () => {
+    for (const [alias, target] of Object.entries(IMPORT_ALIASES)) {
+      const result = matchImportedExercise(realMatcher, alias)
+      expect(result.entry, `${alias} -> ${target}`).toBeTruthy()
+      expect(['exact', 'similar']).toContain(result.status)
+      expect(String(result.entry.name_en || result.entry.name).toLowerCase(), alias).toBe(target.toLowerCase())
+    }
+  })
+
+  it('gängige Plan-Namen finden eine sinnvolle Übung', () => {
+    const pick = (name) => matchImportedExercise(realMatcher, name).entry?.name_en
+    expect(pick('Back Squat')).toBe('barbell high bar squat')
+    expect(pick('Tricep Pushdown')).toBe('cable pushdown')
+    expect(pick('Lat Pulldown')).toBe('lat pulldown wide grip')
+    expect(pick('Barbell Row')).toBe('barbell bent over row')
+    expect(pick('Deadlift')).toBe('barbell deadlift')
+    expect(pick('DB Shoulder Press')).toBe('dumbbell seated shoulder press')
+  })
+
+  it('Gegenannahme: Übungen ohne Katalogeintrag bleiben unbekannt (Face Pull, Hip Thrust mit Langhantel)', () => {
+    expect(matchImportedExercise(realMatcher, 'Face Pull').status).toBe('unknown')
+    expect(matchImportedExercise(realMatcher, 'Zottman Curl With Mars Rover').status).toBe('unknown')
+  })
+})

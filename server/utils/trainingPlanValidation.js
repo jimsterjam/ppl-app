@@ -13,6 +13,15 @@ export const PLAN_DAY_TYPES = Object.freeze(['push', 'pull', 'legs', 'fullbody']
 export const PLAN_GOALS = Object.freeze(['hypertrophy', 'strength']);
 // Messart einer Plan-Übung (wie client/src/utils/measureMode.js); Gewicht ist der Standard und wird nicht gespeichert.
 export const PLAN_MEASURE_MODES = Object.freeze(['time', 'repsTime']);
+// Startgewicht einer Plan-Übung (Plan-Import, Absprache 11.12.): nur als vorbelegter Wert fürs erste Training, nie als Vorschlag.
+export const PLAN_MAX_START_WEIGHT = 500;
+
+/** Startgewicht in kg: Zahl zwischen 0 (ausschließlich) und 500, auf 0,5 gerundet; sonst null (= kein Feld). */
+export function sanitizeStartWeight(value) {
+  const number = typeof value === 'string' ? Number(value.replace(',', '.')) : value;
+  if (typeof number !== 'number' || !Number.isFinite(number) || number <= 0 || number > PLAN_MAX_START_WEIGHT) return null;
+  return Math.round(number * 2) / 2 || null;
+}
 
 function cleanLine(value, max) {
   // Erst Steuerzeichen/Leerraum bereinigen, dann kürzen - sonst zählen führende Leerzeichen gegen die Länge.
@@ -46,7 +55,11 @@ export function sanitizePlanExercises(value) {
       muscleGroup: cleanLine(raw.muscleGroup, PLAN_LIMITS.maxMuscleGroup),
       sets: Number.isInteger(sets) ? Math.min(PLAN_LIMITS.maxSets, Math.max(1, sets)) : 3,
       // Messart nur bei Zeit-Übungen; sonst kein Feld (Gewicht ist der Standard, ältere Pläne haben es nie).
-      ...(PLAN_MEASURE_MODES.includes(raw.measureMode) ? { measureMode: raw.measureMode } : {})
+      ...(PLAN_MEASURE_MODES.includes(raw.measureMode) ? { measureMode: raw.measureMode } : {}),
+      // Startgewicht nur bei Gewicht-Übungen und nur wenn gültig; sonst kein Feld (ältere Pläne haben es nie).
+      ...(!PLAN_MEASURE_MODES.includes(raw.measureMode) && sanitizeStartWeight(raw.startWeight) !== null
+        ? { startWeight: sanitizeStartWeight(raw.startWeight) }
+        : {})
     });
   }
   return out;

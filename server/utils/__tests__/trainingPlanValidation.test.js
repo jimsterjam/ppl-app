@@ -160,3 +160,28 @@ describe('TrainingPlan-Modell: Messart der Übung', () => {
     assert.ok((await planWith('quatsch')).validateSync())
   })
 })
+
+describe('Startgewicht einer Plan-Übung (Plan-Import)', () => {
+  const planWith = (exercise) => body({ days: [{ id: 'd1', label: 'Push', exercises: [{ exerciseId: 'ex_0001', name: 'Bench Press', sets: 3, ...exercise }] }] })
+  const weightOf = (exercise) => sanitizePlanPayload(planWith(exercise)).value.days[0].exercises[0].startWeight
+
+  test('gültiges Gewicht wird auf 0,5 kg gerundet übernommen', () => {
+    assert.equal(weightOf({ startWeight: 60 }), 60)
+    assert.equal(weightOf({ startWeight: '62,3' }), 62.5)
+    assert.equal(weightOf({ startWeight: 17.2 }), 17)
+  })
+
+  test('ungültige Werte ergeben kein Feld (nie 0, nie Text, nie über 500 kg)', () => {
+    for (const bad of [0, -5, 501, 'viel', NaN, Infinity, null, undefined, {}, [], true]) {
+      const ex = sanitizePlanPayload(planWith({ startWeight: bad })).value.days[0].exercises[0]
+      assert.equal('startWeight' in ex, false, `startWeight ${String(bad)} darf nicht gespeichert werden`)
+    }
+  })
+
+  test('Zeit-Übungen (Messart time/repsTime) bekommen nie ein Startgewicht', () => {
+    for (const measureMode of ['time', 'repsTime']) {
+      const ex = sanitizePlanPayload(planWith({ measureMode, startWeight: 20 })).value.days[0].exercises[0]
+      assert.equal('startWeight' in ex, false)
+    }
+  })
+})

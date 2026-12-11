@@ -47,7 +47,7 @@ export function buildDayStartFavorite(info, catalog) {
     const entry = byId.get(item.exerciseId)
     // Die Messart des Plans gilt (eigene Zeit-Übungen stehen nicht im Katalog und kennen sie nur dort).
     const mode = measureModeField(item.measureMode)
-    return entry ? buildTemplateExercise({ ...entry, ...mode }, item.sets) : buildTemplateExercise({ _id: item.exerciseId, name_en: item.name, name: item.name, muscleGroup: item.muscleGroup, ...mode }, item.sets)
+    return entry ? buildTemplateExercise({ ...entry, ...mode }, item.sets, item.startWeight) : buildTemplateExercise({ _id: item.exerciseId, name_en: item.name, name: item.name, muscleGroup: item.muscleGroup, ...mode }, item.sets, item.startWeight)
   })
   const name = planDayTitle(info) || info.plan.name
   return { id: null, type: info.day.type, name, workout: { name, type: info.day.type, goal: info.day.goal, notes: '', exercises } }
