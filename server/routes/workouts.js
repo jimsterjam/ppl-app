@@ -36,6 +36,7 @@ import {
   buildQualitySignal,
   shouldWriteQualitySignal
 } from '../services/feedbackRatingService.js';
+import { storedPlanOf } from '../utils/entitlements.js';
 import { resolveEffectiveProfile } from '../services/exerciseAnalysisRules.js';
 import {
   startOfIsoWeek,
@@ -351,7 +352,7 @@ async function getOrCreateUserProfile(uid) {
 
 async function getEntitlements(userId) {
   const profile = await getOrCreateUserProfile(userId);
-  const persistedPlan = profile?.subscription?.plan || 'free';
+  const persistedPlan = storedPlanOf(profile?.subscription);
   const { effectivePlan, planSource } = resolveEffectivePlan(persistedPlan, userId);
   const plan = effectivePlan;
   const paid = isPaidPlan(plan);

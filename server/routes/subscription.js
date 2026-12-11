@@ -7,7 +7,6 @@
  * 
  * @routes
  * - GET  /api/subscription/status       - Subscription & Usage abrufen
- * - POST /api/subscription/upgrade      - Upgrade zu Pro/Elite
  * - POST /api/ai/workout-suggestion     - AI Coach Empfehlung (Premium)
  * - GET  /api/ai/analyze-progress       - Progress Analyse (Premium)
  * - POST /api/social/share-workout      - Workout teilen (Premium)
@@ -23,7 +22,7 @@
 import express from 'express'
 import { firebaseAuthMiddleware } from '../middleware/firebaseAuth.js';
 import UserProfile from '../models/UserProfile.js'
-import { isMockUpgradeAllowed } from '../utils/mockUpgradeGate.js'
+import { storedPlanOf } from '../utils/entitlements.js'
 import Workout from '../models/Workout.js'
 import { readAiQuotaConfig, getAiQuotaState, aiQuotaSnapshot } from '../utils/aiQuota.js'
 import { ensureAccountCreatedAt } from '../utils/accountCreation.js'
@@ -78,8 +77,8 @@ async function getOrCreateUserProfile(uid) {
 }
 
 function getAiMonthlyUsage(profile) {
-  const paid = isPaidPlan(profile?.subscription?.plan || 'free')
-  const snapshot = aiQuotaSnapshot(getAiQuotaState(profile, { config: AI_QUOTA_CONFIG }), profile?.subscription?.plan || 'free')
+  const paid = isPaidPlan(storedPlanOf(profile?.subscription))
+  const snapshot = aiQuotaSnapshot(getAiQuotaState(profile, { config: AI_QUOTA_CONFIG }), storedPlanOf(profile?.subscription))
   // Bezahlte Konten: unbegrenzt, die Grenzfelder bleiben leer wie bisher.
   return paid ? { ...snapshot, monthlyLimit: null, monthlyRemaining: null, regularMonthlyLimit: null } : snapshot
 }
@@ -95,7 +94,7 @@ router.get('/status', firebaseAuthMiddleware, async (req, res) => {
   try {
     const userId = req.auth?.userId
     const profile = await getOrCreateUserProfile(userId)
-    const persistedPlan = profile?.subscription?.plan || 'free'
+    const persistedPlan = storedPlanOf(profile?.subscription)
     const { effectivePlan, planSource } = resolveEffectivePlan(persistedPlan, userId)
     const paidPlan = isPaidPlan(effectivePlan)
     const aiUsage = getAiMonthlyUsage({
@@ -112,6 +111,7 @@ router.get('/status', firebaseAuthMiddleware, async (req, res) => {
       planSource,
       status: profile?.subscription?.status || 'active',
       billingCycle: profile?.subscription?.billingCycle || null,
+      trial: profile?.subscription?.trial === true,
       expiresAt: profile?.subscription?.expiresAt || null,
       features: paidPlan
         ? [
@@ -155,66 +155,8 @@ router.get('/status', firebaseAuthMiddleware, async (req, res) => {
   }
 })
 
-// Upgrade zu Pro/Elite
-router.post('/upgrade', firebaseAuthMiddleware, async (req, res) => {
-  if (!isMockUpgradeAllowed()) {
-    return res.status(403).json({ error: 'Upgrades are not available' })
-  }
-  try {
-    const userId = req.auth?.userId
-    const { plan, cycle } = req.body
-    
-    // Validate plan
-    if (!['pro', 'elite'].includes(plan)) {
-      return res.status(400).json({ error: 'Invalid plan' })
-    }
-    
-    const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly'
-    const expiresAt = new Date()
-    expiresAt.setMonth(expiresAt.getMonth() + (billingCycle === 'yearly' ? 12 : 1))
-
-    const profile = await getOrCreateUserProfile(userId)
-    profile.subscription = {
-      plan,
-      status: 'active',
-      billingCycle,
-      expiresAt
-    }
-    profile.analyticsEnabled = true
-    await profile.save()
-
-    const subscription = {
-      plan,
-      status: 'active',
-      billingCycle,
-      expiresAt,
-      features: plan === 'pro' ? [
-        'unlimited_workouts',
-        'ai_coach',
-        'advanced_stats',
-        'workout_sharing',
-        'custom_templates'
-      ] : [
-        'unlimited_workouts',
-        'ai_coach', 
-        'advanced_stats',
-        'workout_sharing',
-        'custom_templates',
-        'unlimited_friends',
-        'personal_coaching',
-        'priority_support'
-      ]
-    }
-    
-    res.json({
-      subscription,
-      message: 'Upgrade successful'
-    })
-  } catch (error) {
-    console.error('Upgrade error:', error)
-    res.status(500).json({ error: 'Upgrade failed' })
-  }
-})
+// Kauf und Abo-Status kommen aus dem App Store über den RevenueCat-Webhook (routes/revenueCatWebhook.js).
+// Einen Endpunkt, der Pro ohne Zahlung vergibt, gibt es nicht mehr.
 
 // AI Coach Recommendations
 router.post('/ai/workout-suggestion', firebaseAuthMiddleware, async (req, res) => {
