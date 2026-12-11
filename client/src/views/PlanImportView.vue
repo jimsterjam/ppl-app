@@ -58,13 +58,20 @@
                   {{ t('plans.exerciseSets', { count: item.sets }) }}<template v-if="item.weightKg && !item.timed"> · {{ t('planImport.weightValue', { weight: item.weightKg }) }}</template>
                 </span>
                 <span v-if="item.choice === 'skip'" class="tag tag--skip">{{ t('planImport.tagSkipped') }}</span>
-                <span v-else-if="item.match === 'similar' && item.choice === 'catalog'" class="tag tag--warn">{{ t('planImport.tagSimilar') }}</span>
+                <span v-else-if="item.match === 'similar' && item.choice === 'catalog' && !item.picked" class="tag tag--warn">{{ t('planImport.tagSimilar') }}</span>
                 <span v-else-if="item.choice === 'custom'" class="tag tag--warn">{{ t('planImport.tagCustom') }}</span>
               </div>
               <template v-if="item.match !== 'exact'">
-                <p class="muted small hint">
+                <p v-if="!item.picked" class="muted small hint">
                   {{ item.match === 'similar' ? t('planImport.similarHint', { name: item.name }) : t('planImport.unknownHint') }}
                 </p>
+                <!-- Dubletten vermeiden: gibt es einen passenden Katalogeintrag, vor „eigene Übung“ darauf hinweisen. -->
+                <div v-if="item.choice === 'custom' && existingFor(item)" class="note note--warn exists-note" role="note">
+                  <span>{{ t('planImport.existsHint', { name: getTranslatedExerciseName(catalogName(existingFor(item))) }) }}</span>
+                  <button type="button" class="choice" @click="pickEntry(dIndex, eIndex, existingFor(item))">
+                    {{ t('planImport.useExisting', { name: getTranslatedExerciseName(catalogName(existingFor(item))) }) }}
+                  </button>
+                </div>
                 <div class="choice-group" role="group" :aria-label="t('planImport.choiceAria', { name: item.name })">
                   <button
                     v-if="item.entry"
@@ -84,10 +91,34 @@
                   <button
                     type="button"
                     class="choice"
+                    :class="{ active: searchKey === rowKey(dIndex, eIndex) }"
+                    :aria-expanded="searchKey === rowKey(dIndex, eIndex)"
+                    @click="toggleSearch(dIndex, eIndex)"
+                  >{{ t('planImport.choiceSearch') }}</button>
+                  <button
+                    type="button"
+                    class="choice"
                     :class="{ active: item.choice === 'skip' }"
                     :aria-pressed="item.choice === 'skip'"
                     @click="choose(dIndex, eIndex, 'skip')"
                   >{{ t('planImport.choiceSkip') }}</button>
+                </div>
+                <div v-if="searchKey === rowKey(dIndex, eIndex)" class="catalog-search">
+                  <input
+                    v-model="searchText"
+                    type="search"
+                    :maxlength="60"
+                    :placeholder="t('planImport.searchPlaceholder')"
+                    :aria-label="t('planImport.searchAria', { name: item.name })"
+                  />
+                  <ul v-if="searchResults.length" class="search-results">
+                    <li v-for="entry in searchResults" :key="entryKey(entry)">
+                      <button type="button" class="choice" @click="pickEntry(dIndex, eIndex, entry)">
+                        {{ getTranslatedExerciseName(catalogName(entry)) }}
+                      </button>
+                    </li>
+                  </ul>
+                  <p v-else-if="searchText.trim().length >= 2" class="muted small">{{ t('planImport.searchEmpty') }}</p>
                 </div>
               </template>
             </li>
@@ -126,7 +157,9 @@ import { canCreatePlan, PLAN_LIMITS } from '@/utils/trainingPlan'
 import { planImportAvailable } from '@/utils/planImportAccess'
 import { parsePlanText } from '@/api/planImport'
 import { createCustomExercise } from '@/api/customExercises'
-import { buildImportPreview, countImportStats, customExercisesToCreate, previewToPlanInput, setExerciseChoice } from '@/utils/planImport'
+import {
+  buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, pickCatalogEntry, previewToPlanInput, setExerciseChoice, suggestCatalogEntries
+} from '@/utils/planImport'
 
 // Plan-Import (Absprache Jimmy 11.12.): Text einfügen -> Vorschau -> Plan speichern. Zunächst nur für das Admin-Konto
 // (Anzeige hier, Prüfung am Server). Die KI liefert nur die Vorschau; angelegt wird erst nach dem Bestätigen.
@@ -183,6 +216,27 @@ function goBack() {
 }
 
 const catalogName = (entry) => getEnglishExerciseName(entry)
+
+// Katalogsuche je Zeile (eine gleichzeitig) und Hinweis auf vorhandene Katalogübungen
+const matcher = computed(() => buildImportMatcher(catalog.value))
+const searchKey = ref('')
+const searchText = ref('')
+const searchResults = computed(() => (searchKey.value ? suggestCatalogEntries(matcher.value, searchText.value) : []))
+const rowKey = (dIndex, eIndex) => `${dIndex}-${eIndex}`
+const entryKey = (entry) => String(entry?._id || entry?.exerciseId || entry?.id || getEnglishExerciseName(entry))
+const existingFor = (item) => item.entry || item.candidate || null
+
+function toggleSearch(dIndex, eIndex) {
+  const key = rowKey(dIndex, eIndex)
+  searchKey.value = searchKey.value === key ? '' : key
+  searchText.value = ''
+}
+
+function pickEntry(dIndex, eIndex, entry) {
+  preview.value = pickCatalogEntry(preview.value, dIndex, eIndex, entry)
+  searchKey.value = ''
+  searchText.value = ''
+}
 const shownName = (item) => getTranslatedExerciseName(item.entry && item.choice === 'catalog' ? catalogName(item.entry) : item.name)
 
 const ERROR_KEYS = {
@@ -289,6 +343,10 @@ async function save() {
 .tag--warn { background: var(--warning-bg); color: var(--warning-text); }
 .tag--skip { background: var(--surface-strong); color: var(--muted); }
 .hint { margin: 0; }
+.exists-note { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; margin: 6px 0; }
+.catalog-search { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.catalog-search input { width: 100%; box-sizing: border-box; }
+.search-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .choice { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; }
 .choice.active { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #060606); font-weight: 700; }

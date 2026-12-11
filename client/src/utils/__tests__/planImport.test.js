@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -66,7 +66,7 @@ describe('matchImportedExercise', () => {
 
   it('leerer oder fehlender Name ist unbekannt, nie ein Fehler', () => {
     for (const name of ['', '   ', null, undefined, '???']) {
-      expect(matchImportedExercise(matcher, name)).toEqual({ status: 'unknown', entry: null, score: 0 })
+      expect(matchImportedExercise(matcher, name)).toEqual({ status: 'unknown', entry: null, score: 0, candidate: null })
     }
   })
 
@@ -218,6 +218,39 @@ describe('Startgewicht im Plan', () => {
     expect('startWeight' in out[1]).toBe(false)
     expect('startWeight' in out[2]).toBe(false)
     expect('startWeight' in out[3]).toBe(false)
+  })
+})
+
+describe('Dubletten vermeiden (Absprache Jimmy 11.12.)', () => {
+  it('unbekannte Übung mit entferntem Treffer bekommt einen Kandidaten für den Hinweis, ohne Vorschlag', () => {
+    const result = matchImportedExercise(matcher, 'Bent Row')
+    expect(result.status).toBe('unknown')
+    expect(result.candidate?.name_en).toBe('barbell bent over row')
+    expect(matchImportedExercise(matcher, 'Zottman Thing').candidate).toBeNull()
+    expect(HINT_MIN_SCORE).toBeLessThan(0.6)
+  })
+
+  it('Katalogsuche: Namensteil zuerst, kurze oder leere Eingabe liefert nichts', () => {
+    expect(suggestCatalogEntries(matcher, 'bench').map((e) => e._id)).toEqual(['ex_1', 'ex_3'])
+    expect(suggestCatalogEntries(matcher, 'face')[0]._id).toBe('ex_6')
+    expect(suggestCatalogEntries(matcher, 'b')).toEqual([])
+    expect(suggestCatalogEntries(matcher, '')).toEqual([])
+    expect(suggestCatalogEntries(matcher, 'xyzzy')).toEqual([])
+    expect(suggestCatalogEntries(matcher, 'bench', 1)).toHaveLength(1)
+  })
+
+  it('pickCatalogEntry setzt die Wahl auf den Katalog und markiert sie als bewusst; ohne Eintrag passiert nichts', () => {
+    const preview = buildImportPreview(serverPlan(), CATALOG)
+    const unknownIndex = preview.days[0].exercises.findIndex((e) => e.match === 'unknown')
+    expect(preview.days[0].exercises[unknownIndex].choice).toBe('custom')
+    const picked = pickCatalogEntry(preview, 0, unknownIndex, CATALOG[5])
+    expect(picked.days[0].exercises[unknownIndex]).toMatchObject({ choice: 'catalog', picked: true })
+    expect(picked.days[0].exercises[unknownIndex].entry._id).toBe('ex_6')
+    expect(preview.days[0].exercises[unknownIndex].choice).toBe('custom') // Original unverändert
+    expect(pickCatalogEntry(preview, 0, unknownIndex, null)).toBe(preview)
+    expect(pickCatalogEntry(preview, 0, unknownIndex, {})).toBe(preview)
+    // gewählte Übung landet mit Katalog-ID im Plan, es wird keine eigene angelegt
+    expect(customExercisesToCreate(picked).map((c) => c.name)).not.toContain(preview.days[0].exercises[unknownIndex].name)
   })
 })
 

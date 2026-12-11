@@ -14,6 +14,8 @@ import { measureModeField } from './measureMode'
 // Wahl (`choice`): 'catalog' | 'custom' | 'skip'
 
 export const SIMILAR_MIN_SCORE = 0.6
+// Ab diesem Wert gilt ein Katalogeintrag noch als möglicher Treffer: er wird vor „eigene Übung“ als Hinweis genannt, aber nicht vorgeschlagen.
+export const HINT_MIN_SCORE = 0.4
 
 const ABBREVIATIONS = Object.freeze({
   db: ['dumbbell'], dbs: ['dumbbell'], bb: ['barbell'], kb: ['kettlebell'], ohp: ['overhead', 'press'], rdl: ['romanian', 'deadlift'],
@@ -37,7 +39,17 @@ export const IMPORT_ALIASES = Object.freeze({
   'leg curl': 'lever lying leg curl', 'lying leg curl': 'lever lying leg curl', 'seated leg curl': 'lever seated leg curl',
   'leg press': 'sled 45° leg press',
   'cable fly': 'cable standing fly', 'cable crossover': 'cable standing fly',
-  'lunge': 'dumbbell lunge', 'lunges': 'dumbbell lunge'
+  'lunge': 'dumbbell lunge', 'lunges': 'dumbbell lunge',
+  'pull ups': 'pull-up', 'pullups': 'pull-up', 'chin ups': 'chin-up',
+  'shrug': 'dumbbell shrug', 'shrugs': 'dumbbell shrug',
+  'ez bar curl': 'ez barbell curl', 'ez curl': 'ez barbell curl', 'ez bar curls': 'ez barbell curl',
+  'chest fly': 'dumbbell fly', 'pec fly': 'dumbbell fly', 'dumbbell chest fly': 'dumbbell fly', 'pec deck': 'lever seated fly', 'machine fly': 'lever seated fly',
+  'incline fly': 'dumbbell incline fly', 'incline dumbbell fly': 'dumbbell incline fly',
+  'rear delt fly': 'dumbbell rear fly', 'reverse fly': 'reverse fly dumbbell', 'rear delt raise': 'dumbbell rear fly',
+  'single arm row': 'dumbbell bent over row', 'one arm row': 'dumbbell bent over row', 'one arm dumbbell row': 'dumbbell bent over row',
+  'machine shoulder press': 'lever shoulder press',
+  'hammer curl': 'dumbbell hammer curl', 'hammer curls': 'dumbbell hammer curl', 'preacher curl': 'dumbbell preacher curl',
+  'dumbbell curl': 'dumbbell biceps curl', 'dumbbell curls': 'dumbbell biceps curl'
 })
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'with', 'of', 'on', 'to', 'and', 'der', 'die', 'das', 'mit'])
@@ -113,9 +125,30 @@ export function matchImportedExercise(matcher, name) {
       }
     }
   }
-  return bestScore >= SIMILAR_MIN_SCORE
-    ? { status: 'similar', entry: best.entry, score: Math.round(bestScore * 100) / 100 }
-    : { status: 'unknown', entry: null, score: 0 }
+  if (bestScore >= SIMILAR_MIN_SCORE) return { status: 'similar', entry: best.entry, score: Math.round(bestScore * 100) / 100 }
+  // Kein Vorschlag, aber ein möglicher Treffer für den Hinweis vor „eigene Übung“ (verhindert Dubletten im eigenen Konto).
+  return { status: 'unknown', entry: null, score: 0, candidate: best && bestScore >= HINT_MIN_SCORE ? best.entry : null }
+}
+
+/**
+ * Katalogsuche für die Vorschau: Treffer, deren Name den Suchtext enthält, vor Treffern mit gemeinsamen Wörtern.
+ * @returns {object[]} höchstens `limit` Katalogeinträge, beste zuerst
+ */
+export function suggestCatalogEntries(matcher, query, limit = 6) {
+  const text = String(query || '').trim().toLowerCase()
+  if (text.length < 2) return []
+  const wanted = nameTokens(text)
+  const scored = []
+  for (const { entry, sets } of matcher.tokens) {
+    const names = catalogNames(entry).map((n) => String(n).toLowerCase())
+    const contains = names.some((n) => n.includes(text))
+    const overlap = sets.reduce((max, set) => Math.max(max, jaccard(wanted, set)), 0)
+    const score = contains ? 1 + overlap : overlap
+    if (score < HINT_MIN_SCORE) continue
+    scored.push({ entry, score, size: Math.min(...sets.map((set) => set.size), 99) })
+  }
+  scored.sort((a, b) => b.score - a.score || a.size - b.size)
+  return scored.slice(0, Math.max(1, limit)).map((item) => item.entry)
 }
 
 const entryId = (entry) => String(entry?._id || entry?.exerciseId || entry?.id || '')
@@ -140,6 +173,8 @@ export function buildImportPreview(serverPlan, catalog) {
         timed: item?.timed === true,
         match: match.status,
         entry: match.entry,
+        candidate: match.candidate || null,
+        picked: false,
         choice: match.status === 'unknown' ? 'custom' : 'catalog'
       }
     })
@@ -182,6 +217,18 @@ export function setExerciseChoice(preview, dayIndex, exIndex, choice) {
         if (choice === 'catalog' && !ex.entry) return ex
         return ['catalog', 'custom', 'skip'].includes(choice) ? { ...ex, choice } : ex
       })
+    }))
+  }
+}
+
+/** Katalogeintrag von Hand wählen (Suche oder Hinweis): gilt als bewusste Wahl, nicht mehr als automatischer Vorschlag. */
+export function pickCatalogEntry(preview, dayIndex, exIndex, entry) {
+  if (!entry || !entryId(entry)) return preview
+  return {
+    ...preview,
+    days: preview.days.map((day, i) => (i !== dayIndex ? day : {
+      ...day,
+      exercises: day.exercises.map((ex, j) => (j !== exIndex ? ex : { ...ex, entry, choice: 'catalog', picked: true }))
     }))
   }
 }

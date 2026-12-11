@@ -118,6 +118,52 @@ describe('PlanImportView', () => {
     expect(wrapper.findAll('.tag--warn').map((n) => n.text())).toEqual(['ähnlich', 'neu'])
   })
 
+  it('Hinweis vor „eigene Übung“: gibt es einen Katalogtreffer, wird er genannt und lässt sich übernehmen (keine Dublette)', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.exists-note').exists()).toBe(false)
+    // „Incline Dumbbell Press“ (ähnlich): auf eigene Übung umstellen -> Hinweis erscheint
+    const custom = wrapper.findAll('.choice').filter((b) => b.text() === 'Als eigene Übung anlegen')
+    await custom[0].trigger('click')
+    const note = wrapper.find('.exists-note')
+    expect(note.exists()).toBe(true)
+    expect(note.text()).toContain('Im Katalog gibt es schon')
+    await note.find('button').trigger('click')
+    expect(wrapper.find('.exists-note').exists()).toBe(false)
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    // nur „Face Pull“ bleibt eigene Übung
+    expect(createCustomExercise).toHaveBeenCalledTimes(1)
+    expect(createCustomExercise.mock.calls[0][0].name).toBe('Face Pull')
+  })
+
+  it('Katalogsuche: unbekannte Übung per Suche einem Katalogeintrag zuordnen, dann wird nichts Eigenes angelegt', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const search = wrapper.findAll('.choice').filter((b) => b.text() === 'Im Katalog suchen')
+    await search[1].trigger('click') // Face Pull
+    await wrapper.find('.catalog-search input').setValue('bench')
+    const results = wrapper.findAll('.search-results .choice')
+    expect(results.length).toBeGreaterThan(0)
+    await results[0].trigger('click')
+    expect(wrapper.find('.catalog-search').exists()).toBe(false)
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    expect(createCustomExercise).not.toHaveBeenCalled()
+  })
+
+  it('Suche ohne Treffer zeigt einen Hinweis; englischer Text', async () => {
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const search = wrapper.findAll('.choice').filter((b) => b.text() === 'Search the catalog')
+    await search[0].trigger('click')
+    await wrapper.find('.catalog-search input').setValue('xyzzy')
+    expect(wrapper.find('.catalog-search').text()).toContain('Nothing found')
+  })
+
   it('Speichern legt eigene Übung an und den Plan mit Startgewicht; weggelassene Übung fehlt', async () => {
     const wrapper = mountView()
     await flushPromises()
