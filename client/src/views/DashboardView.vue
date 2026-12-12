@@ -52,15 +52,10 @@
 
       <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
-          <!-- Hinweis für Neueinsteiger: es gibt Pläne (Absprache Jimmy 12.12.); weg, sobald ein Plan existiert oder weggetippt -->
-          <section v-if="showPlanNudge" class="plan-nudge" aria-labelledby="plan-nudge-title">
-            <div class="plan-nudge-text">
-              <strong id="plan-nudge-title">{{ $t('dashboard.noPlanTitle') }}</strong>
-              <span>{{ planImportOffered ? $t('dashboard.noPlanTextImport') : $t('dashboard.noPlanText') }}</span>
-              <button type="button" class="plan-nudge-cta" @click="router.push({ name: 'plan-new' })">{{ $t('dashboard.noPlanCta') }}</button>
-            </div>
-            <button type="button" class="plan-nudge-close" :aria-label="$t('dashboard.noPlanDismiss')" :title="$t('dashboard.noPlanDismiss')" @click="dismissPlanNudge">✕</button>
-          </section>
+          <!-- Einstieg zu den Plänen (Absprache Jimmy 12.12.): ohne Plan „Trainingsplan anlegen“, mit Plan „Meine Trainingspläne“ -->
+          <button class="quick-bar-btn plan-entry-btn" type="button" @click="openPlanEntry">
+            <ClipboardList :size="21" aria-hidden="true" /><span>{{ hasAnyPlan ? $t('dashboard.myPlans') : $t('dashboard.createPlan') }}</span>
+          </button>
           <p class="quick-section-label">
             <span class="quick-section-title">{{ $t('dashboard.freeTrainingTitle') }}</span>
             <span v-if="lastTypeHint" class="quick-section-last"><span aria-hidden="true"> / </span>{{ lastTypeHint }}</span>
@@ -76,9 +71,6 @@
             </button>
             <button class="quick-bar-btn" type="button" @click="showTimerMenu = true">
               <Timer :size="21" aria-hidden="true" /><span>Timer</span>
-            </button>
-            <button class="quick-bar-btn quick-bar-btn--wide" type="button" @click="router.push({ name: 'plans' })">
-              <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t('dashboard.plansButton') }}</span>
             </button>
           </div>
           <p v-if="showFirstHint" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
@@ -289,10 +281,6 @@ import { startAiWarmup } from '@/utils/aiWarmup'
 import { useI18n } from 'vue-i18n'
 import { planDisplayName } from '@/utils/planDisplayName'
 import { useRouter } from 'vue-router'
-import { usePlanUserId } from '@/composables/usePlanUserId'
-import { readPref, writePref } from '@/utils/userScopedStorage'
-import { showNoPlanNudge, PLAN_NUDGE_DISMISSED_KEY } from '@/utils/planNudge'
-import { planImportAvailable } from '@/utils/planImportAccess'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useUserStore } from "../stores/userStore";
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -991,15 +979,9 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 
 // --- Trainingsplan: „Heute“-Karte -------------------------------------------------------------
 const todayPlan = ref(null)
-const planUserId = usePlanUserId()
-const plansLoaded = ref(false)
 const hasAnyPlan = ref(false)
-const planNudgeDismissed = ref(readPref(PLAN_NUDGE_DISMISSED_KEY) === '1')
-const planImportOffered = computed(() => planImportAvailable({ uid: planUserId.value }))
-const showPlanNudge = computed(() => showNoPlanNudge({ plansLoaded: plansLoaded.value, hasAnyPlan: hasAnyPlan.value, dismissed: planNudgeDismissed.value, hasDraft: hasDraft.value }))
-function dismissPlanNudge() {
-  planNudgeDismissed.value = true
-  writePref(PLAN_NUDGE_DISMISSED_KEY, '1')
+function openPlanEntry() {
+  router.push({ name: hasAnyPlan.value ? 'plans' : 'plan-new' })
 }
 const showPlanDayPicker = ref(false)
 const showRemovePlan = ref(false)
@@ -1039,8 +1021,6 @@ function refreshTodayPlan() {
     const planUser = getCurrentFavoritesUserId()
     todayPlan.value = getTodayPlanInfo(planUser)
     hasAnyPlan.value = getTrainingPlans(planUser).length > 0
-    plansLoaded.value = true
-    planNudgeDismissed.value = readPref(PLAN_NUDGE_DISMISSED_KEY) === '1'
   } catch (err) {
     logger.warn('[Dashboard] Trainingsplan konnte nicht gelesen werden', err?.message)
     todayPlan.value = null
@@ -1743,11 +1723,6 @@ onActivated(async () => {
   gap: 8px;
 }
 
-/* Trainingspläne darunter über die ganze Breite (Wunsch Jimmy 29.10.). */
-.quick-bar-btn--wide {
-  grid-column: 1 / -1;
-}
-
 .quick-bar-btn {
   display: flex;
   flex-direction: row;
@@ -1766,42 +1741,7 @@ onActivated(async () => {
   cursor: pointer;
 }
 
-.plan-nudge {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 12px 12px 12px 14px;
-  border-radius: 16px;
-  border: 1px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-.plan-nudge-text { display: grid; gap: 4px; min-width: 0; font-size: 0.9rem; line-height: 1.4; }
-.plan-nudge-text span { color: var(--muted); }
-.plan-nudge-cta {
-  justify-self: start;
-  margin-top: 4px;
-  min-height: 40px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-contrast, #060606);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.plan-nudge-close {
-  flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
+.plan-entry-btn { width: 100%; margin: 0 0 12px; }
 
 .quick-bar-btn svg {
   width: 21px;
