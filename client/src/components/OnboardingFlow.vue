@@ -38,6 +38,7 @@
             <BrandLockup v-if="step === 0" class="onboarding-brand" />
             <h1 class="onboarding-title">{{ t(`onboarding.step${step + 1}Title`) }}</h1>
             <p class="onboarding-text">{{ t(`onboarding.step${step + 1}Text`) }}</p>
+ <p v-if="showImportText" class="onboarding-text">{{ t('onboarding.step4ImportText') }}</p>
             <ul v-if="isRulesStep" class="onboarding-rules-list">
               <li v-for="n in 5" :key="n">{{ t(`onboarding.rulesItem${n}`) }}</li>
             </ul>
@@ -60,6 +61,8 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settingsStore'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { planImportAvailable } from '@/utils/planImportAccess'
 
 // Seite dahinter nicht scrollbar, solange die Einführung offen ist (Fund Jimmy 11.11.)
 const scrollLock = useScrollLock()
@@ -96,6 +99,10 @@ function chooseLanguage(lang) {
 const step = ref(0)
 const isLastStep = computed(() => step.value === totalSteps - 1)
 const isRulesStep = computed(() => step.value === RULES_STEP_INDEX)
+// Hinweis auf den Plan-Import auf der Seite „Trainingspläne“ (Absprache Jimmy 12.12.), nur wenn das Konto ihn nutzen kann.
+const PLANS_STEP_INDEX = 3
+const planUserId = usePlanUserId()
+const showImportText = computed(() => step.value === PLANS_STEP_INDEX && planImportAvailable({ uid: planUserId.value }))
 
 function handleNext() {
   if (isLastStep.value) {

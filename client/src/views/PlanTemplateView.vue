@@ -3,7 +3,7 @@
     <HeaderBar :title="template ? t(`plans.templates.${template.id}.name`) : t('plans.newTitle')" />
 
     <div v-if="template" class="content">
-      <button type="button" class="back-btn" @click="router.push({ name: 'plan-new' })">
+      <button type="button" class="back-btn" @click="router.push({ name: 'plan-new', query: { way: 'templates' } })">
         <span aria-hidden="true">←</span> {{ t('common.back') }}
       </button>
 
