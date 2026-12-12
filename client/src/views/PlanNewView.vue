@@ -3,46 +3,57 @@
     <HeaderBar :title="t('plans.newTitle')" />
 
     <div class="content">
-      <button type="button" class="back-btn" @click="router.push({ name: 'plans' })">
+      <button type="button" class="back-btn" @click="goBack">
         <span aria-hidden="true">←</span> {{ t('common.back') }}
       </button>
 
-      <h2 class="section-title">{{ t('plans.templatesSection') }}</h2>
-      <p class="muted small">{{ t('plans.templatesIntro') }}</p>
-      <button
-        v-for="template in templates"
-        :key="template.id"
-        type="button"
-        class="card template-card"
-        @click="openTemplate(template)"
-      >
-        <span class="template-main">
-          <span class="card-title">{{ t(`plans.templates.${template.id}.name`) }}</span>
-          <span class="muted">{{ t(`plans.templates.${template.id}.desc`) }}</span>
-          <span class="muted days-line">{{ t('plans.daysShort', { count: template.days.length }) }} · {{ dayLine(template) }}</span>
-        </span>
-        <span class="chevron" aria-hidden="true"></span>
-      </button>
-      <p class="muted small">{{ t('plans.templateDisclaimer') }}</p>
-      <p class="muted small">{{ t('plans.abExplain') }}</p>
+      <!-- Einstieg: drei benannte Wege (Absprache Jimmy 12.12.). Die Vorlagenliste ist der erste Weg und hat eine eigene Ansicht. -->
+      <template v-if="!showTemplates">
+        <h2 class="section-title">{{ t('plans.hubTitle') }}</h2>
+        <button type="button" class="card template-card" @click="openWay('templates')">
+          <span class="template-main">
+            <span class="card-title">{{ t('plans.hubTemplatesTitle') }}</span>
+            <span class="muted">{{ t('plans.hubTemplatesSub') }}</span>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="card template-card" @click="router.push({ name: 'plan-custom-info' })">
+          <span class="template-main">
+            <span class="card-title">{{ t('plans.custom.cardTitle') }}</span>
+            <span class="muted">{{ t('plans.custom.cardSub') }}</span>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <!-- Plan-Import: zunächst nur für das Admin-Konto (utils/planImportAccess.js) -->
+        <button v-if="importAvailable" type="button" class="card template-card" @click="router.push({ name: 'plan-import' })">
+          <span class="template-main">
+            <span class="card-title">{{ t('planImport.cardTitle') }}</span>
+            <span class="muted">{{ t('planImport.cardSub') }}</span>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+      </template>
 
-      <h2 class="section-title">{{ t('plans.custom.sectionTitle') }}</h2>
-      <button type="button" class="card template-card" @click="router.push({ name: 'plan-custom-info' })">
-        <span class="template-main">
-          <span class="card-title">{{ t('plans.custom.cardTitle') }}</span>
-          <span class="muted">{{ t('plans.custom.cardSub') }}</span>
-        </span>
-        <span class="chevron" aria-hidden="true"></span>
-      </button>
-
-      <!-- Plan-Import: zunächst nur für das Admin-Konto (utils/planImportAccess.js) -->
-      <button v-if="importAvailable" type="button" class="card template-card" @click="router.push({ name: 'plan-import' })">
-        <span class="template-main">
-          <span class="card-title">{{ t('planImport.cardTitle') }}</span>
-          <span class="muted">{{ t('planImport.cardSub') }}</span>
-        </span>
-        <span class="chevron" aria-hidden="true"></span>
-      </button>
+      <template v-else>
+        <h2 class="section-title">{{ t('plans.templatesSection') }}</h2>
+        <p class="muted small">{{ t('plans.templatesIntro') }}</p>
+        <button
+          v-for="template in templates"
+          :key="template.id"
+          type="button"
+          class="card template-card"
+          @click="openTemplate(template)"
+        >
+          <span class="template-main">
+            <span class="card-title">{{ t(`plans.templates.${template.id}.name`) }}</span>
+            <span class="muted">{{ t(`plans.templates.${template.id}.desc`) }}</span>
+            <span class="muted days-line">{{ t('plans.daysShort', { count: template.days.length }) }} · {{ dayLine(template) }}</span>
+          </span>
+          <span class="chevron" aria-hidden="true"></span>
+        </button>
+        <p class="muted small">{{ t('plans.templateDisclaimer') }}</p>
+        <p class="muted small">{{ t('plans.abExplain') }}</p>
+      </template>
     </div>
 
   </div>
@@ -50,7 +61,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { PLAN_TEMPLATES, PLAN_TEMPLATE_IDS } from '@/utils/planTemplates'
@@ -59,6 +70,7 @@ import { planImportAvailable } from '@/utils/planImportAccess'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const planUserId = usePlanUserId()
 const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
 
@@ -66,6 +78,18 @@ const templates = PLAN_TEMPLATE_IDS.map((id) => PLAN_TEMPLATES[id])
 
 function dayLine(template) {
   return template.days.map((day) => t(`plans.dayLabel.${day.labelKey}`)).join(' · ')
+}
+
+// Ansicht „Vorlagen“ über ?way=templates (Zurück-Knopf der Vorlagen-Seiten führt wieder hierher)
+const showTemplates = computed(() => route.query?.way === 'templates')
+
+function openWay(way) {
+  router.push({ name: 'plan-new', query: { way } })
+}
+
+function goBack() {
+  if (showTemplates.value) router.push({ name: 'plan-new' })
+  else router.push({ name: 'plans' })
 }
 
 function openTemplate(template) {

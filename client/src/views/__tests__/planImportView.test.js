@@ -30,6 +30,8 @@ vi.mock('@/api/favoriteWorkouts', () => ({
 vi.mock('@/utils/exerciseList', () => ({
   getMergedSortedExercises: async () => [
     { _id: 'ex_1', name: 'Bankdrücken', name_en: 'bench press barbell', muscleGroup: 'Brust', category: 'push' },
+    { _id: 'ex_8', name: 'Klimmzug', name_en: 'pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'ex_9', name: 'Klimmzug mit Gewicht', name_en: 'weighted pull-up', muscleGroup: 'Rücken', category: 'pull' },
     { _id: 'ex_3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' }
   ]
 }))
@@ -92,6 +94,19 @@ describe('PlanImportView', () => {
     expect(parsePlanText).not.toHaveBeenCalled()
   })
 
+  it('Kaltstart: UID zuerst "guest" wirft den Admin nicht raus, erst ein fremdes Konto wird zurückgeschickt', async () => {
+    uid.value = 'guest'
+    mountView()
+    await flushPromises()
+    expect(router.replace).not.toHaveBeenCalled()
+    uid.value = ADMIN
+    await flushPromises()
+    expect(router.replace).not.toHaveBeenCalled()
+    uid.value = 'someone-else'
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledWith({ name: 'plans' })
+  })
+
   it('Text -> Vorschau: Hinweis zu mehreren Wochen, ähnliche und neue Übung markiert, Startgewicht sichtbar', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -105,6 +120,68 @@ describe('PlanImportView', () => {
     expect(wrapper.findAll('.tag--warn').map((n) => n.text())).toEqual(['ähnlich', 'neu'])
   })
 
+  it('Zusatzgewicht im Text: Variante mit Gewicht wird vorgeschlagen, Wechsel auf die einfache Übung möglich', async () => {
+    parsePlanText.mockResolvedValue({ status: 'ok', plan: { ...SERVER_PLAN, days: [{ label: 'Pull', cutExercises: 0, exercises: [{ name: 'Pull-Ups', sets: 3, weightKg: 25, muscleGroup: 'back', timed: false }] }] } })
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.exercise-name').text()).toBe('Weighted Pull-Up')
+    expect(wrapper.text()).toContain('You entered 25 kg')
+    const plain = wrapper.findAll('.choice').find((b) => b.text().startsWith('Without added weight'))
+    await plain.trigger('click')
+    expect(wrapper.find('.exercise-name').text()).toBe('Pull-Up')
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    const plan = getTrainingPlans(ADMIN)[0]
+    expect(plan.days[0].exercises[0].exerciseId).toBe('ex_8')
+  })
+
+  it('Hinweis vor „eigene Übung“: gibt es einen Katalogtreffer, wird er genannt und lässt sich übernehmen (keine Dublette)', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.exists-note').exists()).toBe(false)
+    // „Incline Dumbbell Press“ (ähnlich): auf eigene Übung umstellen -> Hinweis erscheint
+    const custom = wrapper.findAll('.choice').filter((b) => b.text() === 'Als eigene Übung anlegen')
+    await custom[0].trigger('click')
+    const note = wrapper.find('.exists-note')
+    expect(note.exists()).toBe(true)
+    expect(note.text()).toContain('Im Katalog gibt es schon')
+    await note.find('button').trigger('click')
+    expect(wrapper.find('.exists-note').exists()).toBe(false)
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    // nur „Face Pull“ bleibt eigene Übung
+    expect(createCustomExercise).toHaveBeenCalledTimes(1)
+    expect(createCustomExercise.mock.calls[0][0].name).toBe('Face Pull')
+  })
+
+  it('Katalogsuche: unbekannte Übung per Suche einem Katalogeintrag zuordnen, dann wird nichts Eigenes angelegt', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const search = wrapper.findAll('.choice').filter((b) => b.text() === 'Im Katalog suchen')
+    await search[1].trigger('click') // Face Pull
+    await wrapper.find('.catalog-search input').setValue('bench')
+    const results = wrapper.findAll('.search-results .choice')
+    expect(results.length).toBeGreaterThan(0)
+    await results[0].trigger('click')
+    expect(wrapper.find('.catalog-search').exists()).toBe(false)
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    expect(createCustomExercise).not.toHaveBeenCalled()
+  })
+
+  it('Suche ohne Treffer zeigt einen Hinweis; englischer Text', async () => {
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const search = wrapper.findAll('.choice').filter((b) => b.text() === 'Search the catalog')
+    await search[0].trigger('click')
+    await wrapper.find('.catalog-search input').setValue('xyzzy')
+    expect(wrapper.find('.catalog-search').text()).toContain('Nothing found')
+  })
+
   it('Speichern legt eigene Übung an und den Plan mit Startgewicht; weggelassene Übung fehlt', async () => {
     const wrapper = mountView()
     await flushPromises()
@@ -115,7 +192,7 @@ describe('PlanImportView', () => {
     await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
     await flushPromises()
     expect(createCustomExercise).toHaveBeenCalledTimes(1)
-    expect(createCustomExercise.mock.calls[0][0]).toEqual({ name: 'Face Pull', muscleGroup: 'shoulders' })
+    expect(createCustomExercise.mock.calls[0][0]).toEqual({ name: 'Face Pull', muscleGroup: 'shoulders', userId: ADMIN })
     const plans = getTrainingPlans(ADMIN)
     expect(plans).toHaveLength(1)
     const exercises = plans[0].days[0].exercises
@@ -131,6 +208,21 @@ describe('PlanImportView', () => {
     await fillAndSubmit(wrapper)
     expect(parsePlanText.mock.calls[0][1]).toBe('en')
     expect(wrapper.text()).toContain('Several weeks detected')
+  })
+
+  it('Monatskontingent erschöpft: klarer Hinweis mit Limit und Datum, Eingabe bleibt stehen (DE und EN)', async () => {
+    parsePlanText.mockResolvedValue({ status: 'monthlyLimit', limit: 30, resetsAt: '2027-02-01T00:00:00.000Z' })
+    const de = mountView('de')
+    await flushPromises()
+    await fillAndSubmit(de)
+    expect(de.find('[role="alert"]').text()).toContain('30 Pläne')
+    expect(de.find('[role="alert"]').text()).toContain('1. Februar')
+    expect(de.find('textarea').element.value).toContain('Bench Press')
+    const en = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(en)
+    expect(en.find('[role="alert"]').text()).toContain('30 plans')
+    expect(en.find('[role="alert"]').text()).toContain('February 1')
   })
 
   it('Fehler des Servers werden als Text gezeigt, die Eingabe bleibt stehen', async () => {

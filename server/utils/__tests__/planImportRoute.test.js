@@ -13,6 +13,10 @@ describe('POST /api/plan-import/parse', () => {
   let model
   let limit
   let consentGranted
+  let claimResult
+  let claimCalls
+  let released
+  let claimThrows
 
   before(async () => {
     const app = express()
@@ -24,7 +28,10 @@ describe('POST /api/plan-import/parse', () => {
         req.auth = { userId: uid }
         next()
       },
-      access: createPlanImportAccess({ env: { ADMIN_UIDS: 'admin1, admin2' } }),
+      access: async (uid) => ['admin1', 'admin2', 'member1'].includes(uid),
+      exempt: (uid) => uid === 'admin1' || uid === 'admin2',
+      claim: async (uid) => { claimCalls.push(uid); if (claimThrows) throw new Error('db down'); return claimResult },
+      release: async (uid, claim) => { released.push({ uid, claim }) },
       consent: (req, res, next) => (consentGranted ? next() : res.status(403).json({ code: 'AI_CONSENT_REQUIRED' })),
       limiter: () => limit,
       runModel: async (messages) => { calls.push(messages); return model(messages) }
@@ -38,6 +45,10 @@ describe('POST /api/plan-import/parse', () => {
     model = async () => AI_OK
     limit = { allowed: true, retryAfterSec: 0 }
     consentGranted = true
+    claimResult = { claimed: true }
+    claimCalls = []
+    released = []
+    claimThrows = false
   })
 
   const post = (body, user = 'admin1') => fetch(`${base}/api/plan-import/parse`, {
@@ -125,5 +136,58 @@ describe('POST /api/plan-import/parse', () => {
     assert.equal('admin' in plan.days[0], false)
     assert.ok(!calls[0][0].content.includes('hacked'))
     assert.ok(calls[0][1].content.includes('hacked'))
+  })
+
+  test('Admin ist vom Monatskontingent ausgenommen: kein Platz wird beansprucht', async () => {
+    assert.equal((await post({ text: PLAN_TEXT })).status, 200)
+    assert.deepEqual(claimCalls, [])
+  })
+
+  test('Kontingent frei: Platz wird beansprucht und bei Erfolg NICHT zurückgegeben', async () => {
+    const res = await post({ text: PLAN_TEXT }, 'member1')
+    assert.equal(res.status, 200)
+    assert.deepEqual(claimCalls, ['member1'])
+    assert.equal(released.length, 0)
+  })
+
+  test('Gegenannahme: Monatskontingent erschöpft -> 429 PLAN_IMPORT_LIMIT mit Datum, KEIN KI-Aufruf', async () => {
+    claimResult = { claimed: false }
+    const res = await post({ text: PLAN_TEXT }, 'member1')
+    assert.equal(res.status, 429)
+    const body = await res.json()
+    assert.equal(body.code, 'PLAN_IMPORT_LIMIT')
+    assert.equal(body.limit, 30)
+    assert.match(body.resetsAt, /^\d{4}-\d{2}-01T00:00:00\.000Z$/)
+    assert.ok(new Date(body.resetsAt) > new Date())
+    assert.equal(calls.length, 0)
+  })
+
+  test('Fehler bei der Kontingent-Prüfung (Datenbank) ist kein "erschöpft": 503, kein KI-Aufruf', async () => {
+    claimThrows = true
+    const res = await post({ text: PLAN_TEXT }, 'member1')
+    assert.equal(res.status, 503)
+    assert.equal((await res.json()).code, 'QUOTA_CHECK_FAILED')
+    assert.equal(calls.length, 0)
+  })
+
+  test('Ohne Ergebnis wird der Platz zurückgegeben: KI-Fehler und "kein Plan gefunden"', async () => {
+    model = async () => { throw new Error('boom') }
+    assert.equal((await post({ text: PLAN_TEXT }, 'member1')).status, 502)
+    assert.equal(released.length, 1)
+    model = async () => ({ planFound: false, days: [] })
+    assert.equal((await post({ text: PLAN_TEXT }, 'member1')).status, 422)
+    assert.equal(released.length, 2)
+  })
+
+  test('Zu kurzer Text verbraucht kein Kontingent', async () => {
+    assert.equal((await post({ text: 'kurz' }, 'member1')).status, 400)
+    assert.deepEqual(claimCalls, [])
+  })
+
+  test('Text ohne Plan (Fließtext, Frage): nichts wird erfunden, auch wenn die KI trotzdem Übungen liefert', async () => {
+    model = async () => ({ planFound: false, days: [{ label: 'Tag 1', exercises: [{ name: 'Bench Press', sets: 3 }] }] })
+    const res = await post({ text: 'Wie wird das Wetter morgen in Berlin? Ich möchte gern wissen, ob ich draußen laufen kann.' })
+    assert.equal(res.status, 422)
+    assert.equal((await res.json()).code, 'NO_PLAN_FOUND')
   })
 })

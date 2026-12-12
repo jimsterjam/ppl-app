@@ -39,6 +39,14 @@
           <RotateCcw class="filter-reset-icon" aria-hidden="true" />
         </button>
       </div>
+      <!-- Nur die selbst angelegten Übungen zeigen (Absprache Jimmy 11.12.). Rein lokaler Filter. -->
+      <button
+        type="button"
+        class="card custom-only-toggle"
+        :class="{ active: onlyCustom }"
+        :aria-pressed="onlyCustom"
+        @click="toggleOnlyCustom"
+      >{{ t('exercises.filters.onlyCustom') }}</button>
     </div>
 
     <!-- Eigene Filter/Such-UI nur wenn showControls aktiv ist (verhindert doppelte Such-/
@@ -318,6 +326,7 @@ function setEquipment(equip) {
 const searchError = ref('');
 const loading = ref(false);
 const selectedCategory = ref('');
+const onlyCustom = ref(false);
 const selectedMuscleGroup = ref('');
 const brokenImageIds = ref(new Set())
 const mediaExercise = ref(null)
@@ -422,7 +431,13 @@ async function loadExercises() {
 }
 
 // Filterfunktionen
+function toggleOnlyCustom() {
+  onlyCustom.value = !onlyCustom.value;
+  visibleCount.value = 80
+}
+
 function resetFilters() {
+  onlyCustom.value = false;
   selectedCategory.value = '';
   selectedMuscleGroup.value = '';
   selectedEquipment.value = '';
@@ -513,7 +528,7 @@ const preparedExercises = computed(() => {
 })
 
 const filteredExercises = computed(() => {
-  const list = preparedExercises.value
+  const list = onlyCustom.value ? preparedExercises.value.filter((exercise) => exercise?._isCustom) : preparedExercises.value
   const q = searchQuery.value.trim()
   if (!q) return list
 
@@ -665,6 +680,17 @@ onBeforeUnmount(() => mediaLock.unlock())
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.custom-only-toggle {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.custom-only-toggle.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.custom-only-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .filter-reset:active { transform: scale(0.97); }
 .filter-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .filter-reset-icon { width: 24px; height: 24px; }

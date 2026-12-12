@@ -12,14 +12,14 @@ import {
   sanitizeImportLanguage,
   sanitizeImportText
 } from '../utils/planImport.js';
+import { claimPlanImportSlot, nextPlanImportReset, readPlanImportLimit, releasePlanImportSlot } from '../utils/planImportQuota.js';
 
 // Plan-Import: Text eines Trainingsplans -> Vorschau (Tage, Übungen, Sätze, Startgewichte). Speichert nichts; der Client legt
 // den Plan nach dem Bestätigen über die bestehende Plan-Speicherung an.
 //
 // Zugang (Absprache 11.12.): zunächst NUR Admin (ADMIN_UIDS). Bezahlte Konten kommen später dazu - dann hier
-// `createPlanImportAccess` um `resolvePlan(...).paid` erweitern (wie routes/wodLogs.js). Kontingent: Admin und bezahlte Konten
-// haben kein KI-Limit, deshalb wird hier kein Platz im Kontingent beansprucht; öffnet man den Import für Free-Konten, muss
-// vorher claimAiQuotaSlot/releaseAiQuotaSlot (utils/aiQuotaClaim.js) eingebaut werden.
+// `createPlanImportAccess` um `resolvePlan(...).paid` erweitern (wie routes/wodLogs.js). Kontingent: 30 Importe je Konto und
+// Monat (utils/planImportQuota.js, Absprache Jimmy 11.12.); Admin ist ausgenommen. Verbraucht wird nur bei einer Vorschau.
 
 const MODEL = 'gpt-4o-mini';
 const AI_TIMEOUT_MS = Math.max(5000, Number(process.env.AI_OPENAI_TIMEOUT_MS) || 15000) * 2;
@@ -41,6 +41,15 @@ async function lazyAiConsent(req, res, next) {
   return requireAiConsent(req, res, next);
 }
 
+async function defaultClaim(uid) {
+  const { default: UserProfile } = await import('../models/UserProfile.js');
+  return claimPlanImportSlot({ model: UserProfile, uid, limit: readPlanImportLimit() });
+}
+async function defaultRelease(uid, claim) {
+  const { default: UserProfile } = await import('../models/UserProfile.js');
+  return releasePlanImportSlot({ model: UserProfile, uid, claim });
+}
+
 async function defaultRunModel(messages, { requestId }) {
   const client = createOpenAIClient({ timeoutMs: AI_TIMEOUT_MS });
   await ensureRelayAwake({ maxWaitMs: 15000 });
@@ -48,10 +57,15 @@ async function defaultRunModel(messages, { requestId }) {
     model: MODEL,
     messages,
     temperature: 0,
-    max_tokens: 3000,
+    max_tokens: 6000,
     response_format: { type: 'json_object' }
-  }, { timeout: AI_TIMEOUT_MS }));
+  }, { timeout: AI_TIMEOUT_MS }), { attempts: 0 }); // ein Versuch: Wake (15 s) + 30 s bleibt unter dem 90-s-Limit des Clients
   markRelayContact();
+  if (completion?.choices?.[0]?.finish_reason === 'length') {
+    const truncated = new Error('AI response truncated');
+    truncated.code = 'AI_TRUNCATED';
+    throw truncated;
+  }
   logAiUsage('plan-import', completion?.usage, { model: MODEL, requestId });
   return parseJsonSafely(completion?.choices?.[0]?.message?.content || '', { requestId, context: 'plan-import' });
 }
@@ -61,6 +75,9 @@ export function createPlanImportRouter(overrides = {}) {
   const consent = overrides.consent || lazyAiConsent;
   const hasAccess = overrides.access || createPlanImportAccess();
   const runModel = overrides.runModel || defaultRunModel;
+  const claimSlot = overrides.claim || defaultClaim;
+  const releaseSlot = overrides.release || defaultRelease;
+  const isExempt = overrides.exempt || ((uid) => Boolean(uid) && parseAdminUids(process.env.ADMIN_UIDS).has(uid));
   const checkLimit = overrides.limiter || createUserRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: RATE_LIMIT_MAX });
 
   const router = express.Router();
@@ -89,16 +106,44 @@ export function createPlanImportRouter(overrides = {}) {
 
   router.post('/parse', auth, allowed, limited, consent, async (req, res) => {
     const requestId = `plan_import_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    let giveBack = async () => {};
     try {
       const text = sanitizeImportText(req.body?.text);
       const textError = checkImportText(text);
       if (textError) return res.status(400).json({ error: 'Text too short', code: textError });
       const language = sanitizeImportLanguage(req.body?.language);
 
+      // Kontingent atomar beanspruchen, BEVOR die KI aufgerufen wird; ohne Ergebnis wird der Platz zurückgegeben.
+      const uid = req.auth?.userId;
+      let claim = null;
+      if (!(await isExempt(uid))) {
+        try {
+          claim = await claimSlot(uid);
+        } catch (error) {
+          logger.warn('⚠️ Plan-Import: Kontingent konnte nicht beansprucht werden', { requestId, message: error?.message });
+          return res.status(503).json({ error: 'Quota check failed', code: 'QUOTA_CHECK_FAILED' });
+        }
+        if (!claim?.claimed) {
+          return res.status(429).json({
+            error: 'Monthly plan import limit reached',
+            code: 'PLAN_IMPORT_LIMIT',
+            limit: readPlanImportLimit(),
+            resetsAt: nextPlanImportReset().toISOString()
+          });
+        }
+      }
+      giveBack = async () => {
+        if (!claim) return;
+        try { await releaseSlot(uid, claim); } catch (error) {
+          logger.warn('⚠️ Plan-Import: Kontingent konnte nicht zurückgegeben werden', { requestId, message: error?.message });
+        }
+      };
+
       let parsed;
       try {
         parsed = await runModel(buildImportMessages(text, language), { requestId });
       } catch (error) {
+        await giveBack();
         if (error?.code === 'AI_NOT_CONFIGURED') {
           return res.status(503).json({ error: 'AI not configured', code: 'AI_NOT_CONFIGURED' });
         }
@@ -107,9 +152,13 @@ export function createPlanImportRouter(overrides = {}) {
       }
 
       const result = normalizeImportResult(parsed);
-      if (!result.ok) return res.status(422).json({ error: 'No training plan found in text', code: result.code });
+      if (!result.ok) {
+        await giveBack();
+        return res.status(422).json({ error: 'No training plan found in text', code: result.code });
+      }
       return res.json({ plan: result.plan });
     } catch (error) {
+      await giveBack();
       logger.error('[POST /api/plan-import/parse] Fehler', { requestId, message: error?.message });
       return res.status(500).json({ error: 'Plan import failed' });
     }

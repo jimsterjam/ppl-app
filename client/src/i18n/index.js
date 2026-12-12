@@ -144,6 +144,11 @@ export const messages = {
   ,allFavorites: 'Favoriten'
   ,allFavoritesEmpty: 'Noch keine Favoriten gespeichert.'
   ,plansButton: 'Trainingspläne'
+  ,noPlanTitle: 'Noch kein Trainingsplan?'
+  ,noPlanText: 'Wähle eine Vorlage oder stelle dir selbst einen Plan zusammen. Dann zeigt dir die App immer dein nächstes Training.'
+  ,noPlanTextImport: 'Wähle eine Vorlage, stelle dir selbst einen Plan zusammen oder füge den Text deines bestehenden Plans ein. Dann zeigt dir die App immer dein nächstes Training.'
+  ,noPlanCta: 'Plan anlegen'
+  ,noPlanDismiss: 'Hinweis ausblenden'
   ,freeTrainingTitle: 'Selbst zusammenstellen'
   ,lastTrainingHint: 'Zuletzt: {type}'
   ,shortFavorites: 'Favoriten'
@@ -435,7 +440,8 @@ export const messages = {
         all: 'Alle',
         category: 'Kategorie',
         muscleGroup: 'Muskelgruppe',
-        reset: 'Zurücksetzen'
+        reset: 'Zurücksetzen',
+        onlyCustom: 'Nur meine eigenen Übungen'
       },
       searchLettersOnly: 'Nur Buchstaben erlaubt.',
       addCustom: 'Eigene Übung hinzufügen',
@@ -572,6 +578,9 @@ export const messages = {
       choosePlanHint: 'Du kannst Übungen später mit ⇄ ersetzen. Der Plan erscheint danach im Startbereich als „Heute“.',
       daysShort: '{count} Tage',
       templatesSection: 'Mit Vorlage starten',
+      hubTitle: 'Wie möchtest du starten?',
+      hubTemplatesTitle: 'Aus einer Vorlage',
+      hubTemplatesSub: 'Push/Pull/Legs und mehr. Du siehst vorher, was drinsteckt, und passt den Plan danach an.',
       templateDisclaimer: 'Vorlagen sind Vorschläge für den Einstieg und ersetzen keine individuelle Beratung. Einzelne Übungen kannst du später mit ⇄ ersetzen.',
       customSection: 'Oder selbst',
       startEmpty: 'Leer anfangen',
@@ -1419,6 +1428,7 @@ export const messages = {
       pushPullLegsText: 'Push steht für Drückübungen (Brust, Schultern, Trizeps). Pull sind Zugübungen (Rücken, Bizeps). Legs umfasst Beine und Gesäß.\n\nDie App hilft dir, diesen Split schnell umzusetzen: Typ wählen, Übungen auswählen, Reihenfolge anpassen und anschließend alles sauber tracken.',
       trainingPlans: 'Trainingsplan',
       trainingPlansText: 'Ein Trainingsplan legt fest, welche Trainingstage du im Wechsel machst, z. B. Push A, Pull A, Legs A. Jeder Tag hat seine festen Übungen und Sätze.\n\nPlan anlegen: Im Startbereich auf „Trainingspläne“ tippen, dann „Plan anlegen“. Du wählst eine Vorlage (zum Beispiel Push/Pull/Legs an 3 oder 6 Tagen) und die Stufe Anfänger oder Fortgeschritten. Vorher siehst du alle Tage mit ihren Übungen. Bis zu 3 Pläne sind möglich, einer davon ist aktiv.\n\nHeute dran: Ist ein Plan aktiv, zeigt der Startbereich oben „Heute“ mit dem nächsten Tag. „Training starten“ öffnet dieses Workout. Mit „Anderen Tag wählen“ trainierst du stattdessen einen anderen Tag.\n\nDer Plan folgt keinem Kalender, sondern einer Reihenfolge: Nach dem Speichern eines Plan-Trainings rückt der Plan zum Tag danach weiter – auch wenn du mal ein paar Tage Pause machst. Nach dem letzten Tag beginnt er wieder vorne.\n\nAuf der Plan-Seite änderst du die Reihenfolge der Tage und ihre Namen oder legst fest, mit welchem Tag es als Nächstes weitergeht. Einzelne Übungen tauschst du im Workout mit ⇄ – nur für heute oder auch im Plan.\n\nWarum nur wenige Pläne? fbe setzt auf Push/Pull/Legs, und gutes Training muss nicht kompliziert sein. Hunderte Varianten bringen dich nicht weiter – bei denselben Übungen bleiben und sauber dokumentieren schon.',
+      trainingPlansImportText: 'Plan aus Text übernehmen: Hast du schon einen Plan, zum Beispiel vom Trainer oder aus einer Notiz, tippst du bei „Plan anlegen“ auf „Plan aus Text übernehmen“ und fügst den Text ein. Die App erkennt Tage, Übungen, Sätze und angegebene Gewichte und zeigt dir eine Vorschau. Erst nach deinem Okay wird der Plan gespeichert.\n\nÜbungen, die die App unter anderem Namen kennt, kannst du im Katalog suchen und zuordnen. So bleiben Verlauf und Gewichtsvorschlag zusammen. Gewichte aus dem Text sind nur Startwerte, Prozentangaben rechnet die App nicht um. Der Text wird zur Auswertung an den KI-Dienst OpenAI gesendet.\n\nWorkouts per Beschreibung, zum Beispiel „erstelle mir ein Workout mit Brust und Rücken“, sind in dieser Version noch nicht möglich.',
       navigation: 'Navigation',
       navigationText: 'Unten findest du die Hauptnavigation: Startbereich, Stats, Übungen, FAQs und Einstellungen. Der aktive Bereich ist immer hervorgehoben.\n\nSobald ein Workout läuft, kommt zusätzlich ein Workout-Tab dazu, über den du jederzeit zu deinem laufenden Training zurückspringst. Damit die Nav dabei nicht zu eng wird, weicht FAQ für die Dauer des Workouts kurz zur Seite – über die Route bleibt der Bereich aber erreichbar, sobald du das Training beendet hast.\n\nAuf größeren Bildschirmen sitzt die Navigation als Seitenleiste links, damit mehr Platz für Inhalte bleibt.',
       workouts: 'Workouts & Favoriten',
@@ -1633,6 +1643,7 @@ export const messages = {
       step3Text: "Tippe im Startbereich auf Push, Pull, Legs oder Full Body. Dann stellst du das Workout selbst zusammen, lässt es dir von der App generieren oder nimmst einen Favoriten (gespeicherte Vorlage). Danach wählst du dein Ziel: Muskelaufbau (meist 8–12 Wiederholungen) oder Kraft (meist 1–6 Wiederholungen). Das Ziel bestimmt Wiederholungen, Gewichtsvorschlag und Pausen.",
       step4Title: "Trainingspläne",
       step4Text: "Du musst nicht jedes Mal neu überlegen, was heute dran ist. Wähle unter „Trainingspläne“ eine Vorlage, zum Beispiel Push/Pull/Legs an drei oder sechs Tagen, und die Stufe Anfänger oder Fortgeschritten. Im Startbereich steht dann „Heute“ mit deinem nächsten Training. Nach dem Speichern rückt der Plan weiter.\n\nEs gibt bewusst nur wenige Pläne: fbe setzt auf Push/Pull/Legs, und gutes Training muss nicht kompliziert sein. Hunderte Varianten bringen dich nicht weiter – bei denselben Übungen bleiben und sauber dokumentieren schon.",
+      step4ImportText: 'Hast du schon einen Plan, zum Beispiel vom Trainer oder aus einer Notiz? Tippe bei „Trainingspläne“ auf „Plan anlegen“ und wähle „Plan aus Text übernehmen“: Du fügst den Text ein, die App baut den Plan nach, und du prüfst ihn in einer Vorschau, bevor etwas gespeichert wird.',
       step5Title: "So läuft dein Training",
       step5Text: "Der Gesamttimer startet mit dem Warm-up (optional – du kannst es auch überspringen). Danach tippst du auf „Satz 1 starten“ und kommst in die Großansicht: Wiederholungen und Gewicht einstellen, „Satz geschafft“ tippen. Dann läuft die Pause, danach geht es automatisch mit dem nächsten Satz weiter. Übungen auf Zeit (z. B. Plank) haben einen eigenen Timer. Mit „Übersicht“ siehst du jederzeit das ganze Workout, ohne dass etwas stoppt.",
       step6Title: "Notizen geben Kontext",
@@ -1893,8 +1904,8 @@ export const messages = {
       next_plateau_long_hypertrophy: 'Stell die Übung für 4–6 Wochen auf Muskelaufbau um (Feld neben dem Übungsnamen): 8–12 Wiederholungen, etwas weniger Gewicht. Danach zurück auf Kraft.',
     },
     planImport: {
-      cardTitle: 'Plan importieren',
-      cardSub: 'Text einfügen, die App baut den Plan',
+      cardTitle: 'Plan aus Text übernehmen',
+      cardSub: 'Du hast schon einen Plan, zum Beispiel vom Trainer oder aus einer Notiz? Füge den Text ein, die App baut ihn nach.',
       title: 'Plan importieren',
       intro: 'Füge den Text deines Plans ein, z. B. von einem Trainer oder aus dem Netz. Die App macht daraus einen Plan mit Übungen und Sätzen.',
       textLabel: 'Text deines Plans',
@@ -1905,7 +1916,8 @@ export const messages = {
       creatingHint: 'Das kann bis zu einer Minute dauern.',
       privacy: 'Der Text wird zur Auswertung an den KI-Dienst OpenAI gesendet (wie beim KI-Feedback). Dein Name und deine E-Mail-Adresse werden nicht mitgesendet. Du siehst alles in einer Vorschau, bevor etwas gespeichert wird.',
       errorTooShort: 'Der Text ist zu kurz. Füge den ganzen Plan ein.',
-      errorNoPlan: 'In diesem Text habe ich keinen Trainingsplan gefunden. Prüfe, ob Tage und Übungen darin stehen.',
+      errorNoPlan: 'In diesem Text habe ich keinen Trainingsplan gefunden. Füge die Tage mit ihren Übungen ein. Workouts per Beschreibung, zum Beispiel „erstelle mir ein Workout mit Brust und Rücken“, sind in dieser Version noch nicht möglich.',
+      errorMonthlyLimit: 'Du hast in diesem Monat schon {limit} Pläne importiert. Ab dem {date} geht es wieder. Bis dahin kannst du Pläne wie gewohnt selbst anlegen oder den Generator nutzen.',
       errorRateLimited: 'Das war etwas viel auf einmal. Bitte warte kurz und versuche es dann erneut.',
       errorAiUnavailable: 'Die Auswertung ist gerade nicht erreichbar. Bitte versuche es später noch einmal.',
       errorConsent: 'Ohne deine Zustimmung zur KI-Auswertung kann die App den Text nicht umwandeln.',
@@ -1927,6 +1939,15 @@ export const messages = {
       unknownHint: 'Diese Übung ist nicht im Katalog der App.',
       choiceCatalog: 'Vorschlag nehmen',
       choiceCustom: 'Als eigene Übung anlegen',
+      choiceSearch: 'Im Katalog suchen',
+      choiceWithoutWeight: 'Ohne Zusatzgewicht',
+      choiceWithWeight: 'Mit Zusatzgewicht',
+      weightedHint: 'Du hast {weight} kg angegeben. Deshalb schlagen wir die Variante mit Zusatzgewicht vor.',
+      searchPlaceholder: 'Übung im Katalog suchen (englischer Name)',
+      searchAria: 'Katalog durchsuchen für „{name}“',
+      searchEmpty: 'Nichts gefunden. Probier einen kürzeren Suchbegriff oder lege eine eigene Übung an.',
+      existsHint: 'Im Katalog gibt es schon „{name}“. Nur mit dieser Übung laufen Verlauf, Gewichtsvorschlag und Statistik zusammen. Eine eigene Übung zählt getrennt.',
+      useExisting: '„{name}“ nehmen',
       choiceSkip: 'Weglassen',
       choiceAria: 'Auswahl für {name}',
       startWeightNote: 'Gewichte aus dem Text sind nur vorausgefüllt. Beim Training kannst du sie ändern; danach schlägt dir die App Gewichte aus deinem Verlauf vor.',
@@ -2267,6 +2288,11 @@ export const messages = {
   ,allFavorites: 'Favorites'
   ,allFavoritesEmpty: 'No favorites saved yet.'
   ,plansButton: 'Training plans'
+  ,noPlanTitle: 'No training plan yet?'
+  ,noPlanText: 'Pick a template or put together your own plan. Then the app always shows you your next workout.'
+  ,noPlanTextImport: 'Pick a template, put together your own plan or paste the text of your existing plan. Then the app always shows you your next workout.'
+  ,noPlanCta: 'Create a plan'
+  ,noPlanDismiss: 'Hide this hint'
   ,freeTrainingTitle: 'Build your own'
   ,lastTrainingHint: 'Last: {type}'
   ,shortFavorites: 'Favorites'
@@ -2551,7 +2577,8 @@ export const messages = {
         all: 'All',
         category: 'Category',
         muscleGroup: 'Muscle group',
-        reset: 'Reset'
+        reset: 'Reset',
+        onlyCustom: 'Only my own exercises'
       },
       searchLettersOnly: 'Letters only, please.',
       addCustom: 'Add Custom Exercise',
@@ -2688,6 +2715,9 @@ export const messages = {
       choosePlanHint: 'You can replace exercises later with ⇄. The plan then shows up on the start screen as “Today”.',
       daysShort: '{count} days',
       templatesSection: 'Start with a template',
+      hubTitle: 'How do you want to start?',
+      hubTemplatesTitle: 'From a template',
+      hubTemplatesSub: 'Push/pull/legs and more. You see what is in it first and adjust the plan afterwards.',
       templateDisclaimer: 'Templates are suggestions to get started and do not replace individual advice. You can replace single exercises later with ⇄.',
       customSection: 'Or your own',
       startEmpty: 'Start empty',
@@ -3521,6 +3551,7 @@ export const messages = {
       pushPullLegsText: 'Push covers pressing work (chest, shoulders, triceps). Pull is for pulling work (back, biceps). Legs focuses on lower body and glutes.\n\nThe app helps you run this split fast: choose a type, build your list, and track everything cleanly.',
       trainingPlans: 'Training plan',
       trainingPlansText: 'A training plan sets which training days you do in rotation, e.g. Push A, Pull A, Legs A. Each day has its own fixed exercises and sets.\n\nCreate a plan: tap “Training plans” on the start screen, then “Create plan”. You pick a template (for example push/pull/legs on 3 or 6 days) and the level beginner or advanced. You see all days with their exercises first. Up to 3 plans are possible, one of them is active.\n\nToday: with an active plan, the start screen shows “Today” with the next day at the top. “Start workout” opens that workout. With “Choose another day” you train a different day instead.\n\nThe plan follows an order, not a calendar: after you save a plan workout, the plan moves on to the day after it – even if you take a few days off. After the last day it starts again from the first.\n\nOn the plan page you change the order of the days and their names, or set which day comes next. You swap single exercises in the workout with ⇄ – for today only or in the plan as well.\n\nWhy only a few plans? fbe focuses on push/pull/legs, and good training does not have to be complicated. Hundreds of variations will not get you further – sticking with the same exercises and logging cleanly will.',
+      trainingPlansImportText: 'Import a plan from text: if you already have a plan, for example from a coach or a note, tap “Import a plan from text” under “Create a plan” and paste the text. The app recognises days, exercises, sets and any weights you gave and shows you a preview. The plan is only saved after you confirm.\n\nFor exercises the app knows under another name, you can search the catalog and assign one. That keeps your history and weight suggestions together. Weights from the text are only starting values, and the app does not convert percentages. The text is sent to the AI service OpenAI for processing.\n\nCreating a workout from a description, for example “make me a chest and back workout”, is not possible in this version yet.',
       navigation: 'Navigation',
       navigationText: 'Use the bottom navigation for the main areas: Launchpad, Stats, Exercises, FAQs, and Settings. The active section is always highlighted.\n\nOnce a workout is running, a Workout tab appears so you can jump back to it at any time. To keep the bar from getting too cramped, FAQ steps aside for the duration of the workout — it stays reachable via its route, and returns as a tab as soon as the workout ends.\n\nOn larger screens, navigation moves to a left sidebar to keep content in focus.',
       workouts: 'Workouts & favorites',
@@ -3735,6 +3766,7 @@ export const messages = {
       step3Text: "In the home screen, tap Push, Pull, Legs or Full Body. Then build the workout yourself, let the app generate one, or pick a favorite (a saved template). Next choose your goal: muscle building (usually 8–12 reps) or strength (usually 1–6 reps). The goal sets reps, weight suggestion and rest times.",
       step4Title: "Training plans",
       step4Text: "You do not have to figure out what is on today every time. Under “Training plans”, pick a template, for example push/pull/legs on three or six days, and the level beginner or advanced. The start screen then shows “Today” with your next workout. After you save, the plan moves on.\n\nThere are deliberately only a few plans: fbe focuses on push/pull/legs, and good training does not have to be complicated. Hundreds of variations will not get you further – sticking with the same exercises and logging cleanly will.",
+      step4ImportText: 'Already have a plan, for example from a coach or a note? Under “Training plans”, tap “Create a plan” and choose “Import a plan from text”: you paste the text, the app rebuilds the plan, and you check it in a preview before anything is saved.',
       step5Title: "How your workout works",
       step5Text: "The total timer starts with the warm-up (optional – you can skip it). Then tap “Start set 1” to open the full view: set reps and weight, tap “Set done”. The rest timer runs, then the next set follows automatically. Timed exercises (e.g. plank) have their own timer. Tap “Overview” at any time to see the whole workout – nothing stops.",
       step6Title: "Notes add context",
@@ -3995,8 +4027,8 @@ export const messages = {
       next_plateau_long_hypertrophy: 'Switch this exercise to muscle building for 4–6 weeks (field next to the exercise name): 8–12 reps, slightly less weight. Then switch back to strength.',
     },
     planImport: {
-      cardTitle: 'Import a plan',
-      cardSub: 'Paste text, the app builds the plan',
+      cardTitle: 'Import a plan from text',
+      cardSub: 'Already have a plan, for example from a coach or a note? Paste the text and the app rebuilds it.',
       title: 'Import a plan',
       intro: 'Paste the text of your plan, e.g. from a coach or from the web. The app turns it into a plan with exercises and sets.',
       textLabel: 'Text of your plan',
@@ -4007,7 +4039,8 @@ export const messages = {
       creatingHint: 'This can take up to a minute.',
       privacy: 'The text is sent to the AI service OpenAI for processing (like with AI feedback). Your name and email address are not sent. You see everything in a preview before anything is saved.',
       errorTooShort: 'The text is too short. Paste the whole plan.',
-      errorNoPlan: 'I could not find a training plan in this text. Check that it lists days and exercises.',
+      errorNoPlan: 'I could not find a training plan in this text. Paste the days with their exercises. Creating a workout from a description, for example “make me a chest and back workout”, is not possible in this version yet.',
+      errorMonthlyLimit: 'You have already imported {limit} plans this month. It works again from {date}. Until then you can build plans yourself or use the generator.',
       errorRateLimited: 'That was a lot at once. Please wait a moment and try again.',
       errorAiUnavailable: 'The processing is not available right now. Please try again later.',
       errorConsent: 'Without your consent to AI processing, the app cannot convert the text.',
@@ -4029,6 +4062,15 @@ export const messages = {
       unknownHint: 'This exercise is not in the app catalog.',
       choiceCatalog: 'Use suggestion',
       choiceCustom: 'Create as own exercise',
+      choiceSearch: 'Search the catalog',
+      choiceWithoutWeight: 'Without added weight',
+      choiceWithWeight: 'With added weight',
+      weightedHint: 'You entered {weight} kg, so we suggest the variant with added weight.',
+      searchPlaceholder: 'Search the catalog for an exercise',
+      searchAria: 'Search the catalog for "{name}"',
+      searchEmpty: 'Nothing found. Try a shorter search term or create your own exercise.',
+      existsHint: 'The catalog already has "{name}". Only with this exercise do your history, weight suggestions and stats stay together. An own exercise is counted separately.',
+      useExisting: 'Use "{name}"',
       choiceSkip: 'Skip',
       choiceAria: 'Choice for {name}',
       startWeightNote: 'Weights from the text are only pre-filled. You can change them during training; after that the app suggests weights based on your history.',

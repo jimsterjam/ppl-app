@@ -11,7 +11,7 @@
         <p v-for="(text, i) in paragraphs" :key="i" class="info-text">{{ text }}</p>
       </section>
 
-      <button type="button" class="btn-primary" @click="router.push({ name: 'plan-new' })">{{ t('plans.custom.infoToTemplates') }}</button>
+      <button type="button" class="btn-primary" @click="router.push({ name: 'plan-new', query: { way: 'templates' } })">{{ t('plans.custom.infoToTemplates') }}</button>
       <button type="button" class="btn-secondary" @click="router.push({ name: 'plan-builder' })">{{ t('plans.custom.infoContinue') }}</button>
     </div>
   </div>
