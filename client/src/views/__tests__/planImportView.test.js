@@ -30,6 +30,8 @@ vi.mock('@/api/favoriteWorkouts', () => ({
 vi.mock('@/utils/exerciseList', () => ({
   getMergedSortedExercises: async () => [
     { _id: 'ex_1', name: 'Bankdrücken', name_en: 'bench press barbell', muscleGroup: 'Brust', category: 'push' },
+    { _id: 'ex_8', name: 'Klimmzug', name_en: 'pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'ex_9', name: 'Klimmzug mit Gewicht', name_en: 'weighted pull-up', muscleGroup: 'Rücken', category: 'pull' },
     { _id: 'ex_3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' }
   ]
 }))
@@ -116,6 +118,22 @@ describe('PlanImportView', () => {
     expect(html).toContain('60 kg')
     expect(html).toContain('1 Tag · 3 Übungen')
     expect(wrapper.findAll('.tag--warn').map((n) => n.text())).toEqual(['ähnlich', 'neu'])
+  })
+
+  it('Zusatzgewicht im Text: Variante mit Gewicht wird vorgeschlagen, Wechsel auf die einfache Übung möglich', async () => {
+    parsePlanText.mockResolvedValue({ status: 'ok', plan: { ...SERVER_PLAN, days: [{ label: 'Pull', cutExercises: 0, exercises: [{ name: 'Pull-Ups', sets: 3, weightKg: 25, muscleGroup: 'back', timed: false }] }] } })
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.exercise-name').text()).toBe('Weighted Pull-Up')
+    expect(wrapper.text()).toContain('You entered 25 kg')
+    const plain = wrapper.findAll('.choice').find((b) => b.text().startsWith('Without added weight'))
+    await plain.trigger('click')
+    expect(wrapper.find('.exercise-name').text()).toBe('Pull-Up')
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    const plan = getTrainingPlans(ADMIN)[0]
+    expect(plan.days[0].exercises[0].exerciseId).toBe('ex_8')
   })
 
   it('Hinweis vor „eigene Übung“: gibt es einen Katalogtreffer, wird er genannt und lässt sich übernehmen (keine Dublette)', async () => {

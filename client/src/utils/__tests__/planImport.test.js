@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, findWeightedVariant, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -254,6 +254,58 @@ describe('Dubletten vermeiden (Absprache Jimmy 11.12.)', () => {
   })
 })
 
+describe('Zusatzgewicht: Variante "weighted" vorschlagen (Fund Jimmy 12.12.)', () => {
+  const WCAT = [
+    { _id: 'p1', id: 'p1', name: 'Klimmzug', name_en: 'pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'p2', id: 'p2', name: 'Klimmzug mit Gewicht', name_en: 'weighted pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'p3', id: 'p3', name: 'Dip', name_en: 'chest dip', muscleGroup: 'Brust', category: 'push' },
+    { _id: 'p4', id: 'p4', name: 'Plank', name_en: 'plank', muscleGroup: 'Bauch', category: 'push', measureMode: 'time' },
+    { _id: 'p5', id: 'p5', name: 'Gewichtete Plank', name_en: 'weighted front plank', muscleGroup: 'Bauch', category: 'push' }
+  ]
+  const plan = (name, extra = {}) => ({ days: [{ label: 'A', exercises: [{ name, sets: 3, weightKg: 25, muscleGroup: 'back', timed: false, ...extra }] }] })
+  const first = (name, extra, cat = WCAT) => buildImportPreview(plan(name, extra), cat).days[0].exercises[0]
+
+  it('Pull-Ups mit 25 kg -> Weighted Pull-Up als Vorschlag, ohne Zusatzgewicht bleibt wählbar', () => {
+    const ex = first('Pull-Ups')
+    expect(ex.entry._id).toBe('p2')
+    expect(ex.plainEntry._id).toBe('p1')
+    expect(ex.weightedEntry._id).toBe('p2')
+    expect(ex.match).toBe('similar')
+    expect(ex.choice).toBe('catalog')
+  })
+
+  it('Gegenannahme: ohne Gewicht (oder Gewicht 0/null) bleibt es bei Pull-Up', () => {
+    for (const weightKg of [null, 0, undefined]) {
+      const ex = first('Pull-Ups', { weightKg })
+      expect(ex.entry._id).toBe('p1')
+      expect(ex.plainEntry).toBeNull()
+    }
+  })
+
+  it('Gegenannahme: Übung, die schon "weighted" heißt, oder ohne Variante bleibt unverändert; Zeitübung mit Gewichtsangabe nicht', () => {
+    expect(first('Weighted Pull-Up').entry._id).toBe('p2')
+    expect(first('Weighted Pull-Up').plainEntry).toBeNull()
+    expect(first('Chest Dip').entry._id).toBe('p3')
+    expect(first('Chest Dip').plainEntry).toBeNull()
+    expect(first('Plank', { timed: true }).entry._id).toBe('p4')
+  })
+
+  it('findWeightedVariant: nur die Variante mit denselben übrigen Wörtern', () => {
+    const matcher = buildImportMatcher(WCAT)
+    expect(findWeightedVariant(matcher, WCAT[0])?._id).toBe('p2')
+    expect(findWeightedVariant(matcher, WCAT[1])).toBeNull()
+    expect(findWeightedVariant(matcher, WCAT[2])).toBeNull()
+    expect(findWeightedVariant(matcher, null)).toBeNull()
+  })
+
+  it('beim Wechsel auf "ohne Zusatzgewicht" landet die einfache Übung im Plan', () => {
+    const preview = buildImportPreview(plan('Pull-Ups'), WCAT)
+    const plain = pickCatalogEntry(preview, 0, 0, preview.days[0].exercises[0].plainEntry, { manual: false })
+    expect(previewToPlanInput(plain).days[0].exercises[0].exerciseId).toBe('p1')
+    expect(previewToPlanInput(preview).days[0].exercises[0].exerciseId).toBe('p2')
+  })
+})
+
 describe('planImportAvailable', () => {
   it('nur das Admin-Konto; kein Konto, anderes Konto, Gast: nein', () => {
     expect(planImportAvailable({ uid: '6zCFJN4TH3eqm470FiLgGBG337r2' })).toBe(true)
@@ -275,6 +327,13 @@ describe('Alias-Tabelle gegen den echten Katalog', () => {
       expect(['exact', 'similar']).toContain(result.status)
       expect(String(result.entry.name_en || result.entry.name).toLowerCase(), alias).toBe(target.toLowerCase())
     }
+  })
+
+  it('echter Katalog: Pull-Ups mit 25 kg -> Weighted Pull-Up, ohne Gewicht -> Pull-Up', () => {
+    const run = (weightKg) => buildImportPreview({ days: [{ label: 'A', exercises: [{ name: 'Pull-Ups', sets: 3, weightKg, muscleGroup: 'back', timed: false }] }] }, real).days[0].exercises[0]
+    expect(run(25).entry.name_en).toBe('weighted pull-up')
+    expect(run(25).plainEntry.name_en).toBe('pull-up')
+    expect(run(null).entry.name_en).toBe('pull-up')
   })
 
   it('gängige Plan-Namen finden eine sinnvolle Übung', () => {

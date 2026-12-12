@@ -63,7 +63,7 @@
               </div>
               <template v-if="item.match !== 'exact'">
                 <p v-if="!item.picked" class="muted small hint">
-                  {{ item.match === 'similar' ? t('planImport.similarHint', { name: item.name }) : t('planImport.unknownHint') }}
+                  {{ item.plainEntry ? t('planImport.weightedHint', { weight: item.weightKg }) : item.match === 'similar' ? t('planImport.similarHint', { name: item.name }) : t('planImport.unknownHint') }}
                 </p>
                 <!-- Dubletten vermeiden: gibt es einen passenden Katalogeintrag, vor „eigene Übung“ darauf hinweisen. -->
                 <div v-if="item.choice === 'custom' && existingFor(item)" class="note note--warn exists-note" role="note">
@@ -74,13 +74,29 @@
                 </div>
                 <div class="choice-group" role="group" :aria-label="t('planImport.choiceAria', { name: item.name })">
                   <button
-                    v-if="item.entry"
+                    v-if="item.weightedEntry"
+                    type="button"
+                    class="choice"
+                    :class="{ active: item.choice === 'catalog' && item.entry === item.weightedEntry }"
+                    :aria-pressed="item.choice === 'catalog' && item.entry === item.weightedEntry"
+                    @click="pickEntry(dIndex, eIndex, item.weightedEntry, false)"
+                  >{{ t('planImport.choiceWithWeight') }}: {{ getTranslatedExerciseName(catalogName(item.weightedEntry)) }}</button>
+                  <button
+                    v-if="item.entry && !item.plainEntry"
                     type="button"
                     class="choice"
                     :class="{ active: item.choice === 'catalog' }"
                     :aria-pressed="item.choice === 'catalog'"
                     @click="choose(dIndex, eIndex, 'catalog')"
                   >{{ t('planImport.choiceCatalog') }}: {{ getTranslatedExerciseName(catalogName(item.entry)) }}</button>
+                  <button
+                    v-if="item.plainEntry"
+                    type="button"
+                    class="choice"
+                    :class="{ active: item.choice === 'catalog' && item.entry === item.plainEntry }"
+                    :aria-pressed="item.choice === 'catalog' && item.entry === item.plainEntry"
+                    @click="pickEntry(dIndex, eIndex, item.plainEntry, false)"
+                  >{{ t('planImport.choiceWithoutWeight') }}: {{ getTranslatedExerciseName(catalogName(item.plainEntry)) }}</button>
                   <button
                     type="button"
                     class="choice"
@@ -232,8 +248,8 @@ function toggleSearch(dIndex, eIndex) {
   searchText.value = ''
 }
 
-function pickEntry(dIndex, eIndex, entry) {
-  preview.value = pickCatalogEntry(preview.value, dIndex, eIndex, entry)
+function pickEntry(dIndex, eIndex, entry, manual = true) {
+  preview.value = pickCatalogEntry(preview.value, dIndex, eIndex, entry, { manual })
   searchKey.value = ''
   searchText.value = ''
 }

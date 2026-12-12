@@ -96,10 +96,33 @@ function aliasKey(name) {
 /** Einmal je Katalog aufbauen (ca. 1.300 Einträge): Index für exakte Treffer und Wortmengen für ähnliche. */
 export function buildImportMatcher(catalog) {
   const list = Array.isArray(catalog) ? catalog : []
-  return {
-    index: buildCatalogIndex(list),
-    tokens: list.map((entry) => ({ entry, sets: catalogNames(entry).map(nameTokens).filter((set) => set.size) }))
+  const tokens = list.map((entry) => ({ entry, sets: catalogNames(entry).map(nameTokens).filter((set) => set.size) }))
+  // Varianten mit Zusatzgewicht ("weighted pull-up"): Schlüssel = übrige Wörter ohne "weighted", Wert = Eintrag mit dem kürzesten Namen.
+  const weighted = new Map()
+  for (const { entry, sets } of tokens) {
+    for (const set of sets) {
+      if (!set.has('weighted') || set.size < 2) continue
+      const key = [...set].filter((token) => token !== 'weighted').sort().join(' ')
+      const known = weighted.get(key)
+      if (!known || set.size < known.size) weighted.set(key, { entry, size: set.size })
+    }
   }
+  return { index: buildCatalogIndex(list), tokens, weighted }
+}
+
+/**
+ * Hat ein Katalogeintrag eine Variante mit Zusatzgewicht ("Pull-Up" -> "Weighted Pull-Up"), gib sie zurück, sonst null.
+ * Gebraucht, wenn im Plantext ein Gewicht zu einer Übung steht, die im Katalog ohne Zusatzgewicht geführt wird.
+ */
+export function findWeightedVariant(matcher, entry) {
+  if (!entry || !matcher?.weighted?.size) return null
+  for (const name of catalogNames(entry)) {
+    const set = nameTokens(name)
+    if (!set.size || set.has('weighted')) continue
+    const hit = matcher.weighted.get([...set].sort().join(' '))
+    if (hit && hit.entry !== entry) return hit.entry
+  }
+  return null
 }
 
 /** @returns {{ status: 'exact'|'similar'|'unknown', entry: object|null, score: number }} */
@@ -164,7 +187,19 @@ export function buildImportPreview(serverPlan, catalog) {
     label: String(day?.label || ''),
     cutExercises: Number(day?.cutExercises) || 0,
     exercises: (Array.isArray(day?.exercises) ? day.exercises : []).map((item) => {
-      const match = matchImportedExercise(matcher, item?.name)
+      let match = matchImportedExercise(matcher, item?.name)
+      // Steht ein Gewicht im Text und gibt es die Übung auch mit Zusatzgewicht, wird diese Variante vorgeschlagen
+      // (Fund Jimmy 12.12.: "Pull-Ups 3x8, 25 kg" fand nur "Pull-Up"); die Übung ohne Zusatzgewicht bleibt wählbar.
+      let plainEntry = null
+      let weightedEntry = null
+      if (match.entry && Number(item?.weightKg) > 0 && item?.timed !== true) {
+        const variant = findWeightedVariant(matcher, match.entry)
+        if (variant) {
+          plainEntry = match.entry
+          weightedEntry = variant
+          match = { status: 'similar', entry: variant, score: match.score }
+        }
+      }
       return {
         name: String(item?.name || ''),
         sets: item?.sets,
@@ -174,6 +209,8 @@ export function buildImportPreview(serverPlan, catalog) {
         match: match.status,
         entry: match.entry,
         candidate: match.candidate || null,
+        plainEntry,
+        weightedEntry,
         picked: false,
         choice: match.status === 'unknown' ? 'custom' : 'catalog'
       }
@@ -222,13 +259,13 @@ export function setExerciseChoice(preview, dayIndex, exIndex, choice) {
 }
 
 /** Katalogeintrag von Hand wählen (Suche oder Hinweis): gilt als bewusste Wahl, nicht mehr als automatischer Vorschlag. */
-export function pickCatalogEntry(preview, dayIndex, exIndex, entry) {
+export function pickCatalogEntry(preview, dayIndex, exIndex, entry, { manual = true } = {}) {
   if (!entry || !entryId(entry)) return preview
   return {
     ...preview,
     days: preview.days.map((day, i) => (i !== dayIndex ? day : {
       ...day,
-      exercises: day.exercises.map((ex, j) => (j !== exIndex ? ex : { ...ex, entry, choice: 'catalog', picked: true }))
+      exercises: day.exercises.map((ex, j) => (j !== exIndex ? ex : { ...ex, entry, choice: 'catalog', picked: manual }))
     }))
   }
 }
