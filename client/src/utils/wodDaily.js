@@ -14,14 +14,6 @@ export function wodForDate(date = new Date(), list = WODS) {
   return list[index]
 }
 
-/** Tagesvorschlag, um `offset` Plätze weitergeschoben („Anderes vorschlagen“, siehe stores/wodSkipStore.js). */
-export function wodForDateWithOffset(date = new Date(), offset = 0, list = WODS) {
-  const n = list.length
-  if (!n) return null
-  const index = ((((wodDayNumber(date) + (Number(offset) || 0)) % n) + n) % n)
-  return list[index]
-}
-
 /** Kalendertag in lokaler Zeit als "2026-12-07" (so wechselt die Wahl um Mitternacht). */
 export function wodDayKey(date = new Date()) {
   const pad = (v) => String(v).padStart(2, '0')

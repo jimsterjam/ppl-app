@@ -3,14 +3,14 @@
     <HeaderBar :title="t('wod.list.title')" />
 
     <div class="content">
-      <button type="button" class="back-btn" @click="router.push({ name: 'dashboard' })">
+      <button type="button" class="back-btn" @click="router.push({ name: 'wod-today' })">
         <span aria-hidden="true">←</span> {{ t('common.back') }}
       </button>
 
       <p class="muted" data-testid="wod-list-summary">{{ fullAccess ? t('wod.list.summaryAll', { n: WODS.length }) : t('wod.list.summaryFree', { total: WODS.length, free: FREE_WODS.length, pro: WODS.length - FREE_WODS.length }) }}</p>
 
       <template v-if="fullAccess">
-        <button v-for="wod in WODS" :key="wod.id" type="button" class="card row" :data-testid="`wod-list-open-${wod.id}`" @click="openFree(wod)">
+        <button v-for="wod in WODS" :key="wod.id" type="button" class="card row" :data-testid="`wod-list-open-${wod.id}`" @click="pick(wod)">
           <span class="row-main">
             <span class="row-name">{{ t(`wod.items.${wod.key}.name`) }}</span>
             <span class="muted">{{ metaOf(wod) }}</span>
@@ -21,7 +21,7 @@
 
       <template v-else>
         <h2 class="section-title accent">{{ t('wod.list.freeTitle') }}</h2>
-        <button v-for="wod in FREE_WODS" :key="wod.id" type="button" class="card row" :data-testid="`wod-list-open-${wod.id}`" @click="openFree(wod)">
+        <button v-for="wod in FREE_WODS" :key="wod.id" type="button" class="card row" :data-testid="`wod-list-open-${wod.id}`" @click="pick(wod)">
           <span class="row-main">
             <span class="row-name">{{ t(`wod.items.${wod.key}.name`) }}</span>
             <span class="muted">{{ metaOf(wod) }}</span>
@@ -38,8 +38,6 @@
         </button>
       </template>
     </div>
-
-    <WodDetailModal v-if="openId" v-model="showDetail" :wod-id="openId" />
 
     <AppModal
       v-model="showPro"
@@ -62,18 +60,19 @@ import { useRouter } from 'vue-router'
 import { ChevronRight, Lock } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
-import WodDetailModal from '@/components/WodDetailModal.vue'
 import { PRO_PURCHASE_ENABLED } from '@/config/features'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { FREE_WODS, WODS, isFreeWod } from '@/data/wods'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { useWodTodayStore } from '@/stores/wodTodayStore'
 
 const { t } = useI18n()
 const router = useRouter()
 const { access, fullAccess, canUse } = useWodAccess()
+const timer = useWodTimerStore()
+const todayStore = useWodTodayStore()
 
 const lockedWods = WODS.filter((w) => !isFreeWod(w.id))
-const openId = ref('')
-const showDetail = ref(false)
 const lockedWod = ref(null)
 const showPro = computed({
   get: () => lockedWod.value !== null,
@@ -81,12 +80,16 @@ const showPro = computed({
 })
 
 watch(access, (state) => { if (state !== 'enabled') router.replace({ name: 'dashboard' }) }, { immediate: true })
+// Läuft ein Timer oder wartet sein Ergebnis, bleibt das Workout von heute (sonst verschwände es)
+watch(() => timer.status, (status) => { if (status !== 'idle') router.replace({ name: 'wod-today' }) }, { immediate: true })
 
-function openFree(wod) {
-  // Doppelte Absicherung: gesperrte Workouts öffnen nie das Fenster mit Übungen
+// Auswahl: gilt für heute, dann zurück auf die Seite „Workout des Tages“
+function pick(wod) {
+  // Doppelte Absicherung: gesperrte Workouts werden nie ausgewählt, nur der Pro-Hinweis erscheint
   if (!canUse(wod.id)) { lockedWod.value = wod; return }
-  openId.value = wod.id
-  showDetail.value = true
+  if (timer.status !== 'idle') return
+  todayStore.pick(wod.id)
+  router.replace({ name: 'wod-today' })
 }
 function metaOf(wod) {
   const size = wod.durationMin ? t('wod.unitMin', { n: wod.durationMin }) : t('wod.timeCap', { n: wod.timeCapMin })

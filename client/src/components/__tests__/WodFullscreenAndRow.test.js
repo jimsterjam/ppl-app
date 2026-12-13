@@ -12,13 +12,12 @@ vi.mock('@/stores/timerStore', () => ({ useTimerStore: () => ({ config: { countd
 vi.mock('@/stores/restTimerStore', () => ({ useRestTimerStore: () => ({ soundId: 'default', isRunning: false }) }))
 
 import WodDailyRow from '../WodDailyRow.vue'
-import WodDetailModal from '../WodDetailModal.vue'
 import WodTimerFullscreen from '../WodTimerFullscreen.vue'
 import { makeEnv, mountOptions, ADMIN_UID } from './wodTestHelpers'
 import { getWodById } from '@/data/wods'
-import { wodForDate, wodForDateWithOffset } from '@/utils/wodDaily'
+import { wodForDate } from '@/utils/wodDaily'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
-import { useWodSkipStore } from '@/stores/wodSkipStore'
+import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
 
 const T0 = new Date(2026, 11, 7, 12, 0, 0).getTime()
@@ -26,7 +25,7 @@ const tid = (w, id) => w.find(`[data-testid="${id}"]`)
 let env
 let timer
 
-describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
+describe('Großansicht des Timers und Dashboard-Zeile', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(T0)
@@ -38,62 +37,18 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     env = makeEnv()
     timer = useWodTimerStore()
     timer.clear()
-    useWodSkipStore().reset()
+    useWodTodayStore().reset()
   })
   afterEach(() => { timer.clearMemory(); vi.useRealTimers(); document.body.innerHTML = '' })
-
-  it('Skip: ändert das Workout der Zeile, Zurück stellt den Vorschlag von heute wieder her', async () => {
-    const row = mount(WodDailyRow, mountOptions(env))
-    await flushPromises()
-    const normal = wodForDate(new Date())
-    const nameOf = (w) => env.i18n.global.t(`wod.items.${w.key}.name`)
-    expect(row.text()).toContain(nameOf(normal))
-    await tid(row, 'wod-row').trigger('click')
-    await flushPromises()
-    await tid(row, 'wod-skip').trigger('click')
-    await flushPromises()
-    const next = wodForDateWithOffset(new Date(), 1)
-    expect(row.text()).toContain(nameOf(next))
-    expect(row.text()).not.toContain(nameOf(normal))
-    await tid(row, 'wod-skip-back').trigger('click')
-    await flushPromises()
-    expect(row.text()).toContain(nameOf(normal))
-    expect(tid(row, 'wod-skip-back').exists()).toBe(false)
-  })
-
-  it('Gegenfall: gesperrt, solange ein Timer läuft oder sein Ergebnis offen ist; ohne allow-skip oder beim Bearbeiten gar nicht da', async () => {
-    const m = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-01', allowSkip: true } })
-    await flushPromises()
-    expect(tid(m, 'wod-skip').attributes('disabled')).toBeUndefined()
-    timer.start('wod-01', 600)
-    timer.minimize() // Großansicht schließt das Fenster, hier nur der Zustand
-    await flushPromises()
-    expect(tid(m, 'wod-skip').attributes('disabled')).toBeDefined()
-    expect(tid(m, 'wod-skip-blocked').exists()).toBe(true)
-    timer.finish()
-    await flushPromises()
-    expect(tid(m, 'wod-skip').attributes('disabled')).toBeDefined() // fertig, aber nicht gespeichert
-    // ohne allow-skip (Verlauf) und beim Bearbeiten: kein Knopf
-    const history = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-01' } })
-    await flushPromises()
-    expect(tid(history, 'wod-skip').exists()).toBe(false)
-    const edit = mount(WodDetailModal, { ...mountOptions(env), props: { modelValue: true, wodId: 'wod-01', allowSkip: true, editLog: { clientId: 'wl_x', wodId: 'wod-01', date: '2026-12-01', rounds: 5, note: '' } } })
-    await flushPromises()
-    expect(tid(edit, 'wod-skip').exists()).toBe(false)
-  })
 
   it('Start des Timers öffnet die Großansicht (Fenster macht Platz); Übersicht minimiert, der Timer läuft weiter', async () => {
     const full = mount(WodTimerFullscreen, mountOptions(env))
     const row = mount(WodDailyRow, mountOptions(env))
     await flushPromises()
     const id = wodForDate(new Date()).id
-    await tid(row, 'wod-row').trigger('click')
-    await flushPromises()
-    expect(row.find('.wod-modal').exists()).toBe(true)
     timer.start(id, 600)
     await flushPromises()
     expect(tid(full, 'wod-timer-full').exists()).toBe(true)
-    expect(row.find('.wod-modal').exists()).toBe(false)
     expect(tid(full, 'wod-timer-full-time').text()).not.toBe('')
     await tid(full, 'wod-timer-full-minimize').trigger('click')
     expect(tid(full, 'wod-timer-full').exists()).toBe(false)
@@ -103,7 +58,7 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     await tid(row, 'wod-row').trigger('click')
     await flushPromises()
     expect(tid(full, 'wod-timer-full').exists()).toBe(true)
-    expect(row.find('.wod-modal').exists()).toBe(false)
+    expect(env.router.currentRoute.value.name).toBe('dashboard') // Gegenfall: keine Seite, die Großansicht öffnet sich
   })
 
   it('Großansicht: Vorlauf, Lauf mit Aufgabe, Pause/Weiter; EMOM zeigt die Aufgabe der Minute, Tabata die Phase', async () => {
@@ -185,20 +140,6 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(tid(full, 'wod-timer-full').exists()).toBe(false)
   })
 
-  it('Mitternacht bei offenem Fenster: Zeile und Fenster meinen denselben Tag, Anderes vorschlagen wirkt sofort', async () => {
-    const row = mount(WodDailyRow, mountOptions(env))
-    await flushPromises()
-    await tid(row, 'wod-row').trigger('click')
-    await flushPromises()
-    vi.setSystemTime(new Date(2026, 11, 8, 0, 1, 0)) // Tageswechsel, während das Fenster offen ist
-    await tid(row, 'wod-skip').trigger('click')
-    await flushPromises()
-    // Zeile zeigt weiter den (alten) Tag, die Verschiebung gilt für diesen Tag: das Workout wechselt, der Zurück-Knopf passt dazu
-    const dayBefore = new Date(2026, 11, 7, 12)
-    expect(row.text()).toContain(env.i18n.global.t(`wod.items.${wodForDateWithOffset(dayBefore, 1).key}.name`))
-    expect(tid(row, 'wod-skip-back').exists()).toBe(true)
-  })
-
   it('Fertig, aber Ergebnis offen: die Zeile sagt es und bleibt bei diesem Workout (auch nach Mitternacht erreichbar); Zurücksetzen fragt nach', async () => {
     const row = mount(WodDailyRow, mountOptions(env))
     const full = mount(WodTimerFullscreen, mountOptions(env))
@@ -216,7 +157,7 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(tid(row, 'wod-row-meta').text()).toBe('Fertig · Ergebnis eintragen')
     await tid(row, 'wod-row').trigger('click')
     await flushPromises()
-    expect(row.find('.wod-modal').exists()).toBe(true) // Ergebnis eintragen / Zurücksetzen erreichbar
+    expect(env.router.currentRoute.value.name).toBe('wod-today') // Ergebnis eintragen / Zurücksetzen erreichbar (Seite zeigt das Workout des Timers)
     timer.clear()
     // Gegenfall: ohne offenen Timer zeigt die Zeile wieder das heutige Workout
     await flushPromises()
@@ -249,25 +190,6 @@ describe('Anderes Workout vorschlagen und Großansicht des Timers', () => {
     expect(document.querySelector('.app-nav').hasAttribute('inert')).toBe(false)
     expect(document.activeElement).toBe(starter)
     full.unmount()
-  })
-
-  it('Fertiger Timer: Tippen auf die Zeile öffnet das Fenster direkt mit vorbelegter Zeit (Ergebnis eintragen und Zurücksetzen sind dort); Gegenfall laufender Timer führt in die Großansicht', async () => {
-    const row = mount(WodDailyRow, mountOptions(env))
-    await flushPromises()
-    const id = wodForDate(new Date()).id
-    const wodDef = getWodById(id)
-    timer.start(id, 900)
-    vi.setSystemTime(T0 + 10_000 + 431_000)
-    timer.tick()
-    timer.finish()
-    timer.minimize()
-    await flushPromises()
-    await tid(row, 'wod-row').trigger('click')
-    await flushPromises()
-    expect(row.find('.wod-modal').exists()).toBe(true)
-    if (wodDef.resultType === 'time') expect(row.find('[data-testid="wod-minutes"]').element.value).toBe('7')
-    expect(row.find('[data-testid="wod-timer-reset"]').exists()).toBe(true)
-    expect(timer.expanded).toBe(false)
   })
 
   it('Großansicht: Ring läuft ringsherum um die Zeit (Rest der Phase), Pause friert ihn ein', async () => {

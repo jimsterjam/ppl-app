@@ -11,6 +11,8 @@ import WodListView from '../../views/WodListView.vue'
 import { makeEnv, mountOptions } from './wodTestHelpers'
 import { FREE_WODS, FREE_WOD_IDS, WODS } from '@/data/wods'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
 
 describe('Liste der Workouts des Tages (Free: 3 frei, Rest nur mit Titel)', () => {
@@ -52,14 +54,38 @@ describe('Liste der Workouts des Tages (Free: 3 frei, Rest nur mit Titel)', () =
     expect(api.saveWodLog).not.toHaveBeenCalled()
   })
 
-  it('Freies Workout antippen: öffnet das normale Fenster mit den Übungen', async () => {
+  it('Freies Workout antippen: wählt es für heute und führt zurück auf die Seite „Workout des Tages“', async () => {
     const env = makeEnv({ uid: 'irgendein-konto' })
     const w = mount(WodListView, mountOptions(env))
     await flushPromises()
-    await w.find(`[data-testid="wod-list-open-${FREE_WOD_IDS[0]}"]`).trigger('click')
+    await w.find(`[data-testid="wod-list-open-${FREE_WOD_IDS[1]}"]`).trigger('click')
     await flushPromises()
-    expect(w.find('.wod-modal').exists()).toBe(true)
+    expect(useWodTodayStore().pickedFor(new Date())).toBe(FREE_WOD_IDS[1])
+    expect(env.router.currentRoute.value.name).toBe('wod-today')
+    expect(w.find('.wod-modal').exists()).toBe(false)
     expect(w.find('.wod-pro-modal').exists()).toBe(false)
+  })
+
+  it('Gegenfall: gesperrtes Workout antippen wählt nichts, nur der Pro-Hinweis erscheint', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    const w = mount(WodListView, mountOptions(env))
+    await flushPromises()
+    await w.find('[data-testid^="wod-list-locked-"]').trigger('click')
+    await flushPromises()
+    expect(useWodTodayStore().pickedFor(new Date())).toBe('')
+    expect(env.router.currentRoute.value.name).toBe('dashboard')
+    expect(w.find('.wod-pro-modal').exists()).toBe(true)
+  })
+
+  it('Gegenfall: läuft ein Timer, bleibt es beim Workout von heute (Rückkehr auf die Seite, keine Auswahl)', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    useWodTimerStore().start(FREE_WOD_IDS[0], 600)
+    const w = mount(WodListView, mountOptions(env))
+    await flushPromises()
+    expect(env.router.currentRoute.value.name).toBe('wod-today')
+    expect(useWodTodayStore().pickedFor(new Date())).toBe('')
+    useWodTimerStore().clear()
+    w.unmount()
   })
 
   it('Gegenfall: Pro sieht alle 30 offen, nichts gesperrt', async () => {
