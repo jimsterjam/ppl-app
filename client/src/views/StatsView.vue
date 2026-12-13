@@ -206,7 +206,7 @@
     </Transition>
 
     <!-- Ergebnis eines Workouts des Tages korrigieren (aus der Stats-Liste und aus dem Kalender) -->
-    <WodDetailModal v-model="showWodEdit" :wod-id="wodEditLog?.wodId || ''" :edit-log="wodEditLog" hide-history-link @saved="wodEditLog = null" />
+    <WodDetailModal v-model="showWodEdit" :wod-id="wodEditLog?.wodId || ''" :edit-log="wodEditLog" hide-history-link />
 
   </div>
 </template>
@@ -469,6 +469,8 @@ const { weekWodLogs: wodLogs } = useWeekWodLogs()
 const wodAccess = useWodAccess()
 const showWodEdit = ref(false)
 const wodEditLog = ref(null)
+// Eintrag erst nach dem Schließen loslassen: sonst leert sich das Fenster während der Schließ-Animation (Selbst-Review 13.12.)
+watch(showWodEdit, (open) => { if (!open) wodEditLog.value = null })
 function startWodEdit(log) {
   if (!log) return
   closeDayOverlay()
