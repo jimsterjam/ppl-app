@@ -29,7 +29,7 @@ describe('WodDailyRow für Free- und Pro-Konten', () => {
     vi.setSystemTime(new Date(2026, 11, day, 10, 0, 0))
     const w = mount(WodDailyRow, mountOptions(env))
     await flushPromises()
-    const text = w.find('.wod-name').text()
+    const text = w.find('[data-testid="wod-row"]').attributes('data-wod-id')
     w.unmount()
     return text
   }
@@ -47,7 +47,7 @@ describe('WodDailyRow für Free- und Pro-Konten', () => {
     const env = makeEnv({ uid: 'irgendein-konto' })
     const seen = new Set()
     for (let day = 1; day <= 12; day++) seen.add(await nameOnDay(env, day))
-    const freeTitles = new Set(FREE_WODS.map((w) => env.i18n.global.t(`wod.items.${w.key}.name`)))
+    const freeTitles = new Set(FREE_WODS.map((w) => w.id))
     expect([...seen].every((n) => freeTitles.has(n))).toBe(true)
     expect(freeNames).toHaveLength(3)
     expect(seen.size).toBe(3) // alle drei kommen vor, nichts anderes
@@ -56,7 +56,7 @@ describe('WodDailyRow für Free- und Pro-Konten', () => {
   it('Gegenfall: Pro bekommt Vorschläge aus allen 30', async () => {
     const env = makeEnv({ uid: 'irgendein-konto' })
     useSubscriptionStore().subscription.plan = 'pro'
-    const freeTitles = new Set(FREE_WODS.map((w) => env.i18n.global.t(`wod.items.${w.key}.name`)))
+    const freeTitles = new Set(FREE_WODS.map((w) => w.id))
     const seen = new Set()
     for (let day = 1; day <= 30; day++) seen.add(await nameOnDay(env, day))
     expect([...seen].some((n) => !freeTitles.has(n))).toBe(true)

@@ -30,9 +30,12 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     expect(row.exists()).toBe(true)
     const wod = wodForDate(new Date())
     expect(row.text()).toContain(env.i18n.global.t('wod.title'))
-    expect(row.text()).toContain(env.i18n.global.t(`wod.items.${wod.key}.name`))
-    expect(row.find('[data-testid="wod-row-meta"]').text()).toBe(env.i18n.global.t(`wod.formats.${wod.format}.name`))
-    expect(row.text()).not.toMatch(/·/) // Gegenfall: Umfang und Gerät stehen nicht in der Zeile, sondern auf der Seite
+    expect(row.attributes('data-wod-id')).toBe(wod.id)
+    // Absprache 13.12.: nur „Workout des Tages“, weder Name noch Art des Workouts (das zeigt die Seite)
+    expect(row.text()).toBe(env.i18n.global.t('wod.title'))
+    expect(row.text()).not.toContain(env.i18n.global.t(`wod.items.${wod.key}.name`))
+    expect(row.text()).not.toContain(env.i18n.global.t(`wod.formats.${wod.format}.name`))
+    expect(row.find('svg[data-testid="running-man-icon"]').exists()).toBe(true) // Laufende Person statt Blitz
     expect(w.find('.wod-modal').exists()).toBe(false) // Gegenfall: kein Fenster mehr auf dem Dashboard
     await row.trigger('click')
     await flushPromises()
@@ -72,7 +75,7 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
       const w = mount(WodDailyRow, mountOptions(env))
       await flushPromises()
       const before = wodForDate(new Date())
-      expect(w.find('[data-testid="wod-row"]').text()).toContain(env.i18n.global.t(`wod.items.${before.key}.name`))
+      expect(w.find('[data-testid="wod-row"]').attributes('data-wod-id')).toBe(before.id)
       w.unmount()
       // nach Mitternacht wechselt die Zeile
       const w2 = mount(WodDailyRow, mountOptions(makeEnv()))
@@ -82,7 +85,7 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
       await flushPromises()
       const next = wodForDate(new Date())
       expect(next.id).not.toBe(before.id)
-      expect(w2.find('[data-testid="wod-row"]').text()).toContain(env.i18n.global.t(`wod.items.${next.key}.name`))
+      expect(w2.find('[data-testid="wod-row"]').attributes('data-wod-id')).toBe(next.id)
       w2.unmount()
     } finally {
       vi.useRealTimers()

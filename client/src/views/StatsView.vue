@@ -16,7 +16,7 @@
         <RecentWorkouts :workouts="recentWorkoutsSource" :show-view-all="false" @delete="handleDeleteRecentWorkout" />
       </section>
 
-      <WodStatsSection class="section" />
+      <WodStatsSection class="section" @edit="startWodEdit" />
 
       <section class="section">
         <MonthlyReportsSection />
@@ -111,7 +111,10 @@
                   @click="openDayOverlay(day)"
                 >
                     <span class="calendar-day-number">{{ day.label }}</span>
-                    <span v-if="day.active" class="calendar-day-marker" aria-hidden="true"></span>
+                    <span v-if="day.active" class="calendar-day-markers" aria-hidden="true">
+                      <span v-if="day.workouts.length" class="calendar-day-marker"></span>
+                      <span v-if="day.wodLogs.length" class="calendar-day-marker calendar-day-marker--wod"></span>
+                    </span>
                   </button>
                 </div>
               </div>
@@ -161,6 +164,18 @@
           </div>
           <div class="day-overlay-body">
             <div
+              v-for="entry in calendarDayOverlay.wodEntries"
+              :key="entry.log.clientId"
+              class="day-overlay-workout day-overlay-wod"
+              data-testid="day-overlay-wod"
+            >
+              <div class="day-overlay-workout-name">{{ entry.name }}</div>
+              <div class="day-overlay-wod-row">
+                <span class="day-overlay-wod-result">{{ entry.result }}</span>
+                <button v-if="entry.canEdit" type="button" class="day-overlay-wod-edit" data-testid="day-overlay-wod-edit" @click="startWodEdit(entry.log)">{{ t('wod.edit') }}</button>
+              </div>
+            </div>
+            <div
               v-for="workout in calendarDayOverlay.workouts"
               :key="workout._id || workout.id"
               class="day-overlay-workout"
@@ -190,6 +205,9 @@
       </div>
     </Transition>
 
+    <!-- Ergebnis eines Workouts des Tages korrigieren (aus der Stats-Liste und aus dem Kalender) -->
+    <WodDetailModal v-model="showWodEdit" :wod-id="wodEditLog?.wodId || ''" :edit-log="wodEditLog" hide-history-link @saved="wodEditLog = null" />
+
   </div>
 </template>
 
@@ -210,6 +228,12 @@ import RecentWorkouts from '@/components/RecentWorkouts.vue'
 import AIFeedbackHistory from '@/components/AIFeedbackHistory.vue'
 import MonthlyReportsSection from '@/components/MonthlyReportsSection.vue'
 import WodStatsSection from '@/components/WodStatsSection.vue'
+import WodDetailModal from '@/components/WodDetailModal.vue'
+import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
+import { useWodAccess } from '@/composables/useWodAccess'
+import { getWodById } from '@/data/wods'
+import { formatWodTime } from '@/utils/wodLogs'
+import { wodResultText } from '@/utils/wodDisplay'
 import ProgressThreeMonthsSection from '@/components/stats/ProgressThreeMonthsSection.vue'
 import WorkoutComparisonSection from '@/components/stats/WorkoutComparisonSection.vue'
 import PostWorkoutSummary from '@/components/PostWorkoutSummary.vue'
@@ -440,6 +464,18 @@ function onCalendarTouchEnd(event) {
   else goToPreviousMonth()
 }
 
+// Einträge des „Workouts des Tages“ (nur freigeschaltete Konten): markieren den Kalendertag in der zweiten Farbe
+const { weekWodLogs: wodLogs } = useWeekWodLogs()
+const wodAccess = useWodAccess()
+const showWodEdit = ref(false)
+const wodEditLog = ref(null)
+function startWodEdit(log) {
+  if (!log) return
+  closeDayOverlay()
+  wodEditLog.value = log
+  showWodEdit.value = true
+}
+
 const calendarDays = computed(() => {
   const year = calendarViewDate.value.getFullYear()
   const month = calendarViewDate.value.getMonth()
@@ -460,6 +496,13 @@ const calendarDays = computed(() => {
       return !Number.isNaN(wDate.getTime()) && localKey(wDate) === key
     })
 
+    // Einträge zu einem inzwischen unbekannten Workout zählen nirgends (wie in der Stats-Liste)
+    const dayWodLogs = wodLogs.value.filter((log) => log.date === key && getWodById(log.wodId))
+    const wodEntries = dayWodLogs.map((log) => {
+      const wod = getWodById(log.wodId)
+      return { log, name: t(`wod.items.${wod.key}.name`), result: wodResultText(log, wod, t, formatWodTime), canEdit: wodAccess.canUse(wod.id) }
+    })
+
     const isCurrentMonth = date.getMonth() === month
     const isToday = date.getTime() === todayDate.getTime()
     // Keep clicks/overlay behavior from existing implementation:
@@ -467,8 +510,10 @@ const calendarDays = computed(() => {
     list.push({
       key,
       label: date.getDate(),
-      active: dayWorkouts.length > 0,
+      active: dayWorkouts.length > 0 || dayWodLogs.length > 0,
       workouts: dayWorkouts,
+      wodLogs: dayWodLogs,
+      wodEntries,
       isCurrentMonth,
       isToday
     })
@@ -1180,6 +1225,13 @@ function formatNumber(value, digits = 0) {
   transform: translateY(-1px);
   border-color: rgba(61, 142, 230, 0.5);
 }
+
+.calendar-day-markers { display: inline-flex; gap: 3px; }
+.calendar-day-marker--wod { background: var(--wod-color); }
+
+.day-overlay-wod-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.day-overlay-wod-result { font-weight: 700; color: var(--wod-color); }
+.day-overlay-wod-edit { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; }
 
 .calendar-day-marker {
   width: 7px;

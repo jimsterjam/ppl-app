@@ -393,7 +393,15 @@ function clampCropOffsets() {
   cropOffsetY.value = Math.max(-maxY, Math.min(maxY, y))
 }
 
-watch(cropZoom, () => {
+// Beim Zoomen bleibt der Bildpunkt in der Mitte des Rahmens stehen (Offsets wachsen mit dem Zoom mit).
+// Vorher blieb der Offset gleich: das Bild "wanderte" beim Zoomen weg, der gewählte Ausschnitt ließ sich mit dem Regler nicht einstellen.
+watch(cropZoom, (next, prev) => {
+  const a = Number(next)
+  const b = Number(prev)
+  if (Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) {
+    cropOffsetX.value = (Number(cropOffsetX.value) || 0) * (a / b)
+    cropOffsetY.value = (Number(cropOffsetY.value) || 0) * (a / b)
+  }
   clampCropOffsets()
 })
 
@@ -795,6 +803,14 @@ async function uploadAvatar() {
 
 .crop-label input[type="range"] {
   flex: 1;
+  min-width: 0;
+  /* Globale Eingabefeld-Optik (Rand, Innenabstand, Hintergrund) macht den Regler schwer zu greifen: schlicht und groß genug zum Antippen */
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  height: 44px;
+  touch-action: pan-x;
 }
 
 .modal-actions {

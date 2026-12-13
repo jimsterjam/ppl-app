@@ -1,13 +1,12 @@
 <template>
   <!-- "Dein Workout des Tages": schmale Zeile unter der Karte "Heute" (Absprache 07.12.), öffnet die Seite "Workout des Tages" (Absprache 13.12.). Sichtbarkeit: utils/wodAccess.js -->
   <template v-if="access === 'enabled' && wod">
-    <button type="button" class="wod-row" :aria-label="t('wod.rowAria', { name })" data-testid="wod-row" @click="onRowClick">
-      <span class="wod-ico" aria-hidden="true"><Zap :size="20" /></span>
+    <button type="button" class="wod-row" :aria-label="t('wod.rowAria')" data-testid="wod-row" :data-wod-id="wod.id" @click="onRowClick">
+      <span class="wod-ico" aria-hidden="true"><RunningManIcon :size="22" /></span>
       <span class="wod-text">
-        <span class="wod-eyebrow">{{ t('wod.title') }}</span>
         <span class="wod-line">
-          <span class="wod-name">{{ name }}</span>
-          <span class="wod-meta" :class="{ 'wod-meta--live': timerLine }" data-testid="wod-row-meta">{{ timerLine || meta }}</span>
+          <span class="wod-name">{{ t('wod.title') }}</span>
+          <span v-show="timerLine" class="wod-meta" :class="{ 'wod-meta--live': timerLine }" data-testid="wod-row-meta">{{ timerLine }}</span>
         </span>
       </span>
       <ChevronRight class="wod-chev" aria-hidden="true" />
@@ -18,7 +17,8 @@
 <script setup>
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronRight, Zap } from 'lucide-vue-next'
+import { ChevronRight } from 'lucide-vue-next'
+import RunningManIcon from '@/components/RunningManIcon.vue'
 import { useRouter } from 'vue-router'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { useTodayWod } from '@/composables/useTodayWod'
@@ -35,7 +35,6 @@ const timer = useWodTimerStore()
 const todayStore = useWodTodayStore()
 
 const { wod, timerShown } = useTodayWod()
-const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
 // Läuft der Timer, führt die Zeile zurück in die Großansicht statt auf die Seite
 function onRowClick() {
   if (timerShown.value && timer.status === 'active') timer.expand()
@@ -53,8 +52,6 @@ const timerLine = computed(() => {
   const time = formatClock(v.displaySec)
   return v.phase === 'paused' ? t('wod.timer.rowPaused', { time }) : t('wod.timer.rowRunning', { time })
 })
-// Nur das Format („AMRAP“, „For time“ …): so bleibt für den Namen Platz (längster Name: 21 Zeichen); Umfang und Gerät stehen auf der Seite
-const meta = computed(() => (wod.value ? t(`wod.formats.${wod.value.format}.name`) : ''))
 
 // Nur für freigeschaltete Konten laden (und offene Änderungen nachsenden); sonst gar keine Anfrage.
 watch(access, (state) => {
@@ -98,7 +95,6 @@ watch(access, (state) => {
 }
 .wod-text { display: grid; gap: 0; min-width: 0; flex: 1; }
 .wod-line { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
-.wod-eyebrow { font-size: 0.64rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent-text, var(--accent)); font-weight: 700; }
 .wod-name { flex: 1 1 auto; min-width: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wod-meta { flex: 0 0 auto; font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
 .wod-meta--live { color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
