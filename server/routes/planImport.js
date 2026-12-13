@@ -22,7 +22,8 @@ import { claimPlanImportSlot, nextPlanImportReset, readPlanImportLimit, releaseP
 // Monat (utils/planImportQuota.js, Absprache Jimmy 11.12.); Admin ist ausgenommen. Verbraucht wird nur bei einer Vorschau.
 
 const MODEL = 'gpt-4o-mini';
-const AI_TIMEOUT_MS = Math.max(5000, Number(process.env.AI_OPENAI_TIMEOUT_MS) || 15000) * 2;
+// Obergrenze 60 s: Relay-Wake (15 s) + KI-Aufruf bleibt auch bei großem AI_OPENAI_TIMEOUT_MS unter dem 90-s-Limit des Clients.
+export const AI_TIMEOUT_MS = Math.min(60000, Math.max(5000, Number(process.env.AI_OPENAI_TIMEOUT_MS) || 15000) * 2);
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 6;
 
@@ -40,6 +41,8 @@ async function lazyAiConsent(req, res, next) {
   const { requireAiConsent } = await import('../middleware/requireAiConsent.js');
   return requireAiConsent(req, res, next);
 }
+
+const RELEASE_ATTEMPTS = 3;
 
 async function defaultClaim(uid) {
   const { default: UserProfile } = await import('../models/UserProfile.js');
@@ -59,7 +62,7 @@ async function defaultRunModel(messages, { requestId }) {
     temperature: 0,
     max_tokens: 6000,
     response_format: { type: 'json_object' }
-  }, { timeout: AI_TIMEOUT_MS }), { attempts: 0 }); // ein Versuch: Wake (15 s) + 30 s bleibt unter dem 90-s-Limit des Clients
+  }, { timeout: AI_TIMEOUT_MS }), { attempts: 0 }); // ein Versuch: Wake (15 s) + höchstens 60 s bleibt unter dem 90-s-Limit des Clients
   markRelayContact();
   if (completion?.choices?.[0]?.finish_reason === 'length') {
     const truncated = new Error('AI response truncated');
@@ -77,6 +80,7 @@ export function createPlanImportRouter(overrides = {}) {
   const runModel = overrides.runModel || defaultRunModel;
   const claimSlot = overrides.claim || defaultClaim;
   const releaseSlot = overrides.release || defaultRelease;
+  const releaseRetryDelayMs = overrides.releaseRetryDelayMs ?? 300;
   const isExempt = overrides.exempt || ((uid) => Boolean(uid) && parseAdminUids(process.env.ADMIN_UIDS).has(uid));
   const checkLimit = overrides.limiter || createUserRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: RATE_LIMIT_MAX });
 
@@ -137,8 +141,12 @@ export function createPlanImportRouter(overrides = {}) {
       }
       giveBack = async () => {
         if (!claim) return;
-        try { await releaseSlot(uid, claim); } catch (error) {
-          logger.warn('⚠️ Plan-Import: Kontingent konnte nicht zurückgegeben werden', { requestId, message: error?.message });
+        // Mehrere Versuche: ein kurzer Datenbank-Aussetzer soll den Platz nicht dauerhaft verbrauchen.
+        for (let attempt = 1; attempt <= RELEASE_ATTEMPTS; attempt += 1) {
+          try { await releaseSlot(uid, claim); return; } catch (error) {
+            logger.warn('⚠️ Plan-Import: Kontingent konnte nicht zurückgegeben werden', { requestId, attempt, message: error?.message });
+            if (attempt < RELEASE_ATTEMPTS) await new Promise((resolve) => setTimeout(resolve, releaseRetryDelayMs * attempt));
+          }
         }
       };
 

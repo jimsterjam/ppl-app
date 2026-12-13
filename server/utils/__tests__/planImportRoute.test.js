@@ -17,6 +17,7 @@ describe('POST /api/plan-import/parse', () => {
   let claimCalls
   let released
   let claimThrows
+  let releaseFailures
 
   before(async () => {
     const app = express()
@@ -31,7 +32,8 @@ describe('POST /api/plan-import/parse', () => {
       access: async (uid) => ['admin1', 'admin2', 'member1'].includes(uid),
       exempt: (uid) => uid === 'admin1' || uid === 'admin2',
       claim: async (uid) => { claimCalls.push(uid); if (claimThrows) throw new Error('db down'); return claimResult },
-      release: async (uid, claim) => { released.push({ uid, claim }) },
+      release: async (uid, claim) => { if (releaseFailures > 0) { releaseFailures -= 1; throw new Error('db down') } released.push({ uid, claim }) },
+      releaseRetryDelayMs: 1,
       consent: (req, res, next) => (consentGranted ? next() : res.status(403).json({ code: 'AI_CONSENT_REQUIRED' })),
       limiter: () => limit,
       runModel: async (messages) => { calls.push(messages); return model(messages) }
@@ -49,6 +51,7 @@ describe('POST /api/plan-import/parse', () => {
     claimCalls = []
     released = []
     claimThrows = false
+    releaseFailures = 0
   })
 
   const post = (body, user = 'admin1') => fetch(`${base}/api/plan-import/parse`, {
@@ -185,6 +188,21 @@ describe('POST /api/plan-import/parse', () => {
     model = async () => ({ planFound: false, days: [] })
     assert.equal((await post({ text: PLAN_TEXT }, 'member1')).status, 422)
     assert.equal(released.length, 2)
+  })
+
+  test('Schlägt die Rückgabe kurz fehl, wird sie wiederholt und der Platz kommt zurück', async () => {
+    model = async () => { throw new Error('boom') }
+    releaseFailures = 2
+    assert.equal((await post({ text: PLAN_TEXT }, 'member1')).status, 502)
+    assert.equal(released.length, 1)
+  })
+
+  test('Schlägt die Rückgabe dauerhaft fehl, bleibt die Antwort trotzdem der KI-Fehler (nach 3 Versuchen)', async () => {
+    model = async () => { throw new Error('boom') }
+    releaseFailures = 99
+    assert.equal((await post({ text: PLAN_TEXT }, 'member1')).status, 502)
+    assert.equal(released.length, 0)
+    assert.equal(releaseFailures, 96)
   })
 
   test('Zu kurzer Text verbraucht kein Kontingent', async () => {
