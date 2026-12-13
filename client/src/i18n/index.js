@@ -2024,9 +2024,9 @@ export const messages = {
         optional: 'optional',
         summary: 'ca. {n} Min.',
         intro: 'Kurz und passend zu diesem Workout. Eine Empfehlung, kein Muss.',
-        cardioName: 'Cardio · mindestens 3 Min.',
+        cardioName: 'Cardio · mindestens {n} Min.',
         cardioHow: 'Falls vorhanden zuerst am Cardio-Gerät: Rad, Crosstrainer, Rudergerät oder Laufband, locker bis zügig. Ohne Gerät: Jumping Jacks, Jump Rope ohne Seil oder High Knees (Knie hoch auf der Stelle). Gern länger.',
-        cardioAmount: '3 Min.',
+        cardioAmount: '{n} Min.',
         prepIntro: 'Danach leichte Vorbereitung für die Übungen im Workout – langsam und sauber, ohne Tempo:',
         loaded: 'Mit Gewicht: Starte im Workout die ersten Wiederholungen mit leichterem Gewicht.',
         prep: {
@@ -4149,9 +4149,9 @@ export const messages = {
         optional: 'optional',
         summary: 'about {n} min',
         intro: 'Short and matched to this workout. A recommendation, not a must.',
-        cardioName: 'Cardio · at least 3 min',
+        cardioName: 'Cardio · at least {n} min',
         cardioHow: 'If you have one, start on a cardio machine: bike, cross trainer, rower or treadmill, easy to brisk. No machine: jumping jacks, jump rope without a rope or high knees (knees up in place). Longer is fine.',
-        cardioAmount: '3 min',
+        cardioAmount: '{n} min',
         prepIntro: 'Then a light preparation for the exercises in the workout – slow and clean, no speed:',
         loaded: 'With weights: start the first reps of the workout with a lighter weight.',
         prep: {
