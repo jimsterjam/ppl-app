@@ -58,8 +58,22 @@
                   {{ t('plans.exerciseSets', { count: item.sets }) }}<template v-if="item.weightKg && !item.timed"> · {{ t('planImport.weightValue', { weight: item.weightKg }) }}</template>
                 </span>
                 <span v-if="item.choice === 'skip'" class="tag tag--skip">{{ t('planImport.tagSkipped') }}</span>
+                <span v-else-if="duplicateRows.has(rowKey(dIndex, eIndex))" class="tag tag--skip">{{ t('planImport.tagDuplicate') }}</span>
                 <span v-else-if="item.match === 'similar' && item.choice === 'catalog' && !item.picked" class="tag tag--warn">{{ t('planImport.tagSimilar') }}</span>
                 <span v-else-if="item.choice === 'custom'" class="tag tag--warn">{{ t('planImport.tagCustom') }}</span>
+              </div>
+              <div v-if="item.match === 'exact'" class="choice-group">
+                <button type="button" class="choice" :class="{ active: searchKey === rowKey(dIndex, eIndex) }" :aria-expanded="searchKey === rowKey(dIndex, eIndex)" @click="toggleSearch(dIndex, eIndex)">{{ t('planImport.choiceSearch') }}</button>
+                <button type="button" class="choice" :class="{ active: item.choice === 'skip' }" :aria-pressed="item.choice === 'skip'" @click="choose(dIndex, eIndex, item.choice === 'skip' ? 'catalog' : 'skip')">{{ t('planImport.choiceSkip') }}</button>
+              </div>
+              <div v-if="item.match === 'exact' && searchKey === rowKey(dIndex, eIndex)" class="catalog-search">
+                <input v-model="searchText" type="search" :maxlength="60" :placeholder="t('planImport.searchPlaceholder')" :aria-label="t('planImport.searchAria', { name: item.name })" />
+                <ul v-if="searchResults.length" class="search-results">
+                  <li v-for="entry in searchResults" :key="entryKey(entry)">
+                    <button type="button" class="choice" @click="pickEntry(dIndex, eIndex, entry)">{{ getTranslatedExerciseName(catalogName(entry)) }}</button>
+                  </li>
+                </ul>
+                <p v-else-if="searchText.trim().length >= 2" class="muted small">{{ t('planImport.searchEmpty') }}</p>
               </div>
               <template v-if="item.match !== 'exact'">
                 <p v-if="!item.picked" class="muted small hint">
@@ -174,7 +188,7 @@ import { planImportAvailable } from '@/utils/planImportAccess'
 import { parsePlanText } from '@/api/planImport'
 import { createCustomExercise } from '@/api/customExercises'
 import {
-  buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, pickCatalogEntry, previewToPlanInput, setExerciseChoice, suggestCatalogEntries
+  buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, findDuplicateRows, pickCatalogEntry, previewToPlanInput, setExerciseChoice, suggestCatalogEntries
 } from '@/utils/planImport'
 
 // Plan-Import (Absprache Jimmy 11.12.): Text einfügen -> Vorschau -> Plan speichern. Zunächst nur für das Admin-Konto
@@ -195,10 +209,18 @@ const preview = ref(null)
 const planName = ref('')
 const saving = ref(false)
 const catalog = ref([])
+// Katalogsuche je Zeile (eine gleichzeitig) und schon angelegte eigene Übungen (Name -> ID): bleiben bei einem erneuten Speichern erhalten,
+// damit ein zweiter Versuch keine Doppelten anlegt
+const searchKey = ref('')
+const searchText = ref('')
+const createdIds = new Map()
+// Zählt die Konto-Wechsel: ein Ergebnis, das nach einem Wechsel (auch A -> Gast -> A) eintrifft, wird verworfen
+let epoch = 0
 
 const canCreate = computed(() => canCreatePlan(getTrainingPlans(userId.value)))
 const canSubmit = computed(() => step.value === 'input' && canCreate.value && text.value.trim().length > 0)
 const stats = computed(() => countImportStats(preview.value))
+const duplicateRows = computed(() => findDuplicateRows(preview.value))
 
 // Die Anmeldung wird beim Kaltstart erst nach dem Mounten wiederhergestellt (UID zuerst 'guest'):
 // erst entscheiden, wenn ein Konto bekannt ist, und beim Kontowechsel nichts vom alten Konto behalten.
@@ -211,18 +233,27 @@ async function loadCatalog(uid) {
   }
 }
 
+// Alles vom bisherigen Konto verwerfen (Text, Vorschau, Suche, schon angelegte eigene Übungen)
+function resetImportState() {
+  epoch += 1
+  text.value = ''
+  preview.value = null
+  planName.value = ''
+  errorText.value = ''
+  searchKey.value = ''
+  searchText.value = ''
+  createdIds.clear()
+  catalog.value = []
+  step.value = 'input'
+}
+
 watch(userId, (uid, previous) => {
+  // Jeder Wechsel (auch über „guest“ beim Abmelden/Anmelden) verwirft die Daten des bisherigen Kontos
+  if (previous !== undefined && previous !== uid) resetImportState()
   if (uid === 'guest') return
   if (!planImportAvailable({ uid })) {
     router.replace({ name: 'plans' })
     return
-  }
-  if (previous && previous !== 'guest' && previous !== uid) {
-    text.value = ''
-    preview.value = null
-    planName.value = ''
-    errorText.value = ''
-    step.value = 'input'
   }
   loadCatalog(uid)
 }, { immediate: true })
@@ -235,8 +266,6 @@ const catalogName = (entry) => getEnglishExerciseName(entry)
 
 // Katalogsuche je Zeile (eine gleichzeitig) und Hinweis auf vorhandene Katalogübungen
 const matcher = computed(() => buildImportMatcher(catalog.value))
-const searchKey = ref('')
-const searchText = ref('')
 const searchResults = computed(() => (searchKey.value ? suggestCatalogEntries(matcher.value, searchText.value) : []))
 const rowKey = (dIndex, eIndex) => `${dIndex}-${eIndex}`
 const entryKey = (entry) => String(entry?._id || entry?.exerciseId || entry?.id || getEnglishExerciseName(entry))
@@ -280,17 +309,26 @@ async function submit() {
     errorText.value = t('planImport.errorConsent')
     return
   }
+  const uid = userId.value
+  const myEpoch = epoch
   step.value = 'loading'
   const token = await getIdToken().catch(() => null)
   const result = await parsePlanText(text.value, String(locale.value || '').startsWith('en') ? 'en' : 'de', token)
+  // Wechselt das Konto während der Auswertung, gehört das Ergebnis nicht mehr hierher (Review-Fund 13.12.)
+  if (uid !== userId.value || myEpoch !== epoch) return
   if (result.status !== 'ok') {
     if (result.status === 'consent') aiConsent.noteServerRefusal()
     errorText.value = result.status === 'monthlyLimit'
-      ? t('planImport.errorMonthlyLimit', { limit: result.limit, date: formatResetDate(result.resetsAt) })
+      ? (formatResetDate(result.resetsAt)
+        ? t('planImport.errorMonthlyLimit', { limit: result.limit, date: formatResetDate(result.resetsAt) }, result.limit)
+        : t('planImport.errorMonthlyLimitNoDate', { limit: result.limit }, result.limit))
       : t(ERROR_KEYS[result.status] || 'planImport.errorGeneric')
     step.value = 'input'
     return
   }
+  createdIds.clear()
+  searchKey.value = ''
+  searchText.value = ''
   preview.value = buildImportPreview(result.plan, catalog.value)
   planName.value = preview.value.name || t('planImport.defaultName')
   step.value = 'preview'
@@ -302,6 +340,9 @@ function choose(dayIndex, exIndex, choice) {
 
 function backToText() {
   errorText.value = ''
+  searchKey.value = ''
+  searchText.value = ''
+  createdIds.clear()
   preview.value = null
   step.value = 'input'
 }
@@ -312,16 +353,21 @@ async function save() {
   if (!stats.value.exercises) { errorText.value = t('planImport.errorEmpty'); return }
   if (!canCreatePlan(getTrainingPlans(userId.value))) { errorText.value = t('plans.errorLimit'); return }
   saving.value = true
+  const uid = userId.value
+  const myEpoch = epoch
   try {
-    // Eigene Übungen zuerst anlegen (je Name einmal), damit der Plan ihre IDs kennt.
-    const createdIds = new Map()
+    // Eigene Übungen zuerst anlegen (je Name einmal), damit der Plan ihre IDs kennt. Schon angelegte bleiben bei einem
+    // zweiten Versuch erhalten (createdIds).
     const token = await getIdToken().catch(() => null)
     for (const { key, ...payload } of customExercisesToCreate(preview.value)) {
-      const created = await createCustomExercise({ ...payload, userId: userId.value }, token)
+      if (createdIds.has(key)) continue
+      if (uid !== userId.value || myEpoch !== epoch) return
+      const created = await createCustomExercise({ ...payload, userId: uid }, token)
       const id = String(created?._id || '')
       if (!id) throw new Error('custom exercise without id')
       createdIds.set(key, id)
     }
+    if (uid !== userId.value || myEpoch !== epoch) return // Konto gewechselt: nichts unter dem falschen Konto speichern
     const input = previewToPlanInput(preview.value, {
       createdIds,
       planName: planName.value,
@@ -329,7 +375,7 @@ async function save() {
     })
     if (!input.name) input.name = t('planImport.defaultName')
     if (!input.days.length) { errorText.value = t('planImport.errorEmpty'); return }
-    const result = createTrainingPlan({ userId: userId.value, name: input.name, days: input.days })
+    const result = createTrainingPlan({ userId: uid, name: input.name, days: input.days })
     if (!result.ok) { errorText.value = result.error === 'limit' ? t('plans.errorLimit') : t('planImport.errorSave'); return }
     toast.show(t('planImport.saved', { name: result.plan.name }), { type: 'success' })
     if (result.plan.active) router.replace({ name: 'dashboard' })

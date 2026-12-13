@@ -62,6 +62,16 @@ describe('Plan-Import-Kontingent', () => {
     assert.equal(await releasePlanImportSlot({ model, uid: 'u1', claim: { claimed: false } }), null)
   })
 
+  test('Gegenannahme: ohne Profil ist es kein „erschöpft“, sondern reason no_profile', async () => {
+    const model = fakeModel()
+    model.exists = async () => null
+    model.findOneAndUpdate = async () => null
+    const result = await claimPlanImportSlot({ model, uid: 'u1', now: JAN })
+    assert.deepEqual(result, { claimed: false, reason: 'no_profile' })
+    model.exists = async () => ({ _id: 1 })
+    assert.equal((await claimPlanImportSlot({ model, uid: 'u1', now: JAN })).reason, 'limit')
+  })
+
   test('ohne Konto oder mit Limit 0 wird nichts beansprucht', async () => {
     const model = fakeModel()
     assert.equal((await claimPlanImportSlot({ model, uid: '', now: JAN })).claimed, false)

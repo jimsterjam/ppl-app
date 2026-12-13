@@ -37,7 +37,10 @@ export async function claimPlanImportSlot({ model, uid, limit = readPlanImportLi
     );
   }
   if (!profile) profile = await sameWindow();
-  return profile ? { claimed: true, windowStart } : { claimed: false };
+  if (profile) return { claimed: true, windowStart };
+  // Kein Treffer: Kontingent voll ODER kein Profil vorhanden (dann ist es kein "erschöpft", sondern ein wiederholbarer Fehler)
+  const hasProfile = typeof model.exists === 'function' ? Boolean(await model.exists({ uid })) : true;
+  return { claimed: false, reason: hasProfile ? 'limit' : 'no_profile' };
 }
 
 export async function releasePlanImportSlot({ model, uid, claim }) {

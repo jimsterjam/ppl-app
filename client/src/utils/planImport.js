@@ -231,11 +231,38 @@ export function buildImportPreview(serverPlan, catalog) {
   }
 }
 
+/** Schlüssel einer Zeile für die Doppelt-Prüfung: Katalog-ID bzw. Name der eigenen Übung; null = weggelassen. */
+function rowKey(ex) {
+  if (ex.choice === 'skip') return null
+  if (ex.choice === 'catalog' && ex.entry) return `id:${entryId(ex.entry)}`
+  return `custom:${String(ex.name || '').trim().toLowerCase()}`
+}
+
+/**
+ * Zeilen, die dieselbe Übung am selben Tag ein zweites Mal enthalten (`"<Tag>-<Zeile>"`). Der Plan nimmt je Tag jede Übung
+ * nur einmal (wie der Plan-Builder), die erste bleibt; die Vorschau markiert die weiteren, damit sichtbar ist, was gespeichert wird.
+ */
+export function findDuplicateRows(preview) {
+  const out = new Set()
+  ;(preview?.days || []).forEach((day, d) => {
+    const seen = new Set()
+    day.exercises.forEach((ex, e) => {
+      const key = rowKey(ex)
+      if (!key) return
+      if (seen.has(key)) out.add(`${d}-${e}`)
+      seen.add(key)
+    })
+  })
+  return out
+}
+
 export function countImportStats(preview) {
   const all = (preview?.days || []).flatMap((day) => day.exercises)
+  const duplicates = findDuplicateRows(preview).size
   return {
     days: (preview?.days || []).length,
-    exercises: all.filter((ex) => ex.choice !== 'skip').length,
+    exercises: all.filter((ex) => ex.choice !== 'skip').length - duplicates,
+    duplicates,
     similar: all.filter((ex) => ex.match === 'similar').length,
     custom: all.filter((ex) => ex.choice === 'custom').length,
     skipped: all.filter((ex) => ex.choice === 'skip').length,

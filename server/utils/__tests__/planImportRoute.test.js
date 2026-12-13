@@ -162,6 +162,14 @@ describe('POST /api/plan-import/parse', () => {
     assert.equal(calls.length, 0)
   })
 
+  test('Kein Profil (claim reason no_profile) -> 503, nicht der Monatskontingent-Hinweis', async () => {
+    claimResult = { claimed: false, reason: 'no_profile' }
+    const res = await post({ text: PLAN_TEXT }, 'member1')
+    assert.equal(res.status, 503)
+    assert.equal((await res.json()).code, 'QUOTA_CHECK_FAILED')
+    assert.equal(calls.length, 0)
+  })
+
   test('Fehler bei der Kontingent-Prüfung (Datenbank) ist kein "erschöpft": 503, kein KI-Aufruf', async () => {
     claimThrows = true
     const res = await post({ text: PLAN_TEXT }, 'member1')

@@ -54,7 +54,7 @@
         <div v-if="!showStartOptions" class="quick-area">
           <!-- Einstieg zu den Plänen (Absprache Jimmy 12.12.): ohne Plan „Trainingsplan anlegen“, mit Plan „Meine Trainingspläne“ -->
           <button class="quick-bar-btn plan-entry-btn" type="button" @click="openPlanEntry">
-            <ClipboardList :size="21" aria-hidden="true" /><span>{{ hasAnyPlan ? $t('dashboard.myPlans') : $t('dashboard.createPlan') }}</span>
+            <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t(planEntry.labelKey) }}</span>
           </button>
           <p class="quick-section-label">
             <span class="quick-section-title">{{ $t('dashboard.freeTrainingTitle') }}</span>
@@ -281,6 +281,8 @@ import { startAiWarmup } from '@/utils/aiWarmup'
 import { useI18n } from 'vue-i18n'
 import { planDisplayName } from '@/utils/planDisplayName'
 import { useRouter } from 'vue-router'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { planEntryTarget } from '@/utils/planEntry'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useUserStore } from "../stores/userStore";
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -980,8 +982,9 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 // --- Trainingsplan: „Heute“-Karte -------------------------------------------------------------
 const todayPlan = ref(null)
 const hasAnyPlan = ref(false)
+const planEntry = computed(() => planEntryTarget(hasAnyPlan.value))
 function openPlanEntry() {
-  router.push({ name: hasAnyPlan.value ? 'plans' : 'plan-new' })
+  router.push({ name: planEntry.value.route })
 }
 const showPlanDayPicker = ref(false)
 const showRemovePlan = ref(false)
@@ -1016,6 +1019,10 @@ async function migrateLegacyPlans() {
   }
 }
 
+// Beim Kaltstart kommt die Anmeldung erst nach dem Öffnen: dann Plan-Stand (Heute-Karte, Plan-Knopf) neu lesen
+const planUserId = usePlanUserId()
+watch(planUserId, () => refreshTodayPlan())
+
 function refreshTodayPlan() {
   try {
     const planUser = getCurrentFavoritesUserId()
@@ -1024,6 +1031,7 @@ function refreshTodayPlan() {
   } catch (err) {
     logger.warn('[Dashboard] Trainingsplan konnte nicht gelesen werden', err?.message)
     todayPlan.value = null
+    hasAnyPlan.value = false
   }
 }
 

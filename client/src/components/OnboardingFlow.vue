@@ -38,7 +38,7 @@
             <BrandLockup v-if="step === 0" class="onboarding-brand" />
             <h1 class="onboarding-title">{{ t(`onboarding.step${step + 1}Title`) }}</h1>
             <p class="onboarding-text">{{ t(`onboarding.step${step + 1}Text`) }}</p>
- <p v-if="showImportText" class="onboarding-text">{{ t('onboarding.step4ImportText') }}</p>
+            <p v-if="showImportText" class="onboarding-text">{{ t('onboarding.step4ImportText') }}</p>
             <ul v-if="isRulesStep" class="onboarding-rules-list">
               <li v-for="n in 5" :key="n">{{ t(`onboarding.rulesItem${n}`) }}</li>
             </ul>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, findWeightedVariant, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -114,7 +114,7 @@ describe('buildImportPreview und Wahl', () => {
 
   it('Zahlen für die Vorschau', () => {
     const preview = setExerciseChoice(buildImportPreview(serverPlan(), CATALOG), 0, 1, 'skip')
-    expect(countImportStats(preview)).toEqual({ days: 1, exercises: 3, similar: 1, custom: 1, skipped: 1, startWeights: 2 })
+    expect(countImportStats(preview)).toEqual({ days: 1, exercises: 3, duplicates: 0, similar: 1, custom: 1, skipped: 1, startWeights: 2 })
   })
 })
 
@@ -218,6 +218,33 @@ describe('Startgewicht im Plan', () => {
     expect('startWeight' in out[1]).toBe(false)
     expect('startWeight' in out[2]).toBe(false)
     expect('startWeight' in out[3]).toBe(false)
+  })
+})
+
+describe('Doppelte Übung am selben Tag (Review-Fund 13.12.)', () => {
+  const day = (...names) => ({ label: 'A', exercises: names.map((name) => ({ name, sets: 3, weightKg: null, muscleGroup: 'chest', timed: false })) })
+
+  it('zweite Zeile wird markiert, Zähler und gespeicherter Plan stimmen überein', () => {
+    const preview = buildImportPreview({ days: [day('Bench Press Barbell', 'Bench Press Barbell', 'Plank'), day('Bench Press Barbell')] }, CATALOG)
+    expect([...findDuplicateRows(preview)]).toEqual(['0-1'])
+    const stats = countImportStats(preview)
+    expect(stats.duplicates).toBe(1)
+    expect(stats.exercises).toBe(3)
+    const saved = previewToPlanInput(preview).days
+    expect(saved.flatMap((d) => d.exercises)).toHaveLength(stats.exercises)
+  })
+
+  it('Gegenannahme: weggelassene Zeile ist kein Duplikat, andere Tage und verschiedene Übungen auch nicht', () => {
+    let preview = buildImportPreview({ days: [day('Bench Press Barbell', 'Bench Press Barbell')] }, CATALOG)
+    preview = setExerciseChoice(preview, 0, 0, 'skip')
+    expect(findDuplicateRows(preview).size).toBe(0)
+    expect(countImportStats(preview).exercises).toBe(1)
+    expect(findDuplicateRows(buildImportPreview({ days: [day('Bench Press Barbell', 'Plank')] }, CATALOG)).size).toBe(0)
+  })
+
+  it('eigene Übung mit demselben Namen zweimal: ebenfalls markiert', () => {
+    const preview = buildImportPreview({ days: [day('Zottman Thing', 'zottman thing')] }, CATALOG)
+    expect([...findDuplicateRows(preview)]).toEqual(['0-1'])
   })
 })
 

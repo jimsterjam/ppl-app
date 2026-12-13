@@ -161,7 +161,7 @@ describe('PlanImportView', () => {
     await flushPromises()
     await fillAndSubmit(wrapper)
     const search = wrapper.findAll('.choice').filter((b) => b.text() === 'Im Katalog suchen')
-    await search[1].trigger('click') // Face Pull
+    await search[2].trigger('click') // Face Pull (Zeile 1 exakt, Zeile 2 ähnlich)
     await wrapper.find('.catalog-search input').setValue('bench')
     const results = wrapper.findAll('.search-results .choice')
     expect(results.length).toBeGreaterThan(0)
@@ -188,7 +188,7 @@ describe('PlanImportView', () => {
     await fillAndSubmit(wrapper)
     // "Face Pull" ist unbekannt: Standard = eigene Übung; die ähnliche (Incline) weglassen
     const skipButtons = wrapper.findAll('.choice').filter((b) => b.text() === 'Weglassen')
-    await skipButtons[0].trigger('click')
+    await skipButtons[1].trigger('click')
     await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
     await flushPromises()
     expect(createCustomExercise).toHaveBeenCalledTimes(1)
@@ -225,6 +225,81 @@ describe('PlanImportView', () => {
     expect(en.find('[role="alert"]').text()).toContain('February 1')
   })
 
+  it('Kontowechsel über „guest“ (Abmelden/Anmelden): Text und Vorschau des alten Kontos sind weg', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    expect(wrapper.text()).toContain('Vorschau')
+    uid.value = 'guest'
+    await flushPromises()
+    uid.value = ADMIN
+    await flushPromises()
+    expect(wrapper.find('textarea').exists()).toBe(true)
+    expect(wrapper.find('textarea').element.value).toBe('')
+    expect(wrapper.text()).not.toContain('1 Tag · 3 Übungen')
+  })
+
+  it('Gegenannahme: Antwort kommt erst nach einem Kontowechsel -> keine Vorschau des alten Kontos', async () => {
+    let finish
+    parsePlanText.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.find('textarea').setValue('Tag 1 Push: Bench Press 4x8 60kg, Incline Dumbbell Press 3x10')
+    await wrapper.find('button.btn-primary').trigger('click')
+    await flushPromises()
+    uid.value = 'guest'
+    await flushPromises()
+    uid.value = ADMIN
+    await flushPromises()
+    finish({ status: 'ok', plan: SERVER_PLAN })
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('1 Tag · 3 Übungen')
+    expect(wrapper.find('textarea').exists()).toBe(true)
+  })
+
+  it('Monatskontingent: ohne Datum ein Satz ohne Lücke, bei Limit 1 Einzahl', async () => {
+    parsePlanText.mockResolvedValue({ status: 'monthlyLimit', limit: 1, resetsAt: '' })
+    const wrapper = mountView('de')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const alert = wrapper.find('[role="alert"]').text()
+    expect(alert).toContain('1 Plan importiert')
+    expect(alert).toContain('Im nächsten Monat')
+    expect(alert).not.toContain('Ab dem  ')
+  })
+
+  it('zweiter Speicherversuch legt schon angelegte eigene Übungen nicht noch einmal an', async () => {
+    parsePlanText.mockResolvedValue({ status: 'ok', plan: { ...SERVER_PLAN, days: [{ label: 'Pull', cutExercises: 0, exercises: [
+      { name: 'Face Pull', sets: 3, weightKg: null, muscleGroup: 'shoulders', timed: false },
+      { name: 'Zottman Thing', sets: 3, weightKg: null, muscleGroup: 'biceps', timed: false }
+    ] }] } })
+    createCustomExercise.mockResolvedValueOnce({ _id: 'custom_1' }).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ _id: 'custom_2' })
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const save = () => wrapper.findAll('button.btn-primary').at(-1)
+    await save().trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+    await save().trigger('click')
+    await flushPromises()
+    expect(createCustomExercise.mock.calls.map((c) => c[0].name)).toEqual(['Face Pull', 'Zottman Thing', 'Zottman Thing'])
+    expect(getTrainingPlans(ADMIN)).toHaveLength(1)
+  })
+
+  it('exakte Treffer lassen sich ändern: Katalogsuche und Weglassen; nach „zurück zum Text“ ist keine Suche mehr offen', async () => {
+    const wrapper = mountView('en')
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    const exactRow = wrapper.findAll('.exercise-row')[0] // Bench Press Barbell: exakt
+    expect(exactRow.findAll('.choice').map((b) => b.text())).toEqual(['Search the catalog', 'Skip'])
+    await exactRow.findAll('.choice')[0].trigger('click')
+    expect(wrapper.find('.catalog-search').exists()).toBe(true)
+    await wrapper.findAll('button.btn-secondary').at(-1).trigger('click')
+    await fillAndSubmit(wrapper)
+    expect(wrapper.find('.catalog-search').exists()).toBe(false)
+  })
+
   it('Fehler des Servers werden als Text gezeigt, die Eingabe bleibt stehen', async () => {
     parsePlanText.mockResolvedValue({ status: 'noPlan' })
     const wrapper = mountView()
@@ -241,7 +316,7 @@ describe('PlanImportView', () => {
     await fillAndSubmit(wrapper)
     for (const button of wrapper.findAll('.choice').filter((b) => b.text() === 'Weglassen')) await button.trigger('click')
     // exakte Übung (Bench) lässt sich nicht weglassen; zwei andere sind weg
-    expect(wrapper.findAll('.tag--skip')).toHaveLength(2)
+    expect(wrapper.findAll('.tag--skip')).toHaveLength(3)
     expect(createCustomExercise).not.toHaveBeenCalled()
   })
 

@@ -123,6 +123,9 @@ export function createPlanImportRouter(overrides = {}) {
           logger.warn('⚠️ Plan-Import: Kontingent konnte nicht beansprucht werden', { requestId, message: error?.message });
           return res.status(503).json({ error: 'Quota check failed', code: 'QUOTA_CHECK_FAILED' });
         }
+        if (!claim?.claimed && claim?.reason === 'no_profile') {
+          return res.status(503).json({ error: 'Quota check failed', code: 'QUOTA_CHECK_FAILED' });
+        }
         if (!claim?.claimed) {
           return res.status(429).json({
             error: 'Monthly plan import limit reached',
