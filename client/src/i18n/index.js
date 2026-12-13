@@ -4188,7 +4188,7 @@ export const messages = {
         summary: 'about {n} min',
         intro: 'Short and matched to this workout. A recommendation, not a must.',
         cardioName: 'Cardio · at least {n} min',
-        cardioHow: 'If you have one, start on a cardio machine: bike, cross trainer, rower or treadmill, easy to brisk. No machine: jumping jacks, jump rope without a rope or high knees (knees up in place). Longer is fine.',
+        cardioHow: 'If you have one, start on a cardio machine: bike, cross trainer, rower or treadmill, at an easy to brisk pace. No machine: jumping jacks, jump rope without a rope or high knees (knees up in place). Longer is fine.',
         cardioAmount: '{n} min',
         prepIntro: 'Then a light preparation for the exercises in the workout – slow and clean, no speed:',
         loaded: 'With weights: start the first reps of the workout with a lighter weight.',
