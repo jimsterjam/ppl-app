@@ -2,7 +2,7 @@
   <section class="week-strip" :aria-label="caption">
     <div class="week-days">
       <div v-for="day in days" :key="day.key" class="week-day" :class="{ done: day.done && !day.wod, wod: day.wod && !day.done, both: day.done && day.wod, today: day.isToday }" :aria-current="day.isToday ? 'date' : undefined" role="img" :aria-label="dayAria(day)">
-        <span class="week-dot" aria-hidden="true"><Zap v-if="day.wod && !day.done" :size="15" /><template v-else>{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</template></span>
+        <span class="week-dot" aria-hidden="true"><RunningManIcon v-if="day.wod && !day.done" :size="17" /><template v-else>{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</template></span>
         <span class="week-label">{{ day.label }}</span>
       </div>
     </div>
@@ -14,7 +14,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Zap } from 'lucide-vue-next'
+import RunningManIcon from '@/components/RunningManIcon.vue'
 import { buildWeekDays } from '@/utils/weekStrip'
 
 // Die Woche (Montag bis Sonntag) auf einen Blick: Haken an Tagen, an denen trainiert wurde, heute hervorgehoben.
@@ -65,10 +65,13 @@ function dayAria(day) {
 .week-day.done .week-dot { background: var(--accent); border-color: var(--accent); }
 .week-day.wod .week-dot { background: var(--wod-color); border-color: var(--wod-color); color: var(--wod-contrast, #06222f); }
 /* Workout und Workout des Tages am selben Tag: Kreis zweigeteilt (links Akzent = Workout, rechts zweite Farbe = Workout des Tages) */
-.week-day.both .week-dot { border-color: transparent; background: linear-gradient(90deg, var(--accent) 50%, var(--wod-color) 50%); text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
+/* background-origin/-clip auf border-box: sonst wiederholt sich der Verlauf unter dem transparenten Rand und der Kreis hat an den Seiten falsche Streifen */
+.week-day.both .week-dot { border-color: transparent; background: linear-gradient(90deg, var(--accent) 50%, var(--wod-color) 50%) border-box; text-shadow: 0 0 3px rgba(255, 255, 255, 0.6); }
 .week-day.today { color: var(--fg); }
 .week-day.today .week-dot { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .week-day.today.done .week-dot, .week-day.today.both .week-dot { color: var(--accent-contrast, #060606); }
+/* Heute + beides: kein Akzent-Rand über dem geteilten Kreis, nur der äußere Ring */
+.week-day.today.both .week-dot { border-color: transparent; }
 .week-day.today.wod .week-dot { color: var(--wod-contrast, #06222f); border-color: var(--accent); }
 .week-caption { margin: 0; text-align: center; color: var(--muted); font-size: 0.8rem; }
 .week-streak { margin: -4px 0 0; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: 700; }

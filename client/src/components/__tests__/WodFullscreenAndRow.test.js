@@ -152,7 +152,7 @@ describe('Großansicht des Timers und Dashboard-Zeile', () => {
     timer.finish()
     timer.minimize()
     await flushPromises()
-    expect(row.text()).toContain(nameOf(other))
+    expect(row.find('[data-testid="wod-row"]').attributes('data-wod-id')).toBe(other)
     expect(row.text()).not.toContain(nameOf(todayId))
     expect(tid(row, 'wod-row-meta').text()).toBe('Fertig · Ergebnis eintragen')
     await tid(row, 'wod-row').trigger('click')
@@ -161,7 +161,7 @@ describe('Großansicht des Timers und Dashboard-Zeile', () => {
     timer.clear()
     // Gegenfall: ohne offenen Timer zeigt die Zeile wieder das heutige Workout
     await flushPromises()
-    expect(row.text()).toContain(nameOf(todayId))
+    expect(row.find('[data-testid="wod-row"]').attributes('data-wod-id')).toBe(todayId)
     timer.start(todayId, 600)
     timer.finish()
     await flushPromises()

@@ -23,6 +23,7 @@
             <strong>{{ row.result }}</strong>
             <small v-if="row.best">{{ row.best }}</small>
           </span>
+          <button v-if="row.canEdit" type="button" class="wod-stats-edit" data-testid="wod-stats-edit" :aria-label="t('wod.editAria', { name: row.name })" @click="emit('edit', row.log)"><Pencil :size="16" aria-hidden="true" /></button>
         </li>
       </ul>
     </template>
@@ -33,7 +34,8 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
-import { ChevronRight } from 'lucide-vue-next'
+import { ChevronRight, Pencil } from 'lucide-vue-next'
+import { useWodAccess } from '@/composables/useWodAccess'
 import { WODS } from '@/data/wods'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
@@ -42,7 +44,9 @@ import { wodAccessState } from '@/utils/wodAccess'
 import { formatWodDate, formatWodTime, localDateString, overallStats, sortLogsNewestFirst, summarizeByWod } from '@/utils/wodLogs'
 import { wodResultText } from '@/utils/wodDisplay'
 
+const emit = defineEmits(['edit'])
 const { t, locale } = useI18n()
+const wodAccess = useWodAccess()
 const router = useRouter()
 const store = useWodStore()
 const authStore = useAuthStore()
@@ -77,7 +81,9 @@ const recent = computed(() => sortLogsNewestFirst(knownLogs.value)
       format: t(`wod.formats.${wod.format}.name`),
       date: log.date === localDateString() ? t('wod.today') : formatWodDate(log.date, locale.value),
       result: wodResultText(log, wod, t, formatWodTime),
-      best: bestText
+      best: bestText,
+      // Korrigieren nur für Workouts, die das Konto nutzen darf (gesperrte zeigen keine Übungen)
+      canEdit: wodAccess.canUse(wod.id)
     }
   }))
 </script>
@@ -97,6 +103,7 @@ const recent = computed(() => sortLogsNewestFirst(knownLogs.value)
 .wod-stats-main { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .wod-stats-name { font-weight: 700; font-size: 0.95rem; overflow-wrap: anywhere; }
 .wod-stats-sub { color: var(--muted); font-size: 0.78rem; }
+.wod-stats-edit { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px -8px 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
 .wod-stats-res { display: grid; justify-items: end; gap: 1px; flex: 0 0 auto; }
 .wod-stats-res strong { color: var(--accent-text, var(--accent)); font-size: 1.02rem; }
 .wod-stats-res small { color: var(--muted); font-size: 0.72rem; }

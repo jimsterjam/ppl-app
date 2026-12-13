@@ -83,7 +83,7 @@ describe('Gesperrte Workouts bleiben zu', () => {
     const full = mount(WodTimerFullscreen, mountOptions(env))
     await flushPromises()
     const proName = env.i18n.global.t('wod.items.wod01.name')
-    expect(row.find('.wod-name').text()).not.toBe(proName)
+    expect(row.find('[data-testid="wod-row"]').attributes('data-wod-id')).not.toBe(PRO_WOD)
     expect(row.find('[data-testid="wod-row-meta"]').classes()).not.toContain('wod-meta--live')
     expect(full.find('.ft').exists()).toBe(false)
     expect(full.text()).not.toContain(proName)
@@ -100,7 +100,7 @@ describe('Gesperrte Workouts bleiben zu', () => {
     const row = mount(WodDailyRow, mountOptions(env))
     await flushPromises()
     expect(full.find('.ft').exists()).toBe(true) // belegt, dass der Selektor oben etwas Echtes prüft
-    expect(row.find('.wod-name').text()).toBe(env.i18n.global.t('wod.items.wod01.name'))
+    expect(row.find('[data-testid="wod-row"]').attributes('data-wod-id')).toBe('wod-01')
     expect(row.find('[data-testid="wod-row-meta"]').classes()).toContain('wod-meta--live')
     timer.clear()
   })

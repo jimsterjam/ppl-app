@@ -1959,8 +1959,8 @@ export const messages = {
       errorEmpty: 'Alle Übungen sind weggelassen. Wähle mindestens eine Übung.'
     },
     wod: {
-      title: 'Dein Workout des Tages',
-      rowAria: 'Workout des Tages öffnen: {name}',
+      title: 'Workout des Tages',
+      rowAria: 'Workout des Tages öffnen',
       list: {
         title: 'Workouts des Tages',
         proCount: '{n} mit Pro',
@@ -1992,6 +1992,7 @@ export const messages = {
       myWods: 'Meine WODs',
       statsTitle: 'Workouts des Tages',
       statsAll: 'Alle ansehen',
+      editAria: 'Ergebnis bearbeiten: {name}',
       lastTime: 'Letztes Mal ({date}): {result}',
       resultRounds: '{n} Runde | {n} Runden',
       resultDone: 'erledigt',
@@ -4104,8 +4105,8 @@ export const messages = {
       errorEmpty: 'All exercises are skipped. Pick at least one exercise.'
     },
     wod: {
-      title: 'Your Workout of the Day',
-      rowAria: 'Open workout of the day: {name}',
+      title: 'Workout of the Day',
+      rowAria: 'Open workout of the day',
       list: {
         title: 'Workouts of the Day',
         proCount: '{n} with Pro',
@@ -4137,6 +4138,7 @@ export const messages = {
       myWods: 'My WODs',
       statsTitle: 'Workouts of the day',
       statsAll: 'View all',
+      editAria: 'Edit result: {name}',
       lastTime: 'Last time ({date}): {result}',
       resultRounds: '{n} round | {n} rounds',
       resultDone: 'done',
