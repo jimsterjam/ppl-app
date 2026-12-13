@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -66,7 +66,7 @@ describe('matchImportedExercise', () => {
 
   it('leerer oder fehlender Name ist unbekannt, nie ein Fehler', () => {
     for (const name of ['', '   ', null, undefined, '???']) {
-      expect(matchImportedExercise(matcher, name)).toEqual({ status: 'unknown', entry: null, score: 0 })
+      expect(matchImportedExercise(matcher, name)).toEqual({ status: 'unknown', entry: null, score: 0, candidate: null })
     }
   })
 
@@ -114,7 +114,7 @@ describe('buildImportPreview und Wahl', () => {
 
   it('Zahlen für die Vorschau', () => {
     const preview = setExerciseChoice(buildImportPreview(serverPlan(), CATALOG), 0, 1, 'skip')
-    expect(countImportStats(preview)).toEqual({ days: 1, exercises: 3, similar: 1, custom: 1, skipped: 1, startWeights: 2 })
+    expect(countImportStats(preview)).toEqual({ days: 1, exercises: 3, duplicates: 0, similar: 1, custom: 1, skipped: 1, startWeights: 2 })
   })
 })
 
@@ -141,6 +141,17 @@ describe('previewToPlanInput', () => {
     expect(build(preview, { createdIds: new Map([['cable crossover special', 'c1']]) }).days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_3', 'c1', 'ex_5'])
   })
 
+  it('dieselbe Übung zweimal in einem Tag landet nur einmal im Plan (erste bleibt), an anderen Tagen bleibt sie erlaubt', () => {
+    const plan = serverPlan({ days: [
+      { label: 'A', exercises: [{ name: 'Bench Press Barbell', sets: 3 }, { name: 'Bench Press Barbell', sets: 5 }] },
+      { label: 'B', exercises: [{ name: 'Bench Press Barbell', sets: 3 }] }
+    ] })
+    const input = build(buildImportPreview(plan, CATALOG))
+    expect(input.days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_1'])
+    expect(input.days[0].exercises[0].sets).toBe(3)
+    expect(input.days[1].exercises.map((e) => e.exerciseId)).toEqual(['ex_1'])
+  })
+
   it('eigene Übung ohne angelegte ID wird nicht in den Plan geschrieben (nie eine Übung ohne ID)', () => {
     const input = build(buildImportPreview(serverPlan(), CATALOG), { createdIds: new Map() })
     expect(input.days[0].exercises.map((e) => e.exerciseId)).toEqual(['ex_1', 'ex_3', 'ex_5'])
@@ -161,8 +172,9 @@ describe('previewToPlanInput', () => {
   })
 
   it('höchstens 7 Tage und 12 Übungen je Tag, auch wenn die Vorschau mehr enthält', () => {
-    const many = Array.from({ length: 10 }, (_, i) => ({ label: `D${i}`, exercises: Array.from({ length: 15 }, () => ({ name: 'Bench Press Barbell', sets: 3 })) }))
-    const plan = createPlan(build(buildImportPreview(serverPlan({ days: many }), CATALOG)))
+    const many = Array.from({ length: 10 }, (_, i) => ({ label: `D${i}`, exercises: Array.from({ length: 15 }, (_, j) => ({ name: `Move ${j}`, sets: 3 })) }))
+    const createdIds = new Map(Array.from({ length: 15 }, (_, j) => [`move ${j}`, `c${j}`]))
+    const plan = createPlan(build(buildImportPreview(serverPlan({ days: many }), CATALOG), { createdIds }))
     expect(plan.days).toHaveLength(7)
     expect(plan.days[0].exercises).toHaveLength(12)
   })
@@ -209,6 +221,118 @@ describe('Startgewicht im Plan', () => {
   })
 })
 
+describe('Doppelte Übung am selben Tag (Review-Fund 13.12.)', () => {
+  const day = (...names) => ({ label: 'A', exercises: names.map((name) => ({ name, sets: 3, weightKg: null, muscleGroup: 'chest', timed: false })) })
+
+  it('zweite Zeile wird markiert, Zähler und gespeicherter Plan stimmen überein', () => {
+    const preview = buildImportPreview({ days: [day('Bench Press Barbell', 'Bench Press Barbell', 'Plank'), day('Bench Press Barbell')] }, CATALOG)
+    expect([...findDuplicateRows(preview)]).toEqual(['0-1'])
+    const stats = countImportStats(preview)
+    expect(stats.duplicates).toBe(1)
+    expect(stats.exercises).toBe(3)
+    const saved = previewToPlanInput(preview).days
+    expect(saved.flatMap((d) => d.exercises)).toHaveLength(stats.exercises)
+  })
+
+  it('Gegenannahme: weggelassene Zeile ist kein Duplikat, andere Tage und verschiedene Übungen auch nicht', () => {
+    let preview = buildImportPreview({ days: [day('Bench Press Barbell', 'Bench Press Barbell')] }, CATALOG)
+    preview = setExerciseChoice(preview, 0, 0, 'skip')
+    expect(findDuplicateRows(preview).size).toBe(0)
+    expect(countImportStats(preview).exercises).toBe(1)
+    expect(findDuplicateRows(buildImportPreview({ days: [day('Bench Press Barbell', 'Plank')] }, CATALOG)).size).toBe(0)
+  })
+
+  it('eigene Übung mit demselben Namen zweimal: ebenfalls markiert', () => {
+    const preview = buildImportPreview({ days: [day('Zottman Thing', 'zottman thing')] }, CATALOG)
+    expect([...findDuplicateRows(preview)]).toEqual(['0-1'])
+  })
+})
+
+describe('Dubletten vermeiden (Absprache Jimmy 11.12.)', () => {
+  it('unbekannte Übung mit entferntem Treffer bekommt einen Kandidaten für den Hinweis, ohne Vorschlag', () => {
+    const result = matchImportedExercise(matcher, 'Bent Row')
+    expect(result.status).toBe('unknown')
+    expect(result.candidate?.name_en).toBe('barbell bent over row')
+    expect(matchImportedExercise(matcher, 'Zottman Thing').candidate).toBeNull()
+    expect(HINT_MIN_SCORE).toBeLessThan(0.6)
+  })
+
+  it('Katalogsuche: Namensteil zuerst, kurze oder leere Eingabe liefert nichts', () => {
+    expect(suggestCatalogEntries(matcher, 'bench').map((e) => e._id)).toEqual(['ex_1', 'ex_3'])
+    expect(suggestCatalogEntries(matcher, 'face')[0]._id).toBe('ex_6')
+    expect(suggestCatalogEntries(matcher, 'b')).toEqual([])
+    expect(suggestCatalogEntries(matcher, '')).toEqual([])
+    expect(suggestCatalogEntries(matcher, 'xyzzy')).toEqual([])
+    expect(suggestCatalogEntries(matcher, 'bench', 1)).toHaveLength(1)
+  })
+
+  it('pickCatalogEntry setzt die Wahl auf den Katalog und markiert sie als bewusst; ohne Eintrag passiert nichts', () => {
+    const preview = buildImportPreview(serverPlan(), CATALOG)
+    const unknownIndex = preview.days[0].exercises.findIndex((e) => e.match === 'unknown')
+    expect(preview.days[0].exercises[unknownIndex].choice).toBe('custom')
+    const picked = pickCatalogEntry(preview, 0, unknownIndex, CATALOG[5])
+    expect(picked.days[0].exercises[unknownIndex]).toMatchObject({ choice: 'catalog', picked: true })
+    expect(picked.days[0].exercises[unknownIndex].entry._id).toBe('ex_6')
+    expect(preview.days[0].exercises[unknownIndex].choice).toBe('custom') // Original unverändert
+    expect(pickCatalogEntry(preview, 0, unknownIndex, null)).toBe(preview)
+    expect(pickCatalogEntry(preview, 0, unknownIndex, {})).toBe(preview)
+    // gewählte Übung landet mit Katalog-ID im Plan, es wird keine eigene angelegt
+    expect(customExercisesToCreate(picked).map((c) => c.name)).not.toContain(preview.days[0].exercises[unknownIndex].name)
+  })
+})
+
+describe('Zusatzgewicht: Variante "weighted" vorschlagen (Fund Jimmy 12.12.)', () => {
+  const WCAT = [
+    { _id: 'p1', id: 'p1', name: 'Klimmzug', name_en: 'pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'p2', id: 'p2', name: 'Klimmzug mit Gewicht', name_en: 'weighted pull-up', muscleGroup: 'Rücken', category: 'pull' },
+    { _id: 'p3', id: 'p3', name: 'Dip', name_en: 'chest dip', muscleGroup: 'Brust', category: 'push' },
+    { _id: 'p4', id: 'p4', name: 'Plank', name_en: 'plank', muscleGroup: 'Bauch', category: 'push', measureMode: 'time' },
+    { _id: 'p5', id: 'p5', name: 'Gewichtete Plank', name_en: 'weighted front plank', muscleGroup: 'Bauch', category: 'push' }
+  ]
+  const plan = (name, extra = {}) => ({ days: [{ label: 'A', exercises: [{ name, sets: 3, weightKg: 25, muscleGroup: 'back', timed: false, ...extra }] }] })
+  const first = (name, extra, cat = WCAT) => buildImportPreview(plan(name, extra), cat).days[0].exercises[0]
+
+  it('Pull-Ups mit 25 kg -> Weighted Pull-Up als Vorschlag, ohne Zusatzgewicht bleibt wählbar', () => {
+    const ex = first('Pull-Ups')
+    expect(ex.entry._id).toBe('p2')
+    expect(ex.plainEntry._id).toBe('p1')
+    expect(ex.weightedEntry._id).toBe('p2')
+    expect(ex.match).toBe('similar')
+    expect(ex.choice).toBe('catalog')
+  })
+
+  it('Gegenannahme: ohne Gewicht (oder Gewicht 0/null) bleibt es bei Pull-Up', () => {
+    for (const weightKg of [null, 0, undefined]) {
+      const ex = first('Pull-Ups', { weightKg })
+      expect(ex.entry._id).toBe('p1')
+      expect(ex.plainEntry).toBeNull()
+    }
+  })
+
+  it('Gegenannahme: Übung, die schon "weighted" heißt, oder ohne Variante bleibt unverändert; Zeitübung mit Gewichtsangabe nicht', () => {
+    expect(first('Weighted Pull-Up').entry._id).toBe('p2')
+    expect(first('Weighted Pull-Up').plainEntry).toBeNull()
+    expect(first('Chest Dip').entry._id).toBe('p3')
+    expect(first('Chest Dip').plainEntry).toBeNull()
+    expect(first('Plank', { timed: true }).entry._id).toBe('p4')
+  })
+
+  it('findWeightedVariant: nur die Variante mit denselben übrigen Wörtern', () => {
+    const matcher = buildImportMatcher(WCAT)
+    expect(findWeightedVariant(matcher, WCAT[0])?._id).toBe('p2')
+    expect(findWeightedVariant(matcher, WCAT[1])).toBeNull()
+    expect(findWeightedVariant(matcher, WCAT[2])).toBeNull()
+    expect(findWeightedVariant(matcher, null)).toBeNull()
+  })
+
+  it('beim Wechsel auf "ohne Zusatzgewicht" landet die einfache Übung im Plan', () => {
+    const preview = buildImportPreview(plan('Pull-Ups'), WCAT)
+    const plain = pickCatalogEntry(preview, 0, 0, preview.days[0].exercises[0].plainEntry, { manual: false })
+    expect(previewToPlanInput(plain).days[0].exercises[0].exerciseId).toBe('p1')
+    expect(previewToPlanInput(preview).days[0].exercises[0].exerciseId).toBe('p2')
+  })
+})
+
 describe('planImportAvailable', () => {
   it('nur das Admin-Konto; kein Konto, anderes Konto, Gast: nein', () => {
     expect(planImportAvailable({ uid: '6zCFJN4TH3eqm470FiLgGBG337r2' })).toBe(true)
@@ -230,6 +354,13 @@ describe('Alias-Tabelle gegen den echten Katalog', () => {
       expect(['exact', 'similar']).toContain(result.status)
       expect(String(result.entry.name_en || result.entry.name).toLowerCase(), alias).toBe(target.toLowerCase())
     }
+  })
+
+  it('echter Katalog: Pull-Ups mit 25 kg -> Weighted Pull-Up, ohne Gewicht -> Pull-Up', () => {
+    const run = (weightKg) => buildImportPreview({ days: [{ label: 'A', exercises: [{ name: 'Pull-Ups', sets: 3, weightKg, muscleGroup: 'back', timed: false }] }] }, real).days[0].exercises[0]
+    expect(run(25).entry.name_en).toBe('weighted pull-up')
+    expect(run(25).plainEntry.name_en).toBe('pull-up')
+    expect(run(null).entry.name_en).toBe('pull-up')
   })
 
   it('gängige Plan-Namen finden eine sinnvolle Übung', () => {

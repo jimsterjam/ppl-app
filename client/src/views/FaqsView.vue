@@ -31,6 +31,9 @@
               </div>
               <div class="modal-body">
                 <p v-for="(p, pi) in splitParagraphs($t(`faqs.${selectedFaqKey}Text`))" :key="pi">{{ p }}</p>
+                <template v-if="selectedFaqKey === 'trainingPlans' && importAvailable">
+                  <p v-for="(p, pi) in splitParagraphs($t('faqs.trainingPlansImportText'))" :key="`import-${pi}`">{{ p }}</p>
+                </template>
               </div>
             </div>
           </div>
@@ -53,6 +56,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { useScrollLock } from '@/composables/useScrollLock'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { planImportAvailable } from '@/utils/planImportAccess'
 import pkg from '../../package.json'
 
 const version = computed(() => pkg?.version || '0.0.0')
@@ -80,6 +85,8 @@ function openFaq(faqKey) {
 // Fortschritts-Regeln, siehe SettingsView.vue) über ?open=<key> - nur ein bekannter Key wird
 // akzeptiert, kein beliebiger Wert aus der URL wird ungeprüft als selectedFaqKey übernommen.
 const route = useRoute()
+const planUserId = usePlanUserId()
+const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
 const requestedOpenKey = route.query?.open
 if (typeof requestedOpenKey === 'string' && baseKeys.includes(requestedOpenKey)) {
   selectedFaqKey.value = requestedOpenKey

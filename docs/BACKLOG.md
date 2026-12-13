@@ -10,7 +10,7 @@ trägt ihre Backlog-Änderung mit; bis zum Merge steht sie nur dort).
 Kennzeichnung: **[A]** autonom erlaubt · **[F]** Freigabe von Jimmy nötig · **[P]** wartet auf Jimmy
 (Info, Entscheidung oder Handgriff außerhalb des Repos). Priorität: P1 (zuerst) bis P3.
 
-Zuletzt aktualisiert: 2026-12-11
+Zuletzt aktualisiert: 2026-12-13
 
 ---
 
@@ -162,9 +162,9 @@ Review-Runde die Funde hier eintragen. Ein Thema, das zum dritten Mal auftaucht,
 | Thema | Auswertung bis #240 | seit 09.12. |
 |---|---|---|
 | Zustände und Randfälle der Oberfläche | 9 | 0 |
-| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 2 (#241) |
+| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 8 (#241, #248: userId fehlte an eigener Übung, UID-Prüfung nur beim Mounten; #249 Selbst-Review: langsame Antwort nach Kontowechsel, Reset über „guest“, `usePlanUserId` nicht reaktiv, Dashboard ohne UID-Watch) |
 | Asynchrone Reihenfolge | 5 | 0 |
-| Randwerte, Rundung, Null | 4 | 0 |
+| Randwerte, Rundung, Null | 4 | 4 (#248: Duplikate je Tag, KI-Antwort ohne Typprüfung, max_tokens/Timeout-Budget; #249 Copilot: Timeout-Obergrenze, Rückgabe des Kontingents ohne Wiederholung) |
 | Zusage im PR-Text nicht ganz eingehalten | 4 | 0 |
 | Grenzen und Limits | 4 | 0 |
 | Tests ohne Aussage | 3 | 0 |

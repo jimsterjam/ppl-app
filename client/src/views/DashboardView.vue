@@ -52,6 +52,10 @@
 
       <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
+          <!-- Einstieg zu den Plänen (Absprache Jimmy 12.12.): ohne Plan „Trainingsplan anlegen“, mit Plan „Meine Trainingspläne“ -->
+          <button class="quick-bar-btn plan-entry-btn" type="button" @click="openPlanEntry">
+            <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t(planEntry.labelKey) }}</span>
+          </button>
           <p class="quick-section-label">
             <span class="quick-section-title">{{ $t('dashboard.freeTrainingTitle') }}</span>
             <span v-if="lastTypeHint" class="quick-section-last"><span aria-hidden="true"> / </span>{{ lastTypeHint }}</span>
@@ -67,9 +71,6 @@
             </button>
             <button class="quick-bar-btn" type="button" @click="showTimerMenu = true">
               <Timer :size="21" aria-hidden="true" /><span>Timer</span>
-            </button>
-            <button class="quick-bar-btn quick-bar-btn--wide" type="button" @click="router.push({ name: 'plans' })">
-              <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t('dashboard.plansButton') }}</span>
             </button>
           </div>
           <p v-if="showFirstHint" class="quick-first-hint">{{ $t('dashboard.firstHint') }}</p>
@@ -280,6 +281,8 @@ import { startAiWarmup } from '@/utils/aiWarmup'
 import { useI18n } from 'vue-i18n'
 import { planDisplayName } from '@/utils/planDisplayName'
 import { useRouter } from 'vue-router'
+import { usePlanUserId } from '@/composables/usePlanUserId'
+import { planEntryTarget } from '@/utils/planEntry'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useUserStore } from "../stores/userStore";
 import { useSettingsStore } from '@/stores/settingsStore'
@@ -978,6 +981,11 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 
 // --- Trainingsplan: „Heute“-Karte -------------------------------------------------------------
 const todayPlan = ref(null)
+const hasAnyPlan = ref(false)
+const planEntry = computed(() => planEntryTarget(hasAnyPlan.value))
+function openPlanEntry() {
+  router.push({ name: planEntry.value.route })
+}
 const showPlanDayPicker = ref(false)
 const showRemovePlan = ref(false)
 
@@ -1011,12 +1019,19 @@ async function migrateLegacyPlans() {
   }
 }
 
+// Beim Kaltstart kommt die Anmeldung erst nach dem Öffnen: dann Plan-Stand (Heute-Karte, Plan-Knopf) neu lesen
+const planUserId = usePlanUserId()
+watch(planUserId, () => refreshTodayPlan())
+
 function refreshTodayPlan() {
   try {
-    todayPlan.value = getTodayPlanInfo(getCurrentFavoritesUserId())
+    const planUser = getCurrentFavoritesUserId()
+    todayPlan.value = getTodayPlanInfo(planUser)
+    hasAnyPlan.value = getTrainingPlans(planUser).length > 0
   } catch (err) {
     logger.warn('[Dashboard] Trainingsplan konnte nicht gelesen werden', err?.message)
     todayPlan.value = null
+    hasAnyPlan.value = false
   }
 }
 
@@ -1716,11 +1731,6 @@ onActivated(async () => {
   gap: 8px;
 }
 
-/* Trainingspläne darunter über die ganze Breite (Wunsch Jimmy 29.10.). */
-.quick-bar-btn--wide {
-  grid-column: 1 / -1;
-}
-
 .quick-bar-btn {
   display: flex;
   flex-direction: row;
@@ -1738,6 +1748,8 @@ onActivated(async () => {
   font-weight: 600;
   cursor: pointer;
 }
+
+.plan-entry-btn { width: 100%; margin: 0 0 12px; }
 
 .quick-bar-btn svg {
   width: 21px;

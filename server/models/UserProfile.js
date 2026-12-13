@@ -79,6 +79,11 @@ const userProfileSchema = new mongoose.Schema({
       min: 0
     }
   },
+  // Plan-Import (utils/planImportQuota.js): Zähler je Kalendermonat, getrennt vom KI-Feedback-Kontingent.
+  planImportUsage: {
+    monthWindowStart: { type: Date, default: null },
+    count: { type: Number, default: 0, min: 0 }
+  },
   analyticsEnabled: {
     type: Boolean,
     default: false

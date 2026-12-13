@@ -61,6 +61,7 @@ export function buildImportMessages(text, language = 'de') {
 }
 
 function cleanLine(value, max) {
+  if (typeof value !== 'string') return '';
   const cleaned = String(clampText(String(value ?? '').replace(/[<>]/g, ''), 10000)).replace(/\s+/g, ' ').trim();
   return String(clampText(cleaned, max)).trim();
 }
@@ -79,7 +80,8 @@ function cleanSets(value) {
 function normalizeExercise(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const name = cleanLine(raw.name, PLAN_LIMITS.maxExerciseName);
-  if (!name) return null;
+  // Plausibilität: ein Übungsname enthält mindestens einen Buchstaben (kein "123", "---" oder Emoji-Reihe).
+  if (!name || !/\p{L}/u.test(name)) return null;
   const weightKg = cleanWeight(raw.weightKg);
   return {
     name,
