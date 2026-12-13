@@ -59,6 +59,7 @@ function movementsOf(wod) {
  */
 export function buildWodWarmup(wod) {
   if (!wod) return null
+  // Bewusst nur die ersten WARMUP_MAX_PREP verschiedenen Vorbereitungen in Reihenfolge der Übungen: lieber kurz als vollständig (Jimmy 13.12.)
   const prep = []
   for (const mv of movementsOf(wod)) {
     for (const key of WARMUP_PREP_BY_EXERCISE[mv.exerciseId] || []) {

@@ -7,8 +7,8 @@
     <p class="wu-hint">{{ t('wod.warmup.intro') }}</p>
     <ol class="wu-steps">
       <li class="wu-step" data-testid="wod-warmup-cardio">
-        <span class="wu-amount">{{ t('wod.warmup.cardioAmount') }}</span>
-        <span class="wu-text"><strong>{{ t('wod.warmup.cardioName') }}</strong><small>{{ t('wod.warmup.cardioHow') }}</small></span>
+        <span class="wu-amount">{{ t('wod.warmup.cardioAmount', { n: warmup.cardioMin }) }}</span>
+        <span class="wu-text"><strong>{{ t('wod.warmup.cardioName', { n: warmup.cardioMin }) }}</strong><small>{{ t('wod.warmup.cardioHow') }}</small></span>
       </li>
     </ol>
     <template v-if="warmup.prep.length">
@@ -43,7 +43,7 @@ const warmup = computed(() => buildWodWarmup(props.wod))
 .wu-steps { margin: 0; padding: 0; list-style: none; }
 .wu-step { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--card-border); }
 .wu-step:first-child { border-top: 0; }
-.wu-amount { flex: 0 0 5.2em; color: var(--accent-text, var(--accent)); font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.wu-amount { flex: 0 0 auto; min-width: 5.2em; max-width: 7em; color: var(--accent-text, var(--accent)); font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .wu-text { display: grid; gap: 2px; font-size: 0.9rem; }
 .wu-text small { color: var(--muted); font-size: 0.78rem; line-height: 1.4; }
 </style>
