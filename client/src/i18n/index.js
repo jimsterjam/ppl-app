@@ -1963,7 +1963,6 @@ export const messages = {
       rowAria: 'Workout des Tages öffnen: {name}',
       list: {
         title: 'Workouts des Tages',
-        openAll: 'Alle Workouts ansehen',
         proCount: '{n} mit Pro',
         summaryAll: '{n} Workouts',
         summaryFree: '{total} Workouts · {free} gratis, {pro} mit Pro',
@@ -2033,9 +2032,11 @@ export const messages = {
         more: 'Erklärung',
         less: 'Weniger'
       },
-      skip: {
-        button: 'Anderes Workout vorschlagen',
-        back: 'Zurück zum heutigen Vorschlag',
+      todayPage: {
+        title: 'Workout des Tages',
+        pick: 'Anderes Workout auswählen',
+        picked: 'Für heute ausgewählt.',
+        back: 'Zurück zum Vorschlag',
         blocked: 'Solange ein Timer läuft oder ein Ergebnis noch offen ist, bleibt dieses Workout.'
       },
       warmup: {
@@ -4107,7 +4108,6 @@ export const messages = {
       rowAria: 'Open workout of the day: {name}',
       list: {
         title: 'Workouts of the Day',
-        openAll: 'See all workouts',
         proCount: '{n} with Pro',
         summaryAll: '{n} workouts',
         summaryFree: '{total} workouts · {free} free, {pro} with Pro',
@@ -4177,9 +4177,11 @@ export const messages = {
         more: 'Explanation',
         less: 'Less'
       },
-      skip: {
-        button: 'Suggest another workout',
-        back: 'Back to today’s suggestion',
+      todayPage: {
+        title: 'Workout of the day',
+        pick: 'Choose another workout',
+        picked: 'Chosen for today.',
+        back: 'Back to the suggestion',
         blocked: 'While a timer is running or a result is still open, this workout stays.'
       },
       warmup: {
