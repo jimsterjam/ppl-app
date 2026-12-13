@@ -25,6 +25,9 @@
         <p v-if="skipBlocked" class="wod-hint" data-testid="wod-skip-blocked">{{ t('wod.skip.blocked') }}</p>
       </div>
 
+      <!-- Warm-up passend zu den Übungen (Absprache 13.12.); nicht beim Bearbeiten eines alten Eintrags -->
+      <WodWarmupCard v-if="!editLog" :wod="wod" />
+
       <!-- Timer: schon passend zum Workout eingestellt (Absprache 07.12.) -->
       <WodTimerPanel :wod="wod" />
 
@@ -92,6 +95,7 @@ import { useRouter } from 'vue-router'
 import AppModal from '@/components/AppModal.vue'
 import WodTimerPanel from '@/components/WodTimerPanel.vue'
 import WodExerciseCard from '@/components/WodExerciseCard.vue'
+import WodWarmupCard from '@/components/WodWarmupCard.vue'
 import { getWodById } from '@/data/wods'
 import { useWodStore } from '@/stores/wodStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
