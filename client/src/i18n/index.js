@@ -2019,6 +2019,29 @@ export const messages = {
         back: 'Zurück zum heutigen Vorschlag',
         blocked: 'Solange ein Timer läuft oder ein Ergebnis noch offen ist, bleibt dieses Workout.'
       },
+      warmup: {
+        title: 'Warm-up',
+        optional: 'optional',
+        summary: 'ca. {n} Min.',
+        intro: 'Kurz und passend zu diesem Workout. Eine Empfehlung, kein Muss.',
+        cardioName: 'Cardio · mindestens 3 Min.',
+        cardioHow: 'Falls vorhanden zuerst am Cardio-Gerät: Rad, Crosstrainer, Rudergerät oder Laufband, locker bis zügig. Ohne Gerät: Jumping Jacks, Jump Rope ohne Seil oder High Knees (Knie hoch auf der Stelle). Gern länger.',
+        cardioAmount: '3 Min.',
+        prepIntro: 'Danach leichte Vorbereitung für die Übungen im Workout – langsam und sauber, ohne Tempo:',
+        loaded: 'Mit Gewicht: Starte im Workout die ersten Wiederholungen mit leichterem Gewicht.',
+        prep: {
+          squat: { name: 'Bodyweight Squat', amount: '8×', how: 'Langsam tief gehen, Knie zeigen in Richtung der Zehen, Oberkörper aufrecht.' },
+          kneePushUp: { name: 'Knee Push-up', amount: '6×', how: 'Push-up auf den Knien: Rücken bleibt gerade, Ellbogen leicht schräg nach hinten.' },
+          hinge: { name: 'Hip Hinge', amount: '8×', how: 'Hände an die Hüfte, Po nach hinten schieben, Rücken gerade, dann Hüfte nach vorn strecken.' },
+          lunge: { name: 'Reverse Lunge', amount: '5× pro Seite', how: 'Ohne Gewicht einen Schritt zurück, Knie senken, wieder hochdrücken.' },
+          overheadReach: { name: 'Overhead Reach', amount: '8×', how: 'Arme gestreckt über den Kopf heben und wieder senken, Schultern dabei locker lassen.' },
+          hang: { name: 'Hang', amount: '2× 10 Sek.', how: 'Am Reck hängen, Schulterblätter leicht nach unten ziehen.' },
+          deadBug: { name: 'Dead Bug', amount: '6× pro Seite', how: 'Auf dem Rücken: Gegenarm und Gegenbein langsam strecken, der untere Rücken bleibt am Boden.' },
+          inchworm: { name: 'Inchworm', amount: '5×', how: 'Mit den Händen nach vorn in den Stütz laufen, wieder zurück zu den Füßen, aufrichten.' },
+          climber: { name: 'Mountain Climber', amount: '2× 10 Sek.', how: 'Im Stütz die Knie langsam abwechselnd zur Brust ziehen, Hände unter den Schultern.' },
+          calfBounce: { name: 'Calf Bounce', amount: '20 Sek.', how: 'Mit kleinen, lockeren Hüpfern auf den Fußballen auf der Stelle springen.' }
+        }
+      },
       timer: {
         title: 'Timer',
         presetCountdown: 'Countdown – die Zeit läuft rückwärts bis zum Ende',
@@ -4120,6 +4143,29 @@ export const messages = {
         button: 'Suggest another workout',
         back: 'Back to today’s suggestion',
         blocked: 'While a timer is running or a result is still open, this workout stays.'
+      },
+      warmup: {
+        title: 'Warm-up',
+        optional: 'optional',
+        summary: 'about {n} min',
+        intro: 'Short and matched to this workout. A recommendation, not a must.',
+        cardioName: 'Cardio · at least 3 min',
+        cardioHow: 'If you have one, start on a cardio machine: bike, cross trainer, rower or treadmill, easy to brisk. No machine: jumping jacks, jump rope without a rope or high knees (knees up in place). Longer is fine.',
+        cardioAmount: '3 min',
+        prepIntro: 'Then a light preparation for the exercises in the workout – slow and clean, no speed:',
+        loaded: 'With weights: start the first reps of the workout with a lighter weight.',
+        prep: {
+          squat: { name: 'Bodyweight Squat', amount: '8×', how: 'Go down slowly, knees track over your toes, chest upright.' },
+          kneePushUp: { name: 'Knee Push-up', amount: '6×', how: 'Push-up on your knees: keep your back straight, elbows slightly angled back.' },
+          hinge: { name: 'Hip Hinge', amount: '8×', how: 'Hands on your hips, push your hips back, back straight, then drive your hips forward.' },
+          lunge: { name: 'Reverse Lunge', amount: '5× per side', how: 'No weight: step back, lower your knee, push back up.' },
+          overheadReach: { name: 'Overhead Reach', amount: '8×', how: 'Raise your arms straight overhead and lower them again, shoulders relaxed.' },
+          hang: { name: 'Hang', amount: '2× 10 sec', how: 'Hang from the bar and gently pull your shoulder blades down.' },
+          deadBug: { name: 'Dead Bug', amount: '6× per side', how: 'On your back: slowly extend the opposite arm and leg, lower back stays on the floor.' },
+          inchworm: { name: 'Inchworm', amount: '5×', how: 'Walk your hands out into a plank, walk them back to your feet, stand up.' },
+          climber: { name: 'Mountain Climber', amount: '2× 10 sec', how: 'In a plank, slowly alternate pulling your knees to your chest, hands under your shoulders.' },
+          calfBounce: { name: 'Calf Bounce', amount: '20 sec', how: 'Hop in place with small, relaxed bounces on the balls of your feet.' }
+        }
       },
       timer: {
         title: 'Timer',

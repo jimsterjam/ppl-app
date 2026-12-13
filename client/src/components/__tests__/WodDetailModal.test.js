@@ -43,6 +43,18 @@ describe('WodDetailModal', () => {
     expect(text).toContain('Schwerer:')
   })
 
+  it('zeigt das Warm-up passend zu den Übungen (Cardio zuerst); beim Bearbeiten eines alten Eintrags nicht', async () => {
+    const w = await open({ wodId: 'wod-01' })
+    const warm = w.find('[data-testid="wod-warmup"]')
+    expect(warm.exists()).toBe(true)
+    expect(warm.text()).toContain('Cardio')
+    expect(warm.text()).toContain('Inchworm') // Burpee
+    expect(warm.text()).toContain('Bodyweight Squat')
+    expect(warm.text()).not.toContain('Hang') // Gegenprobe: keine Vorbereitung für Übungen, die nicht vorkommen
+    const edit = await open({ wodId: 'wod-01', editLog: { clientId: 'x', wodId: 'wod-01', date: '2026-12-01' } })
+    expect(edit.find('[data-testid="wod-warmup"]').exists()).toBe(false)
+  })
+
   it('AMRAP: Runden mit Plus und Minus, Notiz; "Erledigt" speichert und schließt', async () => {
     const w = await open()
     expect(w.find('[data-testid="wod-rounds-value"]').text()).toBe('–')

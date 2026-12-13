@@ -42,11 +42,14 @@ describe('Gesperrte Workouts bleiben zu', () => {
     const w = await modal(env, PRO_WOD)
     expect(w.find('.wod').exists()).toBe(false)
     expect(w.find('.wod-cards').exists()).toBe(false)
+    expect(w.find('[data-testid="wod-warmup"]').exists()).toBe(false)
   })
 
   it('Gegenfall: Free sieht ein freies Workout, Pro sieht auch das Pro-Workout', async () => {
     const env = makeEnv({ uid: 'irgendein-konto' })
-    expect((await modal(env, FREE_WOD)).find('.wod-cards').exists()).toBe(true)
+    const free = await modal(env, FREE_WOD)
+    expect(free.find('.wod-cards').exists()).toBe(true)
+    expect(free.find('[data-testid="wod-warmup"]').exists()).toBe(true) // Warm-up gehört zu jedem Workout, das man öffnen darf
     useSubscriptionStore().subscription.plan = 'pro'
     expect((await modal(env, PRO_WOD)).find('.wod-cards').exists()).toBe(true)
   })
