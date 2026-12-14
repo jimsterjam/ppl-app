@@ -62,7 +62,7 @@
           </p>
           <div class="type-grid">
             <button v-for="tile in typeTiles" :key="tile.type" class="type-tile" :class="{ 'is-next': tile.type === nextType }" type="button" @click="openStartMode(tile.type)">
-              {{ tile.label }}
+              {{ tile.label.replace(' ', '\n') }}
             </button>
           </div>
           <div class="quick-bar">
@@ -1709,6 +1709,8 @@ onActivated(async () => {
   font-size: 1.8rem;
   font-weight: 700;
   text-align: center;
+  line-height: 1.15;
+  white-space: pre-line; /* „Freies Workout“ steht zweizeilig (Platz), Jimmy 14.12. */
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease;
 }

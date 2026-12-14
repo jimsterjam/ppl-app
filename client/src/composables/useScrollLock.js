@@ -55,8 +55,19 @@ function onTouchStart(event) {
   lastTouchY = event.touches?.[0]?.clientY ?? null
 }
 
+/**
+ * Regler (input type=range) in einem Fenster: iOS bricht das Ziehen des Reglers ab, sobald touchmove abgefangen wird
+ * (Profilfoto-Zoom ließ sich nicht bewegen, Jimmy 14.12.). Ein waagerechter Regler scrollt ohnehin nichts.
+ * Nur im Fenster: ein Regler im Seiteninhalt dahinter bleibt gesperrt.
+ */
+export function isSliderInOverlay(target) {
+  const el = target instanceof Element ? target : target?.parentElement
+  return Boolean(el?.matches?.('input[type="range"]') && isInOverlay(el))
+}
+
 function onTouchMove(event) {
   if (event.touches && event.touches.length > 1) return // Zoom-Gesten nicht stören
+  if (isSliderInOverlay(event.target)) return
   const y = event.touches?.[0]?.clientY
   const deltaY = Number.isFinite(y) && Number.isFinite(lastTouchY) ? y - lastTouchY : 0
   if (Number.isFinite(y)) lastTouchY = y
