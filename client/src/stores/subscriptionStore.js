@@ -25,7 +25,7 @@
  * }
  * 
  * // Upgrade to Pro
- * await subscription.upgradeSubscription('pro', paymentMethod)
+ * await subscription.purchasePro(describedPackage)
  * ```
  * 
  * @version 1.0.0
@@ -35,7 +35,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { logger } from '@/utils/logger'
 import { getAuthToken } from '@/utils/authToken'
-import { fetchSubscriptionStatus, upgradeSubscriptionRequest } from '@/api/subscription'
+import { fetchSubscriptionStatus } from '@/api/subscription'
+import { purchases } from '@/utils/purchases'
+import { getActiveUid } from '@/utils/userScopedStorage'
 import { PRO_PURCHASE_ENABLED } from '@/config/features'
 import { readPlanOverrideConfig } from '@/utils/planOverrideConfig'
 // Avoid calling useClerk/useAuth here: Pinia stores run outside a component setup
@@ -70,6 +72,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     planSource: 'db',
     status: 'active',
     billingCycle: null,
+    trial: false,
     expiresAt: null,
     features: []
   })
@@ -181,6 +184,8 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     subscription.value = buildPlanSnapshot('free')
     usage.value = createDefaultUsage()
     subscriptionCooldownUntil = 0
+    // Kauf-Zuordnung der App lösen: ein zweites Konto auf dem Gerät darf nichts vom ersten erben.
+    void purchases.signOut()
     subscriptionCheckPromise = null
   }
 
@@ -241,6 +246,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
               planSource: remoteSub.planSource || 'db',
               status: remoteSub.status || 'active',
               billingCycle: remoteSub.billingCycle || null,
+              trial: remoteSub.trial === true,
               expiresAt: remoteSub.expiresAt || null,
               features: Array.isArray(remoteSub.features) ? remoteSub.features : []
             }
@@ -302,37 +308,36 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     logger.debug('🧪 Demo Mode: Reset to free plan')
   }
   
-  // Upgrade zu Pro/Elite
-  const upgradeSubscription = async (planType, paymentMethod) => {
-    if (!PRO_PURCHASE_ENABLED) {
-      throw new Error('Pro purchase is disabled')
+  // Pro kaufen: Apple bezahlt, den Zugang setzt der SERVER per Webhook (server/routes/revenueCatWebhook.js). Darum fragen
+  // wir den Status nach dem Kauf mehrmals ab (der Webhook braucht meist 5 bis 60 Sekunden). Nie den Plan lokal setzen.
+  const ACTIVATION_POLL_MS = 2000
+  const ACTIVATION_POLL_TRIES = 15
+  const waitForActivation = async () => {
+    for (let attempt = 0; attempt < ACTIVATION_POLL_TRIES; attempt += 1) {
+      await checkSubscription(null, { force: true })
+      if (isPremium.value) return true
+      await new Promise((resolve) => setTimeout(resolve, ACTIVATION_POLL_MS))
     }
-    const cycle = paymentMethod?.cycle === 'yearly' ? 'yearly' : 'monthly'
-    const token = await getAuthToken()
+    return false
+  }
 
-    if (!token) {
-      const snapshot = applyPlan(planType, { persist: true, reason: 'upgrade-offline-fallback' })
-      return { subscription: snapshot, success: true, demo: true }
-    }
+  /** @returns {Promise<{ status: 'active'|'pending'|'cancelled' }>} 'pending' = bezahlt, Freischaltung folgt gleich */
+  const purchasePro = async (described) => {
+    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    const epoch = userEpoch
+    const result = await purchases.purchase(getActiveUid(), described)
+    if (result === 'cancelled') return { status: 'cancelled' }
+    const active = epoch === userEpoch && (await waitForActivation())
+    return { status: active ? 'active' : 'pending' }
+  }
 
-    const result = await upgradeSubscriptionRequest(token, { plan: planType, cycle })
-    const remoteSub = result?.subscription
-    if (remoteSub?.plan) {
-      subscription.value = {
-        plan: remoteSub.plan,
-        persistedPlan: remoteSub.persistedPlan || remoteSub.plan,
-        planSource: remoteSub.planSource || 'db',
-        status: remoteSub.status || 'active',
-        billingCycle: remoteSub.billingCycle || cycle,
-        expiresAt: remoteSub.expiresAt || null,
-        features: Array.isArray(remoteSub.features) ? remoteSub.features : []
-      }
-      localStorage.setItem('bro_split_subscription', JSON.stringify(subscription.value))
-      return { ...result, success: true }
-    }
-
-    const snapshot = applyPlan(planType, { persist: true, reason: 'upgrade-response-fallback' })
-    return { subscription: snapshot, success: true, demo: true }
+  /** Käufe dieses Apple-Kontos wiederherstellen; Pro gilt danach, sobald der Server es meldet. */
+  const restorePro = async () => {
+    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    const epoch = userEpoch
+    await purchases.restore(getActiveUid())
+    const active = epoch === userEpoch && (await waitForActivation())
+    return { status: active ? 'active' : 'none' }
   }
 
   const setDevPlanOverride = (planType) => {
@@ -482,7 +487,8 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     
     // Actions
     checkSubscription,
-    upgradeSubscription,
+    purchasePro,
+    restorePro,
     trackWorkoutCreated,
     trackQuickGeneration,
     applyAiUsageSnapshot,

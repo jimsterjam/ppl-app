@@ -334,12 +334,20 @@ describe('Zusatzgewicht: Variante "weighted" vorschlagen (Fund Jimmy 12.12.)', (
 })
 
 describe('planImportAvailable', () => {
-  it('nur das Admin-Konto; kein Konto, anderes Konto, Gast: nein', () => {
+  it('Admin-Konto: ja; kein Konto, anderes Konto, Gast ohne Pro: nein', () => {
     expect(planImportAvailable({ uid: '6zCFJN4TH3eqm470FiLgGBG337r2' })).toBe(true)
     for (const uid of ['', undefined, 'guest', 'someone-else', ' 6zCFJN4TH3eqm470FiLgGBG337r2']) {
       expect(planImportAvailable({ uid })).toBe(false)
     }
     expect(planImportAvailable()).toBe(false)
+  })
+  it('Pro-Konto: ja; Gegenannahme: Free, Gast und kein Konto bleiben draußen, auch mit isPremium nur für echte Konten', () => {
+    expect(planImportAvailable({ uid: 'u1', isPremium: true })).toBe(true)
+    expect(planImportAvailable({ uid: 'u1', isPremium: false })).toBe(false)
+    expect(planImportAvailable({ uid: 'u1', isPremium: 'yes' })).toBe(false)
+    expect(planImportAvailable({ uid: 'guest', isPremium: true })).toBe(false)
+    expect(planImportAvailable({ uid: '', isPremium: true })).toBe(false)
+    expect(planImportAvailable({ isPremium: true })).toBe(false)
   })
 })
 

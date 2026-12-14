@@ -82,12 +82,26 @@ describe('POST /api/plan-import/parse', () => {
     assert.equal(calls.length, 0)
   })
 
-  test('ADMIN_UIDS leer oder fehlend: niemand hat Zugang (nie offen)', async () => {
+  test('ADMIN_UIDS leer oder fehlend: niemand hat als Admin Zugang (nie offen), Free auch sonst nicht', async () => {
+    const free = async () => 'free'
     for (const env of [{}, { ADMIN_UIDS: '' }, { ADMIN_UIDS: ' , ' }]) {
-      assert.equal(await createPlanImportAccess({ env })('admin1'), false)
+      assert.equal(await createPlanImportAccess({ env, loadPlan: free })('admin1'), false)
     }
-    assert.equal(await createPlanImportAccess({ env: { ADMIN_UIDS: 'a' } })(''), false)
-    assert.equal(await createPlanImportAccess({ env: { ADMIN_UIDS: 'a' } })(undefined), false)
+    assert.equal(await createPlanImportAccess({ env: { ADMIN_UIDS: 'a' }, loadPlan: free })(''), false)
+    assert.equal(await createPlanImportAccess({ env: { ADMIN_UIDS: 'a' }, loadPlan: free })(undefined), false)
+  })
+
+  test('Zugang: Admin ohne Datenbankzugriff, bezahlter Plan ja, Free und abgelaufenes Abo nein, Datenbankfehler nie "offen"', async () => {
+    const env = { NODE_ENV: 'production', ADMIN_UIDS: 'admin1' }
+    const neverCalled = async () => { throw new Error('Profil darf für Admin nicht gelesen werden') }
+    assert.equal(await createPlanImportAccess({ env, loadPlan: neverCalled })('admin1'), true)
+    assert.equal(await createPlanImportAccess({ env, loadPlan: async () => 'pro' })('u1'), true)
+    assert.equal(await createPlanImportAccess({ env, loadPlan: async () => 'free' })('u1'), false)
+    // storedPlanOf liefert für ein abgelaufenes Kauf-Abo 'free' (utils/entitlements.js)
+    const expired = { plan: 'pro', source: 'revenuecat', expiresAt: new Date(Date.now() - 3 * 86400000) }
+    const { storedPlanOf } = await import('../entitlements.js')
+    assert.equal(await createPlanImportAccess({ env, loadPlan: async () => storedPlanOf(expired) })('u1'), false)
+    await assert.rejects(createPlanImportAccess({ env, loadPlan: async () => { throw new Error('db down') } })('u1'))
   })
 
   test('ohne KI-Einwilligung -> 403 AI_CONSENT_REQUIRED, kein KI-Aufruf', async () => {

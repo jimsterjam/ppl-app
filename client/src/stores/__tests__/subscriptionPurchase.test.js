@@ -1,0 +1,105 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+
+const fetchStatus = vi.hoisted(() => vi.fn())
+const purchasesMock = vi.hoisted(() => ({ purchase: vi.fn(), restore: vi.fn(), signOut: vi.fn().mockResolvedValue(undefined), isAvailable: () => true }))
+vi.mock('@/api/subscription', () => ({ fetchSubscriptionStatus: fetchStatus }))
+vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token') }))
+vi.mock('@/utils/purchases', () => ({ purchases: purchasesMock }))
+vi.mock('@/utils/userScopedStorage', () => ({ getActiveUid: () => 'uid-1' }))
+vi.mock('@/config/features', () => ({ PRO_PURCHASE_ENABLED: true }))
+
+import { useSubscriptionStore } from '../subscriptionStore.js'
+
+const FREE = { subscription: { plan: 'free', status: 'active' } }
+const PRO = { subscription: { plan: 'pro', status: 'active', trial: true, billingCycle: 'yearly', expiresAt: '2026-12-30T00:00:00Z' } }
+
+let data
+beforeEach(() => {
+  vi.useFakeTimers()
+  data = new Map()
+  vi.stubGlobal('localStorage', {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k)
+  })
+  setActivePinia(createPinia())
+  fetchStatus.mockReset()
+  purchasesMock.purchase.mockReset()
+  purchasesMock.restore.mockReset()
+})
+afterEach(() => vi.useRealTimers())
+
+describe('Pro kaufen: der Server entscheidet, nicht die App', () => {
+  it('Abbruch im Apple-Fenster: nichts passiert, der Status wird nicht abgefragt', async () => {
+    purchasesMock.purchase.mockResolvedValue('cancelled')
+    const store = useSubscriptionStore()
+    expect(await store.purchasePro({ raw: {} })).toEqual({ status: 'cancelled' })
+    expect(fetchStatus).not.toHaveBeenCalled()
+    expect(store.isPremium).toBe(false)
+  })
+
+  it('bezahlt, Server meldet Pro beim dritten Abruf: aktiv, Plan stammt vom Server (Testphase, Jahr, Ablaufdatum)', async () => {
+    purchasesMock.purchase.mockResolvedValue('purchased')
+    fetchStatus.mockResolvedValueOnce(FREE).mockResolvedValueOnce(FREE).mockResolvedValue(PRO)
+    const store = useSubscriptionStore()
+    const run = store.purchasePro({ raw: {} })
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(await run).toEqual({ status: 'active' })
+    expect(purchasesMock.purchase).toHaveBeenCalledWith('uid-1', { raw: {} })
+    expect(store.isPremium).toBe(true)
+    expect(store.subscription).toMatchObject({ plan: 'pro', trial: true, billingCycle: 'yearly', expiresAt: '2026-12-30T00:00:00Z' })
+  })
+
+  it('Gegenannahme: bezahlt, aber der Server meldet nie Pro -> "pending", und der Plan wird NICHT lokal auf Pro gesetzt', async () => {
+    purchasesMock.purchase.mockResolvedValue('purchased')
+    fetchStatus.mockResolvedValue(FREE)
+    const store = useSubscriptionStore()
+    const run = store.purchasePro({ raw: {} })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(await run).toEqual({ status: 'pending' })
+    expect(store.isPremium).toBe(false)
+    expect(fetchStatus.mock.calls.length).toBe(15)
+  })
+
+  it('Gegenannahme: Kontowechsel während des Wartens -> nie "active" für das neue Konto', async () => {
+    purchasesMock.purchase.mockImplementation(async () => { store.resetForUserChange(); return 'purchased' })
+    fetchStatus.mockResolvedValue(PRO)
+    const store = useSubscriptionStore()
+    const result = await store.purchasePro({ raw: {} })
+    expect(result.status).toBe('pending')
+  })
+
+  it('Fehler beim Kauf werden weitergegeben und ändern nichts', async () => {
+    purchasesMock.purchase.mockRejectedValue(new Error('store down'))
+    const store = useSubscriptionStore()
+    await expect(store.purchasePro({ raw: {} })).rejects.toThrow('store down')
+    expect(store.isPremium).toBe(false)
+  })
+})
+
+describe('Käufe wiederherstellen', () => {
+  it('Pro gefunden: aktiv', async () => {
+    purchasesMock.restore.mockResolvedValue(undefined)
+    fetchStatus.mockResolvedValue(PRO)
+    const store = useSubscriptionStore()
+    expect(await store.restorePro()).toEqual({ status: 'active' })
+    expect(purchasesMock.restore).toHaveBeenCalledWith('uid-1')
+  })
+  it('Gegenannahme: nichts zu holen -> "none", Plan bleibt Free', async () => {
+    purchasesMock.restore.mockResolvedValue(undefined)
+    fetchStatus.mockResolvedValue(FREE)
+    const store = useSubscriptionStore()
+    const run = store.restorePro()
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(await run).toEqual({ status: 'none' })
+    expect(store.isPremium).toBe(false)
+  })
+})
+
+describe('Kontowechsel', () => {
+  it('löst die Kauf-Zuordnung der App (zweites Konto erbt kein Abo)', () => {
+    useSubscriptionStore().resetForUserChange()
+    expect(purchasesMock.signOut).toHaveBeenCalled()
+  })
+})

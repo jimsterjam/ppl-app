@@ -185,6 +185,7 @@ import { getMergedSortedExercises } from '@/utils/exerciseList'
 import { createTrainingPlan, getTrainingPlans } from '@/utils/trainingPlanStorage'
 import { canCreatePlan, PLAN_LIMITS } from '@/utils/trainingPlan'
 import { planImportAvailable } from '@/utils/planImportAccess'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { parsePlanText } from '@/api/planImport'
 import { createCustomExercise } from '@/api/customExercises'
 import {
@@ -198,6 +199,7 @@ const { t, locale } = useI18n()
 const router = useRouter()
 const toast = useToastStore()
 const aiConsent = useAiConsentStore()
+const subscriptionStore = useSubscriptionStore()
 const userId = usePlanUserId()
 const { getIdToken } = useFirebaseAuth()
 const { getTranslatedExerciseName } = useExerciseTranslation()
@@ -251,7 +253,7 @@ watch(userId, (uid, previous) => {
   // Jeder Wechsel (auch über „guest“ beim Abmelden/Anmelden) verwirft die Daten des bisherigen Kontos
   if (previous !== undefined && previous !== uid) resetImportState()
   if (uid === 'guest') return
-  if (!planImportAvailable({ uid })) {
+  if (!planImportAvailable({ uid, isPremium: subscriptionStore.isPremium })) {
     router.replace({ name: 'plans' })
     return
   }

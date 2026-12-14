@@ -45,6 +45,7 @@
     "@capacitor/share": "^7.0.4",
     "@clerk/vue": "^1.14.3",
     "@intlify/unplugin-vue-i18n": "^5.0.0",
+    "@revenuecat/purchases-capacitor": "11.3.3",
     "@southdevs/capacitor-google-auth": "^7.0.0",
     "axios": "^1.12.2",
     "chart.js": "^4.5.1",

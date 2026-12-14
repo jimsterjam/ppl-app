@@ -1,196 +1,232 @@
 <template>
   <Teleport to="body">
-  <div v-if="show" class="upgrade-modal-overlay" @click.self="$emit('close')">
-    <div class="upgrade-modal glass">
-      <div class="modal-header">
-        <h2>{{ $t('upgrade.title') }}</h2>
-        <button class="close-btn" @click="$emit('close')">×</button>
-      </div>
-      
-      <div class="modal-content">
-        <!-- Current Limit Reached -->
-        <div v-if="limitType === 'workouts'" class="limit-notice">
-          <div class="limit-icon">💪</div>
-          <h3>{{ t('upgrade.workoutLimitReached') }}</h3>
-          <p>{{ t('upgrade.workoutLimitMsg', { limit: 3 }) }}</p>
+    <div v-if="show" class="upgrade-modal-overlay" data-testid="upgrade-modal" @click.self="close">
+      <div class="upgrade-modal" role="dialog" aria-modal="true" :aria-label="t('upgrade.title')">
+        <div class="modal-header">
+          <h2>{{ t('upgrade.title') }}</h2>
+          <button type="button" class="close-btn" :aria-label="t('common.close')" @click="close">×</button>
         </div>
-        
-        <div v-if="limitType === 'exercises'" class="limit-notice">
-          <div class="limit-icon">🏋️‍♂️</div>
-          <h3>{{ t('upgrade.exerciseLimitReached') }}</h3>
-          <p>{{ t('upgrade.exerciseLimitMsg', { limit: 6 }) }}</p>
-        </div>
-        
-        <!-- Pricing Plans -->
-        <div class="pricing-plans">
-          <div class="plan-card pro-plan" :class="{ selected: selectedPlan === 'pro' }" @click="selectedPlan = 'pro'">
-            <div class="plan-header">
-              <h3>Pro</h3>
-              <div class="plan-price">
-                <span class="price">€{{ billingCycle === 'yearly' ? '49.99' : '4.99' }}</span>
-                <span class="period">/{{ billingCycle === 'yearly' ? t('upgrade.yearly') : t('upgrade.monthly') }}</span>
-              </div>
-              <div v-if="billingCycle === 'yearly'" class="savings">{{ t('upgrade.save2Months') }}</div>
+
+        <div class="modal-content">
+          <p class="intro">{{ t('upgrade.intro') }}</p>
+          <ul class="benefits">
+            <li v-for="key in benefitKeys" :key="key">{{ t(`upgrade.features.${key}`, { n: WODS.length }) }}</li>
+          </ul>
+
+          <p v-if="!purchasesAvailable" class="notice" data-testid="upgrade-unavailable">{{ t('upgrade.unavailable') }}</p>
+          <p v-else-if="loading" class="notice">{{ t('upgrade.loading') }}</p>
+          <div v-else-if="loadFailed || !offers.length" class="notice" data-testid="upgrade-load-error">
+            <p>{{ t('upgrade.loadError') }}</p>
+            <button type="button" class="link-btn" @click="loadOffers">{{ t('upgrade.retry') }}</button>
+          </div>
+
+          <template v-else>
+            <div class="plans" role="radiogroup">
+              <button
+                v-for="offer in offers"
+                :key="offer.cycle"
+                type="button"
+                role="radio"
+                :aria-checked="selected?.cycle === offer.cycle"
+                class="plan"
+                :class="{ selected: selected?.cycle === offer.cycle }"
+                :data-testid="`upgrade-plan-${offer.cycle}`"
+                @click="selectedCycle = offer.cycle"
+              >
+                <span class="plan-main">
+                  <strong>{{ t(`upgrade.${offer.cycle}`) }}</strong>
+                  <span class="plan-sub">{{ planSubline(offer) }}</span>
+                  <span v-if="saveBadge(offer)" class="badge">{{ saveBadge(offer) }}</span>
+                </span>
+                <span class="plan-price">
+                  <strong>{{ headlinePrice(offer) }}</strong>
+                  <span v-if="offer.cycle === 'yearly'" class="plan-sub">{{ t('upgrade.perMonth') }}</span>
+                </span>
+              </button>
             </div>
-            
-            <div class="plan-features">
-              <div v-for="feature in proFeatures" :key="feature" class="feature">
-                <span class="check">✓</span>
-                <span>{{ t(`upgrade.features.${feature}`) }}</span>
-              </div>
-            </div>
-            
-            <div v-if="selectedPlan === 'pro'" class="most-popular">{{ t('upgrade.mostPopular') }}</div>
-          </div>
-          
-          <div class="plan-card elite-plan" :class="{ selected: selectedPlan === 'elite' }" @click="selectedPlan = 'elite'">
-            <div class="plan-header">
-              <h3>Elite</h3>
-              <div class="plan-price">
-                <span class="price">€{{ billingCycle === 'yearly' ? '99.99' : '9.99' }}</span>
-                <span class="period">/{{ billingCycle === 'yearly' ? t('upgrade.yearly') : t('upgrade.monthly') }}</span>
-              </div>
-              <div v-if="billingCycle === 'yearly'" class="savings">{{ t('upgrade.save2Months') }}</div>
-            </div>
-            
-            <div class="plan-features">
-              <div v-for="feature in eliteFeatures" :key="feature" class="feature">
-                <span class="check">✓</span>
-                <span>{{ t(`upgrade.features.${feature}`) }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        
-        <!-- Billing Cycle Toggle -->
-        <div class="billing-toggle">
-          <label class="toggle-option" :class="{ active: billingCycle === 'monthly' }">
-            <input v-model="billingCycle" type="radio" value="monthly" />
-            <span>{{ t('upgrade.monthly') }}</span>
-          </label>
-          <label class="toggle-option" :class="{ active: billingCycle === 'yearly' }">
-            <input v-model="billingCycle" type="radio" value="yearly" />
-            <span>{{ t('upgrade.yearly') }}</span>
-            <span class="discount">-17%</span>
-          </label>
-        </div>
-        
-        <!-- CTA Buttons -->
-        <div class="modal-actions">
-          <button class="upgrade-btn" :disabled="isProcessing" @click="handleUpgrade">
-            <span v-if="isProcessing">🔄</span>
-            <span v-else>💳</span>
-            {{ isProcessing ? t('upgrade.processing') : t('upgrade.upgradeNow') }}
-          </button>
-          
-          <button class="continue-free-btn" @click="$emit('continue-free')">
-            {{ t('upgrade.continueFree') }}
-          </button>
-        </div>
-        
-        <!-- Trust Signals -->
-        <div class="trust-signals">
-          <div class="signal">
-            <span class="icon">🔒</span>
-            <span>{{ t('upgrade.securePayment') }}</span>
-          </div>
-          <div class="signal">
-            <span class="icon">↩️</span>
-            <span>{{ t('upgrade.cancelAnytime') }}</span>
-          </div>
-          <div class="signal">
-            <span class="icon">📱</span>
-            <span>{{ t('upgrade.allDevices') }}</span>
-          </div>
+
+            <button type="button" class="cta" :disabled="busy" data-testid="upgrade-cta" @click="buy">
+              {{ ctaLabel }}
+            </button>
+            <p class="legal" data-testid="upgrade-legal">{{ legalText }}</p>
+          </template>
+
+          <p class="links">
+            <button v-if="purchasesAvailable" type="button" class="link-btn" :disabled="busy" data-testid="upgrade-restore" @click="restore">{{ t('upgrade.restore') }}</button>
+            <a class="link-btn" :href="TERMS_OF_USE_URL" target="_blank" rel="noopener">{{ t('upgrade.terms') }}</a>
+            <button type="button" class="link-btn" @click="openPrivacy">{{ t('upgrade.privacy') }}</button>
+          </p>
         </div>
       </div>
     </div>
-  </div>
   </Teleport>
 </template>
 
 <script setup>
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useToastStore } from '@/stores/toastStore'
 import { logger } from '@/utils/logger'
 import { useScrollLock } from '@/composables/useScrollLock'
+import { purchases } from '@/utils/purchases'
+import { getActiveUid } from '@/utils/userScopedStorage'
+import { TERMS_OF_USE_URL } from '@/config/purchases'
+import { WODS } from '@/data/wods'
 
 const props = defineProps({
   show: Boolean,
-  limitType: String // 'workouts', 'exercises', 'general'
+  // Nur noch aus Kompatibilität mit den Aufrufern: Es gibt keine Workout-/Übungs-Limits mehr.
+  limitType: { type: String, default: 'general' }
 })
-
-const { lock: lockBodyScroll, unlock: unlockBodyScroll } = useScrollLock()
-watch(() => props.show, (open) => (open ? lockBodyScroll() : unlockBodyScroll()))
-onBeforeUnmount(unlockBodyScroll)
-
 const emit = defineEmits(['close', 'continue-free', 'upgraded'])
 
-const { t } = useI18n()
+const { lock: lockBodyScroll, unlock: unlockBodyScroll } = useScrollLock()
+onBeforeUnmount(unlockBodyScroll)
+
+const { t, locale } = useI18n()
+const router = useRouter()
 const subscriptionStore = useSubscriptionStore()
 const toast = useToastStore()
 
-const selectedPlan = ref('pro')
-const billingCycle = ref('yearly')
-const isProcessing = ref(false)
+const benefitKeys = ['wods', 'planImport', 'report', 'ai']
+const purchasesAvailable = purchases.isAvailable()
+const loading = ref(false)
+const loadFailed = ref(false)
+const packages = ref({ monthly: null, yearly: null })
+const selectedCycle = ref('yearly')
+const busy = ref(false)
+const busyKind = ref('')
 
-const proFeatures = [
-  'unlimitedWorkouts',
-  'aiCoach',
-  'advancedStats',
-  'workoutSharing',
-  'customTemplates',
-  'up50Friends'
-]
+// Jährlich zuerst und vorgewählt (Mockup 11.12.), Monatlich darunter.
+const offers = computed(() => [packages.value.yearly, packages.value.monthly].filter(Boolean))
+const selected = computed(() => offers.value.find((offer) => offer.cycle === selectedCycle.value) || offers.value[0] || null)
 
-const eliteFeatures = [
-  'everythingPro',
-  'unlimitedFriends',
-  'personalCoaching',
-  'prioritySupport',
-  'earlyAccess',
-  'exportData'
-]
-
-const handleUpgrade = async () => {
-  logger.debug('🧪 UpgradeModal: Starting upgrade process...')
-  isProcessing.value = true
-  
+function periodLabel(offer) {
+  return t(offer.cycle === 'yearly' ? 'upgrade.periodYear' : 'upgrade.periodMonth')
+}
+function formatPerMonth(offer) {
+  const value = offer.price / 12
   try {
-    logger.debug('🧪 UpgradeModal: Calling upgradeSubscription...')
-    const result = await subscriptionStore.upgradeSubscription(selectedPlan.value, {
-      cycle: billingCycle.value
-    })
-    
-    logger.debug('🧪 UpgradeModal: Upgrade result:', result)
-    
-    // Processing beenden BEVOR Toast und Events
-    isProcessing.value = false
-    
-    // Toast Message
-    if (result && result.demo) {
-      toast.success(`🧪 Demo: ${t('upgrade.upgradeSuccess')}`)
-    } else {
-      toast.success(t('upgrade.upgradeSuccess'))
-    }
-    
-    logger.debug('🧪 UpgradeModal: Emitting upgraded event...')
-    // Events emittieren
-    emit('upgraded')
-    
-    // Kleiner Delay damit der User den Success sieht
-    setTimeout(() => {
-      logger.debug('🧪 UpgradeModal: Closing modal...')
-      emit('close')
-    }, 500)
-    
-  } catch (error) {
-    logger.error('🧪 UpgradeModal: Upgrade error:', error)
-    isProcessing.value = false
-    toast.error(t('upgrade.upgradeError'))
+    return new Intl.NumberFormat(locale.value, { style: 'currency', currency: offer.currencyCode || 'EUR' }).format(value)
+  } catch {
+    return offer.priceString
   }
+}
+// Großer Preis: beim Jahresabo der Monatspreis (nur zum Vergleich), sonst der echte Preis. Der echte Preis steht immer in der Unterzeile.
+function headlinePrice(offer) {
+  return offer.cycle === 'yearly' ? formatPerMonth(offer) : offer.priceString
+}
+function planSubline(offer) {
+  const params = { price: offer.priceString, period: periodLabel(offer), days: offer.trialDays }
+  return offer.trialDays ? t('upgrade.trialThen', params) : t('upgrade.priceOnly', params)
+}
+function saveBadge(offer) {
+  const monthly = packages.value.monthly
+  if (offer.cycle !== 'yearly' || !monthly?.price) return ''
+  const percent = Math.round((1 - offer.price / (monthly.price * 12)) * 100)
+  return percent > 0 ? t('upgrade.save', { percent }) : ''
+}
+
+const ctaLabel = computed(() => {
+  if (busyKind.value === 'activating') return t('upgrade.activating')
+  if (busy.value) return t('upgrade.processing')
+  return selected.value?.trialDays ? t('upgrade.ctaTrial', { days: selected.value.trialDays }) : t('upgrade.ctaBuy')
+})
+const legalText = computed(() => {
+  const offer = selected.value
+  if (!offer) return ''
+  const params = { price: offer.priceString, period: periodLabel(offer) }
+  if (!offer.trialDays) return t('upgrade.legalNoTrial', params)
+  const end = new Date(Date.now() + offer.trialDays * 24 * 60 * 60 * 1000)
+  return t('upgrade.legalTrial', { ...params, date: end.toLocaleDateString(locale.value, { day: 'numeric', month: 'long' }) })
+})
+
+let loadEpoch = 0
+async function loadOffers() {
+  const epoch = ++loadEpoch
+  loading.value = true
+  loadFailed.value = false
+  try {
+    const result = await purchases.loadPackages(getActiveUid())
+    if (epoch !== loadEpoch) return
+    packages.value = result
+  } catch (error) {
+    if (epoch !== loadEpoch) return
+    logger.warn('[UpgradeModal] Preise konnten nicht geladen werden', error?.message)
+    loadFailed.value = true
+  } finally {
+    if (epoch === loadEpoch) loading.value = false
+  }
+}
+
+watch(() => props.show, (open) => {
+  if (open) {
+    lockBodyScroll()
+    if (purchasesAvailable) loadOffers()
+  } else {
+    unlockBodyScroll()
+  }
+}, { immediate: true })
+
+function close() {
+  // Während Apple den Kauf verarbeitet, bleibt das Fenster offen (sonst sieht man das Ergebnis nicht).
+  if (busy.value) return
+  emit('close')
+}
+
+async function finish(status, doneKey) {
+  if (status === 'active') {
+    toast.success(t(doneKey))
+    emit('upgraded')
+    emit('close')
+  } else if (status === 'pending') {
+    toast.info(t('upgrade.pending'))
+    emit('upgraded')
+    emit('close')
+  }
+}
+
+async function buy() {
+  if (busy.value || !selected.value) return
+  busy.value = true
+  busyKind.value = 'purchasing'
+  try {
+    // Sobald Apple bezahlt hat, wartet die App auf die Freischaltung durch den Server.
+    const started = subscriptionStore.purchasePro(selected.value)
+    const timer = setTimeout(() => { busyKind.value = 'activating' }, 4000)
+    let result
+    try { result = await started } finally { clearTimeout(timer) }
+    await finish(result.status, 'upgrade.success')
+  } catch (error) {
+    logger.error('[UpgradeModal] Kauf fehlgeschlagen', error?.message)
+    toast.error(t('upgrade.purchaseError'))
+  } finally {
+    busy.value = false
+    busyKind.value = ''
+  }
+}
+
+async function restore() {
+  if (busy.value) return
+  busy.value = true
+  try {
+    const result = await subscriptionStore.restorePro()
+    if (result.status === 'active') await finish('active', 'upgrade.restoreDone')
+    else toast.info(t('upgrade.restoreNone'))
+  } catch (error) {
+    logger.error('[UpgradeModal] Wiederherstellen fehlgeschlagen', error?.message)
+    toast.error(t('upgrade.restoreError'))
+  } finally {
+    busy.value = false
+  }
+}
+
+function openPrivacy() {
+  if (busy.value) return
+  emit('close')
+  router.push('/privacy')
 }
 </script>
 
@@ -262,272 +298,20 @@ const handleUpgrade = async () => {
   padding: 24px;
 }
 
-.limit-notice {
-  text-align: center;
-  margin-bottom: 32px;
-  padding: 24px;
-  background: color-mix(in srgb, var(--accent-color) 10%, transparent);
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--accent-color) 20%, transparent);
-}
-
-.limit-icon {
-  font-size: 3rem;
-  margin-bottom: 16px;
-}
-
-.limit-notice h3 {
-  margin: 0 0 8px;
-  color: var(--fg);
-  font-size: 1.25rem;
-  font-weight: 600;
-}
-
-.limit-notice p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.95rem;
-}
-
-.pricing-plans {
-  display: grid;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.plan-card {
-  border: 2px solid var(--card-border);
-  border-radius: 16px;
-  padding: 20px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
-  /* War color-mix(...) mit var(--bg-secondary) (existiert nicht -> ungültig, kein Hintergrund
-     kam an) und "color: #fff 82%;" (ungültige CSS-Syntax, wurde komplett ignoriert - Text
-     hatte dadurch gar keine explizite Farbe und hing vom Elternelement ab). */
-  background: var(--surface);
-  color: var(--fg);
-}
-
-.plan-card:hover {
-  border-color: var(--accent-color);
-  transform: translateY(-2px);
-}
-
-.plan-card.selected {
-  border-color: var(--accent-color);
-  background: color-mix(in srgb, var(--accent-color) 18%, #fff 82%);
-  color: #222;
-}
-
-.plan-header {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.plan-header h3 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #222;
-}
-
-.plan-price {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.price {
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--accent-color);
-}
-
-.period {
-  color: #555;
-  font-size: 0.9rem;
-}
-
-.savings {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #fff;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  display: inline-block;
-  box-shadow: 0 1px 4px rgba(102,126,234,0.12);
-}
-
-.plan-features {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.feature {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.9rem;
-}
-
-.check {
-  color: #22c55e;
-  font-weight: bold;
-  font-size: 1rem;
-}
-
-.most-popular {
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  padding: 6px 16px;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.billing-toggle {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 32px;
-  background: color-mix(in srgb, var(--surface-strong) 50%, transparent);
-  border-radius: 12px;
-  padding: 4px;
-}
-
-.toggle-option {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.2s;
-  position: relative;
-}
-
-.toggle-option input {
-  display: none;
-}
-
-.toggle-option.active {
-  background: var(--accent-color);
-  color: var(--accent-color-contrast);
-  box-shadow: 0 2px 8px rgba(102,126,234,0.08);
-}
-
-.discount {
-  background: #22c55e;
-  color: white;
-  padding: 2px 6px;
-  border-radius: 6px;
-  font-size: 0.7rem;
-  font-weight: 600;
-}
-
-.modal-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
-}
-
-.upgrade-btn {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  padding: 16px 24px;
-  border-radius: 12px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.upgrade-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
-}
-
-.upgrade-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.continue-free-btn {
-  background: #fff;
-  border: 1px solid var(--accent-color);
-  color: #222;
-  padding: 12px 24px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.continue-free-btn:hover {
-  border-color: var(--accent-color);
-  color: #111;
-  background: color-mix(in srgb, var(--accent-color) 8%, #fff 92%);
-}
-
-.trust-signals {
-  display: flex;
-  justify-content: space-around;
-  padding-top: 24px;
-  border-top: 1px solid var(--card-border);
-}
-
-.signal {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
-  flex: 1;
-}
-
-.signal .icon {
-  font-size: 1.2rem;
-}
-
-.signal span:last-child {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-@media (max-width: 640px) {
-  .upgrade-modal {
-    margin: 0;
-    border-radius: 24px 24px 0 0;
-    max-height: 85vh;
-  }
-  
-  .pricing-plans {
-    grid-template-columns: 1fr;
-  }
-  
-  .trust-signals {
-    flex-direction: column;
-    gap: 16px;
-  }
-  
-  .signal {
-    flex-direction: row;
-    justify-content: center;
-  }
-}
+.intro { margin: 0 0 10px; color: var(--muted); font-size: 0.95rem; }
+.benefits { list-style: none; margin: 0 0 16px; padding: 12px 14px; display: grid; gap: 8px; border-radius: 14px; background: var(--card-soft, var(--surface)); border: 1px solid var(--card-border); font-size: 0.9rem; }
+.benefits li::before { content: '✓ '; color: var(--accent); font-weight: 700; }
+.notice { margin: 0 0 14px; color: var(--muted); font-size: 0.9rem; }
+.plans { display: grid; gap: 10px; margin-bottom: 14px; }
+.plan { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 56px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--card-border); background: var(--card-soft, var(--surface)); color: var(--fg); font: inherit; cursor: pointer; }
+.plan.selected { border-color: var(--accent); }
+.plan-main, .plan-price { display: grid; gap: 3px; }
+.plan-price { text-align: right; font-size: 1.15rem; }
+.plan-sub { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
+.badge { justify-self: start; background: var(--accent); color: #111; border-radius: 8px; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; }
+.cta { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: #111; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.cta:disabled { opacity: 0.6; cursor: default; }
+.legal { margin: 10px 0 0; color: var(--muted); font-size: 0.72rem; line-height: 1.45; text-align: center; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 14px 0 0; }
+.link-btn { background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--muted); font: inherit; font-size: 0.78rem; text-decoration: underline; cursor: pointer; display: inline-flex; align-items: center; }
 </style>

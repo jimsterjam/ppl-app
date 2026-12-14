@@ -67,12 +67,14 @@ import HeaderBar from '@/components/HeaderBar.vue'
 import { PLAN_TEMPLATES, PLAN_TEMPLATE_IDS } from '@/utils/planTemplates'
 import { usePlanUserId } from '@/composables/usePlanUserId'
 import { planImportAvailable } from '@/utils/planImportAccess'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const planUserId = usePlanUserId()
-const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
+const subscriptionStore = useSubscriptionStore()
+const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value, isPremium: subscriptionStore.isPremium }))
 
 const templates = PLAN_TEMPLATE_IDS.map((id) => PLAN_TEMPLATES[id])
 

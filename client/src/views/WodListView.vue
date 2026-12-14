@@ -50,6 +50,7 @@
       modal-class="wod-pro-modal"
       @confirm="goPro"
     />
+    <UpgradeModal v-if="PRO_PURCHASE_ENABLED" :show="showUpgrade" @close="showUpgrade = false" @upgraded="showUpgrade = false" />
   </div>
 </template>
 
@@ -61,6 +62,7 @@ import { ChevronRight, Lock } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { PRO_PURCHASE_ENABLED } from '@/config/features'
+import UpgradeModal from '@/components/UpgradeModal.vue'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { FREE_WODS, WODS, isFreeWod } from '@/data/wods'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
@@ -96,9 +98,10 @@ function metaOf(wod) {
   const gear = wod.equipment.includes('none') ? ` · ${t('wod.list.noEquipment')}` : ''
   return `${t(`wod.formats.${wod.format}.name`)} · ${size}${gear}`
 }
-// Nur erreichbar, wenn Pro kaufbar ist (sonst ist der Knopf ausgegraut)
+// Nur erreichbar, wenn Pro kaufbar ist (sonst ist der Knopf ausgegraut): öffnet die Kaufseite
+const showUpgrade = ref(false)
 function goPro() {
-  if (PRO_PURCHASE_ENABLED) router.push({ name: 'settings' })
+  if (PRO_PURCHASE_ENABLED) showUpgrade.value = true
 }
 </script>
 

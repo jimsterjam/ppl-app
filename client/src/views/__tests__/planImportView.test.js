@@ -35,6 +35,7 @@ vi.mock('@/utils/exerciseList', () => ({
     { _id: 'ex_3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' }
   ]
 }))
+vi.mock('@/stores/subscriptionStore', () => ({ useSubscriptionStore: () => ({ isPremium: false }) }))
 vi.mock('@/stores/aiConsentStore', () => ({ useAiConsentStore: () => ({ request: async () => true, noteServerRefusal: vi.fn() }) }))
 
 import PlanImportView from '../PlanImportView.vue'
