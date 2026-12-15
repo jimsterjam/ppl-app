@@ -165,6 +165,11 @@ export function createPlanImportRouter(overrides = {}) {
       }
 
       const result = normalizeImportResult(parsed, { mode });
+      if (mode === 'workout') {
+        // Prüfhilfe (keine Nutzertexte): kam der Modus an, und lieferte die KI Wiederholungen?
+        const list = Array.isArray(parsed?.days?.[0]?.exercises) ? parsed.days[0].exercises : [];
+        logger.info('[plan-import] Modus workout', { requestId, exercises: list.length, withReps: list.filter((e) => Number.isInteger(e?.reps)).length });
+      }
       if (!result.ok) {
         await giveBack();
         return res.status(422).json({ error: 'No training plan found in text', code: result.code });
