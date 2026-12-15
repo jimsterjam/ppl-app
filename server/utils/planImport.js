@@ -59,9 +59,10 @@ Schema exakt:
 
 const WORKOUT_PROMPT = SYSTEM_PROMPT
   .replace('Du wandelst den Text eines Krafttrainingsplans', 'Du wandelst den Text eines einzelnen Krafttrainings-Workouts')
-  .replace(/- Mehrere Wochen[^\n]*\n/, '- Der Text ist ein einzelnes Workout: nur den ERSTEN Trainingstag übernehmen. Enthält der Text mehrere Tage oder Wochen, trotzdem nur die Übungen des ersten Tages ausgeben. Blöcke, Abschnitte und Supersets (A/B, Warm-up/Hauptteil) gehören zu EINEM Tag.\n')
+  .replace(/- Mehrere Wochen[^\n]*\n/, '- Der Text ist ein einzelnes Workout: nur den ERSTEN Trainingstag übernehmen. Enthält der Text mehrere Tage oder Wochen, trotzdem nur die Übungen des ersten Tages ausgeben. Blöcke, Abschnitte und Supersets (A/B, Warm-up/Hauptteil) gehören zu EINEM Tag. Hatte der Text mehrere echte Trainingstage (z. B. Push/Pull/Legs), setze zusätzlich "moreDays": true.\n')
   .replace('- Wiederholungen, Pausen und Tempo nicht ausgeben.', '- "reps" = Wiederholungen je Satz als ganze Zahl ("5x3" = 3, "4x4" = 4, "3x8-10" = 8: bei einem Bereich die untere Zahl, "12 reps" = 12). Steht keine Wiederholungszahl da: "reps": null. Pausen und Tempo nicht ausgeben.')
-  .replace('"sets":3,"weightKg":null', '"sets":3,"reps":null,"weightKg":null');
+  .replace('"sets":3,"weightKg":null', '"sets":3,"reps":null,"weightKg":null')
+  .replace('"weightsInPercent":false,"planName"', '"weightsInPercent":false,"moreDays":false,"planName"');
 
 /** Nachrichten für die KI (Text eingekapselt, siehe CLAUDE.md "Bevor Text an die KI geht"). */
 export function buildImportMessages(text, language = 'de', mode = 'plan') {
@@ -91,7 +92,8 @@ function cleanSets(value) {
 }
 
 function cleanReps(value) {
-  const reps = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+  // Nur ganze Zahlen: "1.5" ist ungültig, nicht 1 (Copilot-Fund 15.12.)
+  const reps = typeof value === 'string' && /^\s*\d{1,3}\s*$/.test(value) ? Number.parseInt(value, 10) : value;
   return Number.isInteger(reps) && reps >= 1 && reps <= 100 ? reps : null;
 }
 
@@ -134,7 +136,7 @@ export function normalizeImportResult(parsed, { mode = 'plan' } = {}) {
   }
   if (!usable.length) return { ok: false, code: 'NO_PLAN_FOUND' };
   // Workout aus Text: nur der erste Tag; der Client weist darauf hin, wenn der Text mehr enthielt.
-  const moreDays = withReps && usable.length > 1;
+  const moreDays = withReps && (usable.length > 1 || parsed.moreDays === true);
   if (withReps) usable.length = 1;
 
   const cut = { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] };

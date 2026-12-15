@@ -465,7 +465,7 @@ async function startNow() {
     if (!prepared) return
     const type = workoutType.value
     // Wie ein Favorit ohne Speichern: Übungen an den Builder übergeben und automatisch starten. Das Ziel steht fest (Absprache 15.12.)
-    if (!saveWorkoutBuilderPrefill({ workoutName: planName.value, type, notes: '', exercises: prepared.exercises })) {
+    if (!saveWorkoutBuilderPrefill({ uid: prepared.uid, workoutName: planName.value, type, notes: '', exercises: prepared.exercises })) {
       errorText.value = t('workoutImport.errorStart')
       return
     }

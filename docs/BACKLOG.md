@@ -165,9 +165,9 @@ Review-Runde die Funde hier eintragen. Ein Thema, das zum dritten Mal auftaucht,
 | Thema | Auswertung bis #240 | seit 09.12. |
 |---|---|---|
 | Zustände und Randfälle der Oberfläche | 9 | 0 |
-| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 8 (#241, #248: userId fehlte an eigener Übung, UID-Prüfung nur beim Mounten; #249 Selbst-Review: langsame Antwort nach Kontowechsel, Reset über „guest“, `usePlanUserId` nicht reaktiv, Dashboard ohne UID-Watch) |
+| Konto und Lebenszyklus (Laden, Wechsel, Kaltstart) | 6 | 8 (#241, #248: userId fehlte an eigener Übung, UID-Prüfung nur beim Mounten; #258 Copilot: Builder-Übergabe ohne UID; #249 Selbst-Review: langsame Antwort nach Kontowechsel, Reset über „guest“, `usePlanUserId` nicht reaktiv, Dashboard ohne UID-Watch) |
 | Asynchrone Reihenfolge | 5 | 0 |
-| Randwerte, Rundung, Null | 4 | 4 (#248: Duplikate je Tag, KI-Antwort ohne Typprüfung, max_tokens/Timeout-Budget; #249 Copilot: Timeout-Obergrenze, Rückgabe des Kontingents ohne Wiederholung) |
+| Randwerte, Rundung, Null | 4 | 4 (#248: Duplikate je Tag, KI-Antwort ohne Typprüfung, max_tokens/Timeout-Budget; #249 Copilot: Timeout-Obergrenze, Rückgabe des Kontingents ohne Wiederholung; #258 Selbst-Review und Copilot: Dezimalzahl als Wdh., repsTime verlor Wdh., Duplikate im Fokus, moreDays nur bei zwei gelieferten Tagen) |
 | Zusage im PR-Text nicht ganz eingehalten | 4 | 0 |
 | Grenzen und Limits | 4 | 0 |
 | Tests ohne Aussage | 3 | 0 |

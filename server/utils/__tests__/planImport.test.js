@@ -186,9 +186,16 @@ describe('Modus "workout" (Workout aus Text, Absprache Jimmy 15.12.)', () => {
     assert.equal(result.plan.days[0].exercises.some((e) => 'reps' in e), false)
   })
 
+  test('moreDays kommt auch, wenn die KI nur einen Tag liefert, aber das Quell-Flag setzt', () => {
+    const one = { planFound: true, moreDays: true, days: [{ exercises: [{ name: 'Bench Press', sets: 3, reps: 5 }] }] }
+    assert.equal(normalizeImportResult(one, { mode: 'workout' }).plan.moreDays, true)
+    assert.equal(normalizeImportResult({ ...one, moreDays: false }, { mode: 'workout' }).plan.moreDays, false)
+    assert.match(buildImportMessages('x', 'de', 'workout')[0].content, /"moreDays":false/)
+  })
+
   test('Gegenfall: Wiederholungen aus dem Text werden begrenzt (Bruchzahl, negativ, riesig, Objekt)', () => {
     const odd = { planFound: true, days: [{ exercises: ['1.5', -3, 5000, {}, [], null].map((reps, i) => ({ name: `Ex ${i}`, reps })) }] }
     const reps = normalizeImportResult(odd, { mode: 'workout' }).plan.days[0].exercises.map((e) => e.reps)
-    assert.deepEqual(reps, [1, null, null, null, null, null])
+    assert.deepEqual(reps, [null, null, null, null, null, null])
   })
 })

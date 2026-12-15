@@ -405,6 +405,22 @@ describe('Workout aus Text: Wiederholungen, Fokus, Übungen (Absprache Jimmy 15.
     expect(ex.setDetails.every((set) => set.reps === 3 && set.weight === 80)).toBe(true)
   })
 
+  it('Übungen: bei repsTime-Übungen kommen die Wiederholungen in jeden Satz, bei reiner Zeit nicht', () => {
+    const mk = (measureMode) => {
+      const p = withReps([[3, 12]])
+      p.days[0].exercises[0] = { ...p.days[0].exercises[0], name: 'Y', entry: { _id: 'ex_y', name: 'Y', measureMode }, weightKg: null }
+      return previewToWorkoutExercises(p, { goal: 'hypertrophy' })[0]
+    }
+    expect(mk('repsTime').setDetails.map((set) => set.reps)).toEqual([12, 12, 12])
+    expect(mk('time').setDetails.every((set) => set.reps !== 12)).toBe(true)
+  })
+
+  it('Eingabe: Dezimalwerte bei Wiederholungen sind ungültig (leer), nicht abgerundet', () => {
+    const p = withReps([[3, 8]])
+    expect(setExerciseNumbers(p, 0, 0, { reps: '1.5' }).days[0].exercises[0].reps).toBeNull()
+    expect(setExerciseNumbers(p, 0, 0, { reps: '6' }).days[0].exercises[0].reps).toBe(6)
+  })
+
   it('Übungen: ohne Wiederholungen im Text gilt der Standard des Fokus (Kraft 5, Muskelaufbau 10)', () => {
     const p = withReps([[3, null]])
     p.days[0].exercises[0] = { ...p.days[0].exercises[0], name: 'Bench Press Barbell', entry: CATALOG[0], weightKg: null }

@@ -391,7 +391,7 @@ export function detectWorkoutFocus(preview) {
 /** Sätze und Wiederholungen einer Zeile ändern (neue Vorschau). Sätze 1 bis Planmaximum, Wiederholungen 1-100 oder leer. */
 export function setExerciseNumbers(preview, dayIndex, exIndex, { sets, reps } = {}) {
   const clampInt = (value, min, max) => {
-    const n = Number.parseInt(value, 10)
+    const n = typeof value === 'number' ? value : /^\s*\d{1,3}\s*$/.test(String(value)) ? Number(value) : NaN
     return Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : null
   }
   return {
@@ -433,7 +433,7 @@ export function previewToWorkoutExercises(preview, { createdIds = new Map(), goa
       : { _id: id, name: ex.name.trim(), name_en: ex.name.trim(), muscleGroup: ex.muscleGroup || '', ...measureModeField(ex.timed ? 'time' : 'weight') }
     const sets = Math.max(1, Math.min(PLAN_LIMITS.maxSets, Number(ex.sets) || 3))
     const built = buildTemplateExercise(base, sets, ex.weightKg)
-    const repsMode = sanitizeMeasureMode(base.measureMode) === 'weight'
+    const repsMode = sanitizeMeasureMode(base.measureMode) !== 'time'
     if (repsMode) {
       const reps = Number.isInteger(ex.reps) && ex.reps >= 1 ? ex.reps : fallbackReps
       built.reps = reps
