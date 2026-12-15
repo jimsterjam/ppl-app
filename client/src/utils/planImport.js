@@ -375,9 +375,10 @@ const DEFAULT_REPS = { strength: 5, hypertrophy: 10 }
 export function detectWorkoutFocus(preview) {
   let strength = 0
   let total = 0
-  for (const day of (preview?.days || []).slice(0, 1)) {
-    for (const ex of day.exercises) {
-      if (ex.choice === 'skip' || ex.timed || !Number.isInteger(ex.reps) || ex.reps < 1) continue
+  const duplicates = findDuplicateRows(preview)
+  for (const [dIndex, day] of (preview?.days || []).slice(0, 1).entries()) {
+    for (const [eIndex, ex] of day.exercises.entries()) {
+      if (duplicates.has(`${dIndex}-${eIndex}`) || ex.choice === 'skip' || ex.timed || !Number.isInteger(ex.reps) || ex.reps < 1) continue
       const sets = Math.max(1, Math.min(PLAN_LIMITS.maxSets, Number(ex.sets) || 3))
       total += sets
       if (ex.reps <= STRENGTH_MAX_REPS) strength += sets

@@ -59,9 +59,9 @@ Schema exakt:
 
 const WORKOUT_PROMPT = SYSTEM_PROMPT
   .replace('Du wandelst den Text eines Krafttrainingsplans', 'Du wandelst den Text eines einzelnen Krafttrainings-Workouts')
-  .replace(/- Mehrere Wochen[^\n]*\n/, '- Der Text ist ein einzelnes Workout: nur den ERSTEN Trainingstag übernehmen. Enthält der Text mehrere Tage oder Wochen, trotzdem nur die Übungen des ersten Tages ausgeben.\n')
+  .replace(/- Mehrere Wochen[^\n]*\n/, '- Der Text ist ein einzelnes Workout: nur den ERSTEN Trainingstag übernehmen. Enthält der Text mehrere Tage oder Wochen, trotzdem nur die Übungen des ersten Tages ausgeben. Blöcke, Abschnitte und Supersets (A/B, Warm-up/Hauptteil) gehören zu EINEM Tag.\n')
   .replace('- Wiederholungen, Pausen und Tempo nicht ausgeben.', '- "reps" = Wiederholungen je Satz als ganze Zahl ("5x3" = 3, "4x4" = 4, "3x8-10" = 8: bei einem Bereich die untere Zahl, "12 reps" = 12). Steht keine Wiederholungszahl da: "reps": null. Pausen und Tempo nicht ausgeben.')
-  .replace('"sets":3,"weightKg":null', '"sets":3,"reps":10,"weightKg":null');
+  .replace('"sets":3,"weightKg":null', '"sets":3,"reps":null,"weightKg":null');
 
 /** Nachrichten für die KI (Text eingekapselt, siehe CLAUDE.md "Bevor Text an die KI geht"). */
 export function buildImportMessages(text, language = 'de', mode = 'plan') {

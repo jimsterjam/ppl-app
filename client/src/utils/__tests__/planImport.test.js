@@ -343,7 +343,12 @@ describe('Workout aus Text: Wiederholungen, Fokus, Übungen (Absprache Jimmy 15.
     ] }]
   }, CATALOG)
   const withReps = (rows) => ({
-    days: [{ exercises: rows.map(([sets, reps, extra = {}]) => ({ name: 'X', sets, reps, choice: 'catalog', timed: false, ...extra })) }]
+    days: [{ exercises: rows.map(([sets, reps, extra = {}], i) => ({ name: `X${i}`, sets, reps, choice: 'catalog', timed: false, ...extra })) }]
+  })
+
+  it('Fokus: eine doppelte Zeile derselben Übung zählt nicht mit (sie wird nicht übernommen)', () => {
+    const rows = withReps([[3, 8, { name: 'Curl' }], [5, 5, { name: 'curl' }]])
+    expect(detectWorkoutFocus(rows)).toBe('hypertrophy')
   })
 
   it('Fokus: Jims Beispiel (5x3, 4x4, 2x8) ist Kraft, weil 9 von 11 Sätzen bei höchstens 6 Wiederholungen liegen', () => {

@@ -38,7 +38,7 @@
         <p v-else class="muted">{{ t('planImport.previewDays', { count: stats.days }, stats.days) }} · {{ t('planImport.previewExercises', { count: stats.exercises }, stats.exercises) }}</p>
         <div v-if="isWorkout && preview.moreDays" class="note note--info" role="note" data-testid="workout-more-days">{{ t('workoutImport.moreDays') }}</div>
 
-        <div v-if="preview.weeksDetected" class="note note--info" role="note">
+        <div v-if="!isWorkout && preview.weeksDetected" class="note note--info" role="note">
           <strong>{{ t('planImport.weeksTitle') }}</strong> {{ t('planImport.weeksText') }}
         </div>
         <div v-if="preview.weightsInPercent" class="note note--warn" role="note">{{ t('planImport.percentText') }}</div>
@@ -465,8 +465,11 @@ async function startNow() {
     if (!prepared) return
     const type = workoutType.value
     // Wie ein Favorit ohne Speichern: Übungen an den Builder übergeben und automatisch starten. Das Ziel steht fest (Absprache 15.12.)
-    saveWorkoutBuilderPrefill({ workoutName: planName.value, type, notes: '', exercises: prepared.exercises })
-    router.push(buildWorkoutBuilderRoute(type, { quick: true, favoriteStart: true, goal: goalChoice.value }))
+    if (!saveWorkoutBuilderPrefill({ workoutName: planName.value, type, notes: '', exercises: prepared.exercises })) {
+      errorText.value = t('workoutImport.errorStart')
+      return
+    }
+    await router.push(buildWorkoutBuilderRoute(type, { quick: true, favoriteStart: true, goal: goalChoice.value }))
   } catch {
     errorText.value = t('workoutImport.errorStart')
   } finally {
