@@ -125,7 +125,9 @@ function setEquipment(equip) {
 function consumeQuickPrefill() {
 	const routeState = readWorkoutBuilderRouteState(route.query)
 	if (!routeState.quick) return
-	const parsed = consumeWorkoutBuilderPrefill()
+	let parsed = consumeWorkoutBuilderPrefill()
+	// Übergabe gehört zum Konto, das sie angelegt hat; bei anderem Konto verwerfen (Copilot-Fund 15.12.)
+	if (parsed?.uid && String(parsed.uid) !== favoritesUserId()) parsed = null
 	prefillOrigin.value = parsed?.origin === 'generated' ? 'generated' : null
 	const favoriteId = String(parsed?.favoriteId || '').trim()
 	if (parsed?.favoriteSource && favoriteId) {

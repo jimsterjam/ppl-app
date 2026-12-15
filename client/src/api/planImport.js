@@ -10,12 +10,13 @@ const api = createResourceApi('plan-import', { timeout: 90000 })
 
 const OK_STATUS = (status) => (status >= 200 && status < 300) || [400, 401, 403, 422, 429, 502, 503].includes(status)
 
-export async function parsePlanText(text, language, token) {
+// mode: 'plan' (Standard) oder 'workout' (Workout aus Text: ein Tag, mit Wiederholungen)
+export async function parsePlanText(text, language, token, mode = 'plan') {
   try {
     const res = await api.request({
       url: '/parse',
       method: 'post',
-      data: { text, language },
+      data: { text, language, ...(mode === 'workout' ? { mode: 'workout' } : {}) },
       params: { consentVersion: AI_CONSENT_TEXT_VERSION },
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       validateStatus: OK_STATUS
