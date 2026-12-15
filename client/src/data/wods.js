@@ -153,7 +153,7 @@ export const WODS = Object.freeze([
     movements: [m('1700', 'dumbbell push press', { reps: 10 }), m('0431', 'dumbbell step-up', { reps: 12 }), m('2133', 'farmers walk', { meters: 30 })]
   },
   {
-    id: 'wod-25', key: 'wod25', format: 'forTime', resultType: 'time', ladder: [12, 9, 6, 3], timeCapMin: 12, equipment: ['kettlebell'],
+    id: 'wod-25', key: 'wod25', format: 'forTime', resultType: 'time', ladder: [12, 9, 6, 3], timeCapMin: 8, equipment: ['kettlebell'],
     movements: [m('0549', 'kettlebell swing'), m('0662', 'push-up')]
   },
   {
