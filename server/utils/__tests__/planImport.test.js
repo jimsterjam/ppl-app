@@ -31,7 +31,7 @@ describe('sanitizeImportText', () => {
 })
 
 describe('buildImportMessages: Sätze aus "SätzexWiederholungen"', () => {
-  it('der Prompt nennt "5x3" ausdrücklich als 5 Sätze (Fund Jim 15.12.: Sätze wurden nicht übernommen)', () => {
+  test('der Prompt nennt "5x3" ausdrücklich als 5 Sätze (Fund Jim 15.12.: Sätze wurden nicht übernommen)', () => {
     const system = buildImportMessages('x'.repeat(30), 'de')[0].content
     assert.match(system, /"5x3" = 5 Sätze/)
     assert.match(system, /ERSTE Zahl/)
