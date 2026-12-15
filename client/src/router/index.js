@@ -65,6 +65,8 @@ const routes = [
       { path: 'plans/new/custom', name: 'plan-custom-info', component: PlanCustomInfoView },
       { path: 'plans/new/custom/build', name: 'plan-builder', component: PlanBuilderView },
       { path: 'plans/new/import', name: 'plan-import', component: PlanImportView },
+      // Workout aus Text (Absprache Jimmy 15.12.): dieselbe Ansicht im Modus „ein Workout“
+      { path: 'workout/import', name: 'workout-import', component: PlanImportView },
       { path: 'plans/new/:templateId', name: 'plan-template', component: PlanTemplateView },
       { path: 'plans/:id/edit', name: 'plan-edit', component: PlanBuilderView },
       { path: 'plans/:id', name: 'plan-detail', component: PlanDetailView },

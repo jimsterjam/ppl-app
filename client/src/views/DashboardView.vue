@@ -122,6 +122,10 @@
             <button class="quick-mode-btn" type="button" @click="chooseStartPath('generate')">
               {{ $t('dashboard.startModeGenerate') }}
             </button>
+            <!-- Workout aus Text (Absprache Jimmy 15.12.): zunächst nur für freigeschaltete Konten wie der Plan-Import -->
+            <button v-if="workoutFromTextAvailable" class="quick-mode-btn" type="button" data-testid="start-from-text" @click="openWorkoutFromText">
+              {{ $t('dashboard.startModeFromText') }}
+            </button>
           </template>
 
 
@@ -297,6 +301,7 @@ import { isDraftDeleted } from '@/utils/draftTombstones'
 import { deleteWorkout } from '@/api/workouts'
 import { analyzeRecentTypes } from '@/utils/nextWorkoutType'
 import { showFirstUseHint } from '@/utils/dashboardHints'
+import { planImportAvailable } from '@/utils/planImportAccess'
 import { buildWorkoutBuilderRoute, normalizeBuilderWorkoutType, saveWorkoutBuilderPrefill, getDetailDraftKey as buildDetailDraftKey } from '@/utils/workoutBuilderFlow'
 import { hasActiveDraft, getActiveDraft, clearActiveDraft } from '@/utils/activeWorkoutDraft'
 import {
@@ -983,6 +988,13 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 const todayPlan = ref(null)
 const hasAnyPlan = ref(false)
 const planEntry = computed(() => planEntryTarget(hasAnyPlan.value))
+const workoutFromTextAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
+function openWorkoutFromText() {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
+  const type = normalizeBuilderWorkoutType(pendingWorkoutType.value)
+  closeStartModePanel()
+  router.push({ name: 'workout-import', query: { type } })
+}
 function openPlanEntry() {
   router.push({ name: planEntry.value.route })
 }

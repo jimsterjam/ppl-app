@@ -140,6 +140,7 @@ export const messages = {
   ,startModeManual: 'Selbst zusammenstellen'
   ,startModeGenerate: 'Generieren lassen'
   ,startModeFavorites: 'Favorit auswählen'
+  ,startModeFromText: 'Workout aus Text'
   ,startModeTypeTitle: '{type} auswählen'
   ,allFavorites: 'Favoriten'
   ,allFavoritesEmpty: 'Noch keine Favoriten gespeichert.'
@@ -1958,6 +1959,36 @@ export const messages = {
       errorSave: 'Der Plan konnte nicht gespeichert werden. Bitte versuche es erneut.',
       errorEmpty: 'Alle Übungen sind weggelassen. Wähle mindestens eine Übung.'
     },
+    workoutImport: {
+      title: 'Workout aus Text',
+      intro: 'Füge ein einzelnes Workout als Text ein, zum Beispiel eine Übung mit Sätzen und Wiederholungen pro Zeile („Bench Press 5x3“). Die App liest Übungen, Sätze, Wiederholungen und Gewichte.',
+      textLabel: 'Text deines Workouts',
+      textPlaceholder: 'z. B. Bench Press 5x3, Row 4x8 60 kg, Face Pull 3x15',
+      create: 'Workout erstellen',
+      creating: 'Workout wird gelesen …',
+      errorNoPlan: 'In diesem Text habe ich kein Workout gefunden. Schreibe die Übungen mit Sätzen und Wiederholungen auf, zum Beispiel „Bench Press 5x3“.',
+      errorMonthlyLimit: 'Du hast in diesem Monat schon {limit} Text ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Ab dem {date} geht es wieder. Bis dahin kannst du Workouts selbst zusammenstellen. | Du hast in diesem Monat schon {limit} Texte ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Ab dem {date} geht es wieder. Bis dahin kannst du Workouts selbst zusammenstellen.',
+      errorMonthlyLimitNoDate: 'Du hast in diesem Monat schon {limit} Text ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Im nächsten Monat geht es wieder. | Du hast in diesem Monat schon {limit} Texte ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Im nächsten Monat geht es wieder.',
+      previewTitle: 'Vorschau',
+      setsCount: '{count} Satz | {count} Sätze',
+      moreDays: 'Dein Text enthält mehrere Tage. Übernommen habe ich nur den ersten. Ganze Pläne legst du unter „Trainingsplan anlegen“ an.',
+      setsLabel: 'Sätze',
+      repsLabel: 'Wdh.',
+      setsAria: 'Sätze für {name}',
+      repsAria: 'Wiederholungen für {name}',
+      focusTitle: 'Ziel dieses Workouts',
+      focusDetected: 'Aus deinen Wiederholungen erkannt. Du kannst es ändern.',
+      focusManual: 'Im Text stehen keine Wiederholungen. Bitte wähle das Ziel selbst.',
+      nameLabel: 'Name (für den Favoriten)',
+      defaultName: 'Workout aus Text',
+      start: 'Jetzt starten',
+      saveFavorite: 'Als Favorit speichern',
+      working: 'Wird vorbereitet …',
+      favoriteSaved: '„{name}“ ist jetzt ein Favorit.',
+      favoriteLimit: 'Du hast für diesen Typ schon die höchste Zahl an Favoriten. Lösche zuerst einen.',
+      errorStart: 'Das Workout konnte nicht vorbereitet werden. Bitte versuche es erneut.',
+      errorFavorite: 'Der Favorit konnte nicht gespeichert werden. Prüfe den Namen und versuche es erneut.'
+    },
     wod: {
       title: 'Workout des Tages',
       rowAria: 'Workout des Tages öffnen',
@@ -2307,6 +2338,7 @@ export const messages = {
   ,startModeManual: 'Build manually'
   ,startModeGenerate: 'Generate workout'
   ,startModeFavorites: 'Choose favorite'
+  ,startModeFromText: 'Workout from text'
   ,startModeTypeTitle: 'Choose {type}'
   ,allFavorites: 'Favorites'
   ,allFavoritesEmpty: 'No favorites saved yet.'
@@ -4103,6 +4135,36 @@ export const messages = {
       saved: 'Plan “{name}” saved.',
       errorSave: 'The plan could not be saved. Please try again.',
       errorEmpty: 'All exercises are skipped. Pick at least one exercise.'
+    },
+    workoutImport: {
+      title: 'Workout from text',
+      intro: 'Paste a single workout as text, for example one exercise with sets and reps per line (“Bench Press 5x3”). The app reads exercises, sets, reps and weights.',
+      textLabel: 'Text of your workout',
+      textPlaceholder: 'e.g. Bench Press 5x3, Row 4x8 60 kg, Face Pull 3x15',
+      create: 'Create workout',
+      creating: 'Reading your workout …',
+      errorNoPlan: 'I could not find a workout in this text. Write the exercises with sets and reps, for example “Bench Press 5x3”.',
+      errorMonthlyLimit: 'You have already processed {limit} text this month (plan import and workout from text count together). It works again from {date}. Until then you can build workouts yourself. | You have already processed {limit} texts this month (plan import and workout from text count together). It works again from {date}. Until then you can build workouts yourself.',
+      errorMonthlyLimitNoDate: 'You have already processed {limit} text this month (plan import and workout from text count together). It works again next month. | You have already processed {limit} texts this month (plan import and workout from text count together). It works again next month.',
+      previewTitle: 'Preview',
+      setsCount: '{count} set | {count} sets',
+      moreDays: 'Your text contains several days. I only took the first one. You can create whole plans under “Create a training plan”.',
+      setsLabel: 'Sets',
+      repsLabel: 'Reps',
+      setsAria: 'Sets for {name}',
+      repsAria: 'Reps for {name}',
+      focusTitle: 'Goal of this workout',
+      focusDetected: 'Detected from your reps. You can change it.',
+      focusManual: 'The text has no reps. Please choose the goal yourself.',
+      nameLabel: 'Name (for the favorite)',
+      defaultName: 'Workout from text',
+      start: 'Start now',
+      saveFavorite: 'Save as favorite',
+      working: 'Getting ready …',
+      favoriteSaved: '“{name}” is now a favorite.',
+      favoriteLimit: 'You already have the maximum number of favorites for this type. Delete one first.',
+      errorStart: 'The workout could not be prepared. Please try again.',
+      errorFavorite: 'The favorite could not be saved. Check the name and try again.'
     },
     wod: {
       title: 'Workout of the Day',

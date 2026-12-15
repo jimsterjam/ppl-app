@@ -18,6 +18,13 @@ export const IMPORT_LIMITS = Object.freeze({
 
 export const IMPORT_MUSCLE_GROUPS = Object.freeze(['chest', 'back', 'shoulders', 'biceps', 'triceps', 'legs', 'glutes', 'abs', 'other']);
 export const IMPORT_LANGUAGES = Object.freeze(['de', 'en']);
+// 'plan' = ganzer Trainingsplan (Wiederholungen werden verworfen, der Plan kennt keine); 'workout' = EIN Workout aus Text
+// (Absprache Jimmy 15.12.): behält die Wiederholungen je Satz, nur der erste Tag.
+export const IMPORT_MODES = Object.freeze(['plan', 'workout']);
+
+export function sanitizeImportMode(value) {
+  return IMPORT_MODES.includes(value) ? value : 'plan';
+}
 
 /** Eingabetext: Steuerzeichen raus, < > raus (Tags der KI-Aufforderung), auf 4000 Zeichen gekürzt. */
 export function sanitizeImportText(value) {
@@ -50,12 +57,18 @@ Regeln:
 Schema exakt:
 {"planFound":true,"weeksDetected":false,"weightsInPercent":false,"planName":"string","days":[{"label":"string","exercises":[{"name":"string","sets":3,"weightKg":null,"muscleGroup":"chest","timed":false}]}]}`;
 
+const WORKOUT_PROMPT = SYSTEM_PROMPT
+  .replace('Du wandelst den Text eines Krafttrainingsplans', 'Du wandelst den Text eines einzelnen Krafttrainings-Workouts')
+  .replace(/- Mehrere Wochen[^\n]*\n/, '- Der Text ist ein einzelnes Workout: nur den ERSTEN Trainingstag übernehmen. Enthält der Text mehrere Tage oder Wochen, trotzdem nur die Übungen des ersten Tages ausgeben.\n')
+  .replace('- Wiederholungen, Pausen und Tempo nicht ausgeben.', '- "reps" = Wiederholungen je Satz als ganze Zahl ("5x3" = 3, "4x4" = 4, "3x8-10" = 8: bei einem Bereich die untere Zahl, "12 reps" = 12). Steht keine Wiederholungszahl da: "reps": null. Pausen und Tempo nicht ausgeben.')
+  .replace('"sets":3,"weightKg":null', '"sets":3,"reps":10,"weightKg":null');
+
 /** Nachrichten für die KI (Text eingekapselt, siehe CLAUDE.md "Bevor Text an die KI geht"). */
-export function buildImportMessages(text, language = 'de') {
+export function buildImportMessages(text, language = 'de', mode = 'plan') {
   const lang = sanitizeImportLanguage(language);
   const fallbackLabel = lang === 'en' ? 'Day' : 'Tag';
   return [
-    { role: 'system', content: `${SYSTEM_PROMPT}\nWenn ein Tag keine Bezeichnung hat, nutze "${fallbackLabel} 1", "${fallbackLabel} 2" usw.` },
+    { role: 'system', content: `${sanitizeImportMode(mode) === 'workout' ? WORKOUT_PROMPT : SYSTEM_PROMPT}\nWenn ein Tag keine Bezeichnung hat, nutze "${fallbackLabel} 1", "${fallbackLabel} 2" usw.` },
     { role: 'user', content: `<plan_text>\n${text}\n</plan_text>` }
   ];
 }
@@ -77,7 +90,12 @@ function cleanSets(value) {
   return Number.isInteger(sets) ? Math.min(PLAN_LIMITS.maxSets, Math.max(1, sets)) : 3;
 }
 
-function normalizeExercise(raw) {
+function cleanReps(value) {
+  const reps = typeof value === 'string' ? Number.parseInt(value, 10) : value;
+  return Number.isInteger(reps) && reps >= 1 && reps <= 100 ? reps : null;
+}
+
+function normalizeExercise(raw, withReps = false) {
   if (!raw || typeof raw !== 'object') return null;
   const name = cleanLine(raw.name, PLAN_LIMITS.maxExerciseName);
   // Plausibilität: ein Übungsname enthält mindestens einen Buchstaben (kein "123", "---" oder Emoji-Reihe).
@@ -86,6 +104,7 @@ function normalizeExercise(raw) {
   return {
     name,
     sets: cleanSets(raw.sets),
+    ...(withReps ? { reps: cleanReps(raw.reps) } : {}),
     weightKg,
     muscleGroup: IMPORT_MUSCLE_GROUPS.includes(raw.muscleGroup) ? raw.muscleGroup : 'other',
     timed: raw.timed === true
@@ -97,7 +116,8 @@ function normalizeExercise(raw) {
  * Was darüber hinausgeht, wird gekürzt und in `cut` gemeldet, damit die Vorschau es zeigen kann.
  * @returns {{ ok: true, plan: object } | { ok: false, code: 'NO_PLAN_FOUND' }}
  */
-export function normalizeImportResult(parsed) {
+export function normalizeImportResult(parsed, { mode = 'plan' } = {}) {
+  const withReps = sanitizeImportMode(mode) === 'workout';
   if (!parsed || typeof parsed !== 'object' || parsed.planFound === false || !Array.isArray(parsed.days)) {
     return { ok: false, code: 'NO_PLAN_FOUND' };
   }
@@ -107,12 +127,15 @@ export function normalizeImportResult(parsed) {
     if (!rawDay || typeof rawDay !== 'object') continue;
     const exercises = (Array.isArray(rawDay.exercises) ? rawDay.exercises : [])
       .slice(0, IMPORT_LIMITS.maxExercisesPerDayFromAi)
-      .map(normalizeExercise)
+      .map((raw) => normalizeExercise(raw, withReps))
       .filter(Boolean);
     if (!exercises.length) continue;
     usable.push({ label: cleanLine(rawDay.label, PLAN_LIMITS.maxLabel), exercises });
   }
   if (!usable.length) return { ok: false, code: 'NO_PLAN_FOUND' };
+  // Workout aus Text: nur der erste Tag; der Client weist darauf hin, wenn der Text mehr enthielt.
+  const moreDays = withReps && usable.length > 1;
+  if (withReps) usable.length = 1;
 
   const cut = { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] };
   const days = usable.slice(0, PLAN_LIMITS.maxDays).map((day, index) => {
@@ -134,6 +157,7 @@ export function normalizeImportResult(parsed) {
       days: days.map(({ label, exercises, cutExercises }) => ({ label, exercises, cutExercises })),
       weeksDetected: parsed.weeksDetected === true,
       weightsInPercent: parsed.weightsInPercent === true,
+      ...(withReps ? { moreDays } : {}),
       cut
     }
   };

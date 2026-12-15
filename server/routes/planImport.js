@@ -9,6 +9,7 @@ import {
   buildImportMessages,
   checkImportText,
   normalizeImportResult,
+  sanitizeImportMode,
   sanitizeImportLanguage,
   sanitizeImportText
 } from '../utils/planImport.js';
@@ -116,6 +117,7 @@ export function createPlanImportRouter(overrides = {}) {
       const textError = checkImportText(text);
       if (textError) return res.status(400).json({ error: 'Text too short', code: textError });
       const language = sanitizeImportLanguage(req.body?.language);
+      const mode = sanitizeImportMode(req.body?.mode);
 
       // Kontingent atomar beanspruchen, BEVOR die KI aufgerufen wird; ohne Ergebnis wird der Platz zurückgegeben.
       const uid = req.auth?.userId;
@@ -152,7 +154,7 @@ export function createPlanImportRouter(overrides = {}) {
 
       let parsed;
       try {
-        parsed = await runModel(buildImportMessages(text, language), { requestId });
+        parsed = await runModel(buildImportMessages(text, language, mode), { requestId });
       } catch (error) {
         await giveBack();
         if (error?.code === 'AI_NOT_CONFIGURED') {
@@ -162,7 +164,7 @@ export function createPlanImportRouter(overrides = {}) {
         return res.status(502).json({ error: 'AI request failed', code: 'AI_FAILED' });
       }
 
-      const result = normalizeImportResult(parsed);
+      const result = normalizeImportResult(parsed, { mode });
       if (!result.ok) {
         await giveBack();
         return res.status(422).json({ error: 'No training plan found in text', code: result.code });

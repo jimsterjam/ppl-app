@@ -1,6 +1,6 @@
 <template>
   <div class="plan-import-view">
-    <HeaderBar :title="t('planImport.title')" />
+    <HeaderBar :title="tx('title')" />
 
     <div class="content">
       <button type="button" class="back-btn" @click="goBack">
@@ -9,23 +9,23 @@
 
       <!-- Schritt 1: Text einfügen -->
       <template v-if="step === 'input' || step === 'loading'">
-        <p class="muted">{{ t('planImport.intro') }}</p>
+        <p class="muted">{{ tx('intro') }}</p>
         <label class="field">
-          <span>{{ t('planImport.textLabel') }}</span>
+          <span>{{ tx('textLabel') }}</span>
           <textarea
             v-model="text"
             class="text-input"
             rows="12"
             :maxlength="MAX_TEXT"
-            :placeholder="t('planImport.textPlaceholder')"
+            :placeholder="tx('textPlaceholder')"
             :disabled="step === 'loading'"
           ></textarea>
         </label>
         <p class="muted small counter">{{ t('planImport.counter', { count: text.length, max: MAX_TEXT }) }}</p>
         <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
-        <p v-if="!canCreate" class="muted" role="status">{{ t('plans.limitHint') }}</p>
+        <p v-if="!isWorkout && !canCreate" class="muted" role="status">{{ t('plans.limitHint') }}</p>
         <button type="button" class="btn-primary" :disabled="!canSubmit" @click="submit">
-          {{ step === 'loading' ? t('planImport.creating') : t('planImport.create') }}
+          {{ step === 'loading' ? tx('creating') : tx('create') }}
         </button>
         <p v-if="step === 'loading'" class="muted small" role="status">{{ t('planImport.creatingHint') }}</p>
         <p class="muted small">{{ t('planImport.privacy') }}</p>
@@ -33,8 +33,10 @@
 
       <!-- Schritt 2: Vorschau und Auswahl -->
       <template v-else-if="preview">
-        <h2 class="section-title">{{ t('planImport.previewTitle') }}</h2>
-        <p class="muted">{{ t('planImport.previewDays', { count: stats.days }, stats.days) }} · {{ t('planImport.previewExercises', { count: stats.exercises }, stats.exercises) }}</p>
+        <h2 class="section-title">{{ tx('previewTitle') }}</h2>
+        <p v-if="isWorkout" class="muted" data-testid="workout-summary">{{ t('planImport.previewExercises', { count: stats.exercises }, stats.exercises) }} · {{ t('workoutImport.setsCount', { count: totalSets }, totalSets) }}</p>
+        <p v-else class="muted">{{ t('planImport.previewDays', { count: stats.days }, stats.days) }} · {{ t('planImport.previewExercises', { count: stats.exercises }, stats.exercises) }}</p>
+        <div v-if="isWorkout && preview.moreDays" class="note note--info" role="note" data-testid="workout-more-days">{{ t('workoutImport.moreDays') }}</div>
 
         <div v-if="preview.weeksDetected" class="note note--info" role="note">
           <strong>{{ t('planImport.weeksTitle') }}</strong> {{ t('planImport.weeksText') }}
@@ -49,12 +51,21 @@
         <div v-if="stats.similar || stats.custom" class="note note--warn" role="note">{{ t('planImport.checkMarked') }}</div>
 
         <div v-for="(day, dIndex) in preview.days" :key="dIndex" class="card day-card">
-          <strong class="day-title">{{ day.label || t('plans.custom.dayHeading', { n: dIndex + 1 }) }}</strong>
+          <strong v-if="!isWorkout" class="day-title">{{ day.label || t('plans.custom.dayHeading', { n: dIndex + 1 }) }}</strong>
           <ul class="exercise-list">
             <li v-for="(item, eIndex) in day.exercises" :key="eIndex" class="exercise-row" :class="{ 'exercise-row--skipped': item.choice === 'skip' }">
               <div class="exercise-main">
                 <span class="exercise-name">{{ shownName(item) }}</span>
-                <span class="exercise-meta muted">
+                <span v-if="isWorkout && item.choice !== 'skip'" class="exercise-numbers">
+                  <label class="num"><span>{{ t('workoutImport.setsLabel') }}</span>
+                    <input type="number" inputmode="numeric" min="1" :max="PLAN_LIMITS.maxSets" :value="item.sets" :aria-label="t('workoutImport.setsAria', { name: shownName(item) })" data-testid="workout-sets" @change="onNumbers(dIndex, eIndex, { sets: $event.target.value })" />
+                  </label>
+                  <label v-if="!item.timed" class="num"><span>{{ t('workoutImport.repsLabel') }}</span>
+                    <input type="number" inputmode="numeric" min="1" max="100" :value="item.reps ?? ''" :aria-label="t('workoutImport.repsAria', { name: shownName(item) })" data-testid="workout-reps" @change="onNumbers(dIndex, eIndex, { reps: $event.target.value })" />
+                  </label>
+                  <span v-if="item.weightKg && !item.timed" class="muted">{{ t('planImport.weightValue', { weight: item.weightKg }) }}</span>
+                </span>
+                <span v-else-if="!isWorkout" class="exercise-meta muted">
                   {{ t('plans.exerciseSets', { count: item.sets }) }}<template v-if="item.weightKg && !item.timed"> · {{ t('planImport.weightValue', { weight: item.weightKg }) }}</template>
                 </span>
                 <span v-if="item.choice === 'skip'" class="tag tag--skip">{{ t('planImport.tagSkipped') }}</span>
@@ -157,15 +168,35 @@
 
         <p v-if="stats.startWeights" class="muted small">{{ t('planImport.startWeightNote') }}</p>
 
-        <label class="field">
-          <span>{{ t('planImport.planNameLabel') }}</span>
-          <input v-model="planName" type="text" :maxlength="PLAN_LIMITS.maxName" />
-        </label>
-        <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
-        <button type="button" class="btn-primary" :disabled="saving || !stats.exercises" @click="save">
-          {{ saving ? t('planImport.saving') : t('planImport.save') }}
-        </button>
-        <button type="button" class="btn-secondary" :disabled="saving" @click="backToText">{{ t('planImport.backToText') }}</button>
+        <!-- Workout aus Text: Ziel (aus den Wiederholungen erkannt, änderbar), Name für den Favoriten, Starten oder Favorit -->
+        <template v-if="isWorkout">
+          <section class="card goal-card" aria-labelledby="wi-goal-title">
+            <strong id="wi-goal-title">{{ t('workoutImport.focusTitle') }}</strong>
+            <p class="muted small" data-testid="workout-focus-note">{{ detectedGoal && !goalTouched ? t('workoutImport.focusDetected') : (detectedGoal ? '' : t('workoutImport.focusManual')) }}</p>
+            <WorkoutGoalPicker :model-value="goalChoice" :goals="GENERATOR_GOALS" :show-error="goalError" hide-question @update:model-value="onGoal" />
+          </section>
+          <label class="field">
+            <span>{{ t('workoutImport.nameLabel') }}</span>
+            <input v-model="planName" type="text" :maxlength="FAVORITE_NAME_MAX" />
+          </label>
+          <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
+          <button type="button" class="btn-primary" :disabled="saving || !stats.exercises" data-testid="workout-start" @click="startNow">
+            {{ saving ? t('workoutImport.working') : t('workoutImport.start') }}
+          </button>
+          <button type="button" class="btn-secondary" :disabled="saving || !stats.exercises" data-testid="workout-favorite" @click="saveAsFavorite">{{ t('workoutImport.saveFavorite') }}</button>
+          <button type="button" class="btn-secondary" :disabled="saving" @click="backToText">{{ t('planImport.backToText') }}</button>
+        </template>
+        <template v-else>
+          <label class="field">
+            <span>{{ t('planImport.planNameLabel') }}</span>
+            <input v-model="planName" type="text" :maxlength="PLAN_LIMITS.maxName" />
+          </label>
+          <p v-if="errorText" class="error" role="alert">{{ errorText }}</p>
+          <button type="button" class="btn-primary" :disabled="saving || !stats.exercises" @click="save">
+            {{ saving ? t('planImport.saving') : t('planImport.save') }}
+          </button>
+          <button type="button" class="btn-secondary" :disabled="saving" @click="backToText">{{ t('planImport.backToText') }}</button>
+        </template>
       </template>
     </div>
   </div>
@@ -173,11 +204,13 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import HeaderBar from '@/components/HeaderBar.vue'
+import WorkoutGoalPicker from '@/components/WorkoutGoalPicker.vue'
 import { useToastStore } from '@/stores/toastStore'
 import { useAiConsentStore } from '@/stores/aiConsentStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { usePlanUserId } from '@/composables/usePlanUserId'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
@@ -186,16 +219,32 @@ import { createTrainingPlan, getTrainingPlans } from '@/utils/trainingPlanStorag
 import { canCreatePlan, PLAN_LIMITS } from '@/utils/trainingPlan'
 import { planImportAvailable } from '@/utils/planImportAccess'
 import { parsePlanText } from '@/api/planImport'
+import { GENERATOR_GOALS } from '@/utils/workoutGoal'
+import { saveFavoriteWorkout, getFavoriteNameValidationError } from '@/utils/workoutFavorites'
+import { buildWorkoutBuilderRoute, normalizeBuilderWorkoutType, saveWorkoutBuilderPrefill } from '@/utils/workoutBuilderFlow'
 import { createCustomExercise } from '@/api/customExercises'
 import {
-  buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, findDuplicateRows, pickCatalogEntry, previewToPlanInput, setExerciseChoice, suggestCatalogEntries
+  buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, detectWorkoutFocus, findDuplicateRows, pickCatalogEntry,
+  previewToPlanInput, previewToWorkoutExercises, setExerciseChoice, setExerciseNumbers, suggestCatalogEntries
 } from '@/utils/planImport'
 
 // Plan-Import (Absprache Jimmy 11.12.): Text einfügen -> Vorschau -> Plan speichern. Zunächst nur für das Admin-Konto
 // (Anzeige hier, Prüfung am Server). Die KI liefert nur die Vorschau; angelegt wird erst nach dem Bestätigen.
 const MAX_TEXT = 4000
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const router = useRouter()
+const route = useRoute()
+const wodTimer = useWodTimerStore()
+// Dieselbe Ansicht für „Workout aus Text“ (Absprache Jimmy 15.12.): ein Workout statt eines Plans, mit Wiederholungen,
+// Start oder Favorit statt Plan speichern. Das Monatskontingent und alle Schutzregeln des Plan-Imports gelten gleich.
+const isWorkout = computed(() => route.name === 'workout-import')
+const workoutType = computed(() => normalizeBuilderWorkoutType(route.query?.type))
+const FAVORITE_NAME_MAX = 40
+// Text für den Modus: Schlüssel unter workoutImport.*, sonst die des Plan-Imports
+const tx = (key, params, plural) => {
+  const full = isWorkout.value && te(`workoutImport.${key}`) ? `workoutImport.${key}` : `planImport.${key}`
+  return plural === undefined ? t(full, params ?? {}) : t(full, params ?? {}, plural)
+}
 const toast = useToastStore()
 const aiConsent = useAiConsentStore()
 const userId = usePlanUserId()
@@ -218,9 +267,30 @@ const createdIds = new Map()
 let epoch = 0
 
 const canCreate = computed(() => canCreatePlan(getTrainingPlans(userId.value)))
-const canSubmit = computed(() => step.value === 'input' && canCreate.value && text.value.trim().length > 0)
+const canSubmit = computed(() => step.value === 'input' && (isWorkout.value || canCreate.value) && text.value.trim().length > 0)
 const stats = computed(() => countImportStats(preview.value))
 const duplicateRows = computed(() => findDuplicateRows(preview.value))
+// Sätze aller übernommenen Übungen (ohne weggelassene und doppelte), für die Zusammenfassung
+const totalSets = computed(() => {
+  if (!preview.value) return 0
+  const dup = duplicateRows.value
+  return (preview.value.days[0]?.exercises || []).reduce((sum, ex, i) => (ex.choice === 'skip' || dup.has(`0-${i}`) ? sum : sum + (Number(ex.sets) || 0)), 0)
+})
+
+// Ziel des Workouts: feste Regel aus den Wiederholungen (utils/planImport.js detectWorkoutFocus), vom Nutzer änderbar
+const detectedGoal = computed(() => (isWorkout.value ? detectWorkoutFocus(preview.value) : null))
+const goalChoice = ref('')
+const goalTouched = ref(false)
+const goalError = ref(false)
+watch(detectedGoal, (goal) => { if (!goalTouched.value) goalChoice.value = goal || '' })
+function onGoal(goal) {
+  goalChoice.value = goal
+  goalTouched.value = true
+  goalError.value = false
+}
+function onNumbers(dIndex, eIndex, numbers) {
+  preview.value = setExerciseNumbers(preview.value, dIndex, eIndex, numbers)
+}
 
 // Die Anmeldung wird beim Kaltstart erst nach dem Mounten wiederhergestellt (UID zuerst 'guest'):
 // erst entscheiden, wenn ein Konto bekannt ist, und beim Kontowechsel nichts vom alten Konto behalten.
@@ -244,6 +314,9 @@ function resetImportState() {
   searchText.value = ''
   createdIds.clear()
   catalog.value = []
+  goalChoice.value = ''
+  goalTouched.value = false
+  goalError.value = false
   step.value = 'input'
 }
 
@@ -252,14 +325,14 @@ watch(userId, (uid, previous) => {
   if (previous !== undefined && previous !== uid) resetImportState()
   if (uid === 'guest') return
   if (!planImportAvailable({ uid })) {
-    router.replace({ name: 'plans' })
+    router.replace({ name: isWorkout.value ? 'dashboard' : 'plans' })
     return
   }
   loadCatalog(uid)
 }, { immediate: true })
 
 function goBack() {
-  router.push({ name: 'plan-new' })
+  router.push({ name: isWorkout.value ? 'dashboard' : 'plan-new' })
 }
 
 const catalogName = (entry) => getEnglishExerciseName(entry)
@@ -285,13 +358,13 @@ function pickEntry(dIndex, eIndex, entry, manual = true) {
 const shownName = (item) => getTranslatedExerciseName(item.entry && item.choice === 'catalog' ? catalogName(item.entry) : item.name)
 
 const ERROR_KEYS = {
-  tooShort: 'planImport.errorTooShort',
-  noPlan: 'planImport.errorNoPlan',
-  rateLimited: 'planImport.errorRateLimited',
-  aiUnavailable: 'planImport.errorAiUnavailable',
-  consent: 'planImport.errorConsent',
-  notAllowed: 'planImport.errorGeneric',
-  error: 'planImport.errorGeneric'
+  tooShort: 'errorTooShort',
+  noPlan: 'errorNoPlan',
+  rateLimited: 'errorRateLimited',
+  aiUnavailable: 'errorAiUnavailable',
+  consent: 'errorConsent',
+  notAllowed: 'errorGeneric',
+  error: 'errorGeneric'
 }
 
 // Datum, ab dem das Monatskontingent wieder gilt (erster Tag des Folgemonats, UTC), in der App-Sprache.
@@ -313,16 +386,16 @@ async function submit() {
   const myEpoch = epoch
   step.value = 'loading'
   const token = await getIdToken().catch(() => null)
-  const result = await parsePlanText(text.value, String(locale.value || '').startsWith('en') ? 'en' : 'de', token)
+  const result = await parsePlanText(text.value, String(locale.value || '').startsWith('en') ? 'en' : 'de', token, isWorkout.value ? 'workout' : 'plan')
   // Wechselt das Konto während der Auswertung, gehört das Ergebnis nicht mehr hierher (Review-Fund 13.12.)
   if (uid !== userId.value || myEpoch !== epoch) return
   if (result.status !== 'ok') {
     if (result.status === 'consent') aiConsent.noteServerRefusal()
     errorText.value = result.status === 'monthlyLimit'
       ? (formatResetDate(result.resetsAt)
-        ? t('planImport.errorMonthlyLimit', { limit: result.limit, date: formatResetDate(result.resetsAt) }, result.limit)
-        : t('planImport.errorMonthlyLimitNoDate', { limit: result.limit }, result.limit))
-      : t(ERROR_KEYS[result.status] || 'planImport.errorGeneric')
+        ? tx('errorMonthlyLimit', { limit: result.limit, date: formatResetDate(result.resetsAt) }, result.limit)
+        : tx('errorMonthlyLimitNoDate', { limit: result.limit }, result.limit))
+      : tx(ERROR_KEYS[result.status] || 'errorGeneric')
     step.value = 'input'
     return
   }
@@ -330,7 +403,12 @@ async function submit() {
   searchKey.value = ''
   searchText.value = ''
   preview.value = buildImportPreview(result.plan, catalog.value)
-  planName.value = preview.value.name || t('planImport.defaultName')
+  planName.value = isWorkout.value
+    ? t('workoutImport.defaultName')
+    : (preview.value.name || t('planImport.defaultName'))
+  goalTouched.value = false
+  goalError.value = false
+  goalChoice.value = detectedGoal.value || ''
   step.value = 'preview'
 }
 
@@ -340,11 +418,88 @@ function choose(dayIndex, exIndex, choice) {
 
 function backToText() {
   errorText.value = ''
+  goalChoice.value = ''
+  goalTouched.value = false
+  goalError.value = false
   searchKey.value = ''
   searchText.value = ''
   createdIds.clear()
   preview.value = null
   step.value = 'input'
+}
+
+// Legt die eigenen Übungen der Vorschau an (je Name einmal; schon angelegte bleiben in createdIds). false = das Konto hat
+// währenddessen gewechselt: nichts weiter tun. Wirft bei einem Fehler.
+async function createMissingCustomExercises(uid, myEpoch) {
+  const token = await getIdToken().catch(() => null)
+  for (const { key, ...payload } of customExercisesToCreate(preview.value)) {
+    if (createdIds.has(key)) continue
+    if (uid !== userId.value || myEpoch !== epoch) return false
+    const created = await createCustomExercise({ ...payload, userId: uid }, token)
+    const id = String(created?._id || '')
+    if (!id) throw new Error('custom exercise without id')
+    createdIds.set(key, id)
+  }
+  return uid === userId.value && myEpoch === epoch // Konto gewechselt: nichts unter dem falschen Konto speichern
+}
+
+// Workout aus Text: gemeinsamer Anfang von „Jetzt starten“ und „Als Favorit speichern“. Liefert null, wenn nichts zu tun ist.
+async function prepareWorkout() {
+  if (!preview.value) return null
+  errorText.value = ''
+  if (!stats.value.exercises) { errorText.value = t('planImport.errorEmpty'); return null }
+  if (!goalChoice.value) { goalError.value = true; return null }
+  const uid = userId.value
+  const myEpoch = epoch
+  if (!(await createMissingCustomExercises(uid, myEpoch))) return null
+  const exercises = previewToWorkoutExercises(preview.value, { createdIds, goal: goalChoice.value })
+  if (!exercises.length) { errorText.value = t('planImport.errorEmpty'); return null }
+  return { uid, exercises }
+}
+
+async function startNow() {
+  if (saving.value || wodTimer.noteBlockedWorkoutStart()) return
+  saving.value = true
+  try {
+    const prepared = await prepareWorkout()
+    if (!prepared) return
+    const type = workoutType.value
+    // Wie ein Favorit ohne Speichern: Übungen an den Builder übergeben und automatisch starten. Das Ziel steht fest (Absprache 15.12.)
+    saveWorkoutBuilderPrefill({ workoutName: planName.value, type, notes: '', exercises: prepared.exercises })
+    router.push(buildWorkoutBuilderRoute(type, { quick: true, favoriteStart: true, goal: goalChoice.value }))
+  } catch {
+    errorText.value = t('workoutImport.errorStart')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function saveAsFavorite() {
+  if (saving.value) return
+  const name = String(planName.value || '').replace(/\s+/g, ' ').trim()
+  if (getFavoriteNameValidationError(name)) { errorText.value = t('workoutImport.errorFavorite'); return }
+  saving.value = true
+  try {
+    const prepared = await prepareWorkout()
+    if (!prepared) return
+    const type = workoutType.value
+    const result = saveFavoriteWorkout({
+      userId: prepared.uid,
+      type,
+      name,
+      workout: { name, type, goal: goalChoice.value, notes: '', exercises: prepared.exercises }
+    })
+    if (!result.success) {
+      errorText.value = result.code === 'LIMIT_REACHED' ? t('workoutImport.favoriteLimit') : t('workoutImport.errorFavorite')
+      return
+    }
+    toast.show(t('workoutImport.favoriteSaved', { name }), { type: 'success' })
+    router.replace({ name: 'dashboard' })
+  } catch {
+    errorText.value = t('workoutImport.errorStart')
+  } finally {
+    saving.value = false
+  }
 }
 
 async function save() {
@@ -358,16 +513,7 @@ async function save() {
   try {
     // Eigene Übungen zuerst anlegen (je Name einmal), damit der Plan ihre IDs kennt. Schon angelegte bleiben bei einem
     // zweiten Versuch erhalten (createdIds).
-    const token = await getIdToken().catch(() => null)
-    for (const { key, ...payload } of customExercisesToCreate(preview.value)) {
-      if (createdIds.has(key)) continue
-      if (uid !== userId.value || myEpoch !== epoch) return
-      const created = await createCustomExercise({ ...payload, userId: uid }, token)
-      const id = String(created?._id || '')
-      if (!id) throw new Error('custom exercise without id')
-      createdIds.set(key, id)
-    }
-    if (uid !== userId.value || myEpoch !== epoch) return // Konto gewechselt: nichts unter dem falschen Konto speichern
+    if (!(await createMissingCustomExercises(uid, myEpoch))) return
     const input = previewToPlanInput(preview.value, {
       createdIds,
       planName: planName.value,
@@ -421,6 +567,10 @@ async function save() {
 .choice-group { display: flex; flex-wrap: wrap; gap: 6px; }
 .choice { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; }
 .choice.active { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast, #060606); font-weight: 700; }
+.exercise-numbers { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.num { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); }
+.num input { width: 64px; min-height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--card-border); background: var(--bg); color: var(--fg); font: inherit; font-size: 16px; text-align: center; }
+.goal-card { display: grid; gap: 8px; }
 .btn-primary { min-height: 52px; border: none; border-radius: 14px; background: var(--accent); color: var(--accent-contrast, #060606); font: inherit; font-weight: 800; cursor: pointer; }
 .btn-primary:disabled { opacity: 0.5; cursor: default; }
 .btn-secondary { min-height: 48px; border-radius: 14px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; font-weight: 600; cursor: pointer; }
