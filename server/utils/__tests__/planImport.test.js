@@ -35,6 +35,8 @@ describe('buildImportMessages: Sätze aus "SätzexWiederholungen"', () => {
     const system = buildImportMessages('x'.repeat(30), 'de')[0].content
     assert.match(system, /"5x3" = 5 Sätze/)
     assert.match(system, /ERSTE Zahl/)
+    // Schreibweisen aus Jims Test (15.12.): Malzeichen × mit Leerzeichen
+    assert.match(system, /"5 × 2" = 5 Sätze/)
     // Wiederholungen bleiben bewusst draußen: der Plan kennt keine Wiederholungen (kommen aus dem Workout-Ziel)
     assert.match(system, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
   })
@@ -163,6 +165,7 @@ describe('Modus "workout" (Workout aus Text, Absprache Jimmy 15.12.)', () => {
     assert.match(workout, /nur den ERSTEN Trainingstag/)
     assert.doesNotMatch(workout, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
     assert.match(workout, /"5x3" = 5 Sätze/)
+    assert.match(workout, /"5 × 2" = 5 Sätze/)
     const plan = buildImportMessages('x'.repeat(30), 'de')[0].content
     assert.match(plan, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
     assert.doesNotMatch(plan, /"reps" = /)
