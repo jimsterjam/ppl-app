@@ -446,7 +446,7 @@ export function analyzeExercise(exerciseName, currentExRaw, previousExRaw = null
     current: currentStats,
     // Arbeitssätze dieser Session (Fehler 16.12.): ohne Vorher-Session gibt es keinen Satzvergleich, die KI sah dann
     // "Keine Satzdaten" und wertete z.B. 3x10 Körpergewicht-Sätze als nicht gemacht.
-    currentSets: getWorkingSetsArray(currentEx),
+    currentSets: getWorkingSetsArray(currentEx).filter((set) => set.reps > 0),
     previous: null,
     changes: {
       weight_change: 0,
