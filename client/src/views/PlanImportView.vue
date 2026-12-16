@@ -320,6 +320,12 @@ function resetImportState() {
   step.value = 'input'
 }
 
+// Beide Routen nutzen diese Ansicht: beim Wechsel zwischen Plan- und Workout-Modus nichts vom anderen Modus behalten
+watch(isWorkout, () => {
+  resetImportState()
+  if (userId.value !== 'guest') loadCatalog(userId.value)
+})
+
 watch(userId, (uid, previous) => {
   // Jeder Wechsel (auch über „guest“ beim Abmelden/Anmelden) verwirft die Daten des bisherigen Kontos
   if (previous !== undefined && previous !== uid) resetImportState()
@@ -465,7 +471,7 @@ async function startNow() {
     if (!prepared) return
     const type = workoutType.value
     // Wie ein Favorit ohne Speichern: Übungen an den Builder übergeben und automatisch starten. Das Ziel steht fest (Absprache 15.12.)
-    if (!saveWorkoutBuilderPrefill({ uid: prepared.uid, workoutName: planName.value, type, notes: '', exercises: prepared.exercises })) {
+    if (!saveWorkoutBuilderPrefill({ uid: prepared.uid, type, notes: '', exercises: prepared.exercises })) {
       errorText.value = t('workoutImport.errorStart')
       return
     }

@@ -143,6 +143,20 @@ describe('Workout aus Text (PlanImportView im Modus workout)', () => {
     expect(w.findAll('[data-testid="workout-reps"]')[0].element.value).toBe('1')
   })
 
+  it('Gegenfall: bleibt der gespeicherte Wert gleich (schon am Maximum), zeigt das Feld trotzdem den echten Wert', async () => {
+    const w = mountView()
+    await flushPromises()
+    await submit(w)
+    const sets = w.findAll('[data-testid="workout-sets"]')[0]
+    await sets.setValue('99'); await sets.trigger('change'); await flushPromises()
+    await sets.setValue('99'); await sets.trigger('change'); await flushPromises()
+    expect(w.findAll('[data-testid="workout-sets"]')[0].element.value).toBe('10')
+    const reps = w.findAll('[data-testid="workout-reps"]')[0]
+    await reps.setValue('150'); await reps.trigger('change'); await flushPromises()
+    await reps.setValue('150'); await reps.trigger('change'); await flushPromises()
+    expect(w.findAll('[data-testid="workout-reps"]')[0].element.value).toBe('100')
+  })
+
   it('ohne Wiederholungen im Text: kein erkannter Fokus, Hinweis, Starten ohne Wahl wird abgelehnt', async () => {
     parsePlanText.mockResolvedValue({ status: 'ok', plan: planOf([['Bench Press Barbell', 3, null], ['Barbell Bent Over Row', 3, null]]) })
     const w = mountView()
