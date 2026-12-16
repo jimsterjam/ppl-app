@@ -770,6 +770,13 @@ ${ex.sets_comparison.map(s => {
         const previousSetVolume = Math.round(s.previous_weight * s.previous_reps * 10) / 10;
         return `- Satz ${s.set_number}: ${s.current_weight}kg × ${s.current_reps} Wdh. (Volumen ${currentSetVolume}kg), vorher ${s.previous_weight}kg × ${s.previous_reps} Wdh. (Volumen ${previousSetVolume}kg) - ${weightLabel} ${weightDelta}, Wiederholungen ${repsDelta}`;
       }).join('\n')}`;
+    } else if (Array.isArray(ex.current_sets_list) && ex.current_sets_list.length > 0) {
+      // Erste Session dieser Übung: kein Vergleich, aber die Sätze wurden gemacht (Gewicht 0 = Körpergewicht).
+      exPrompt += `
+
+**Sätze dieser Session (gemacht, keine vorherige Session zum Vergleich - nur Datengrundlage, NICHT zitieren, siehe FAKTEN-REGEL):**
+${ex.current_sets_list.map(s => `- Satz ${s.set_number}: ${s.weight > 0 ? `${s.weight}kg` : 'Körpergewicht (ohne Zusatzgewicht)'} × ${s.reps} Wdh.`).join('\n')}
+Diese Übung wurde gemacht. Ohne Zusatzgewicht heißt: Körpergewicht, nicht "keine Daten".`;
     } else {
       exPrompt += `
 

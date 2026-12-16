@@ -10,7 +10,7 @@ trägt ihre Backlog-Änderung mit; bis zum Merge steht sie nur dort).
 Kennzeichnung: **[A]** autonom erlaubt · **[F]** Freigabe von Jimmy nötig · **[P]** wartet auf Jimmy
 (Info, Entscheidung oder Handgriff außerhalb des Repos). Priorität: P1 (zuerst) bis P3.
 
-Zuletzt aktualisiert: 2026-12-15
+Zuletzt aktualisiert: 2026-12-16
 
 ---
 
@@ -84,6 +84,7 @@ finden sollen und was daran geändert wurde. Regel in `CLAUDE.md` (Cloud-Session
 
 | Datum | Fehler | Hätte finden sollen | Geändert |
 |---|---|---|---|
+| 2026-12-16 | KI-Feedback: Körpergewicht-Übung (3×10 ohne Gewicht, erste Session) hieß „keine Daten, nicht gemacht“ und stand doppelt im Text; außerdem leere Übungsliste bei „Andere Übung wählen“ im Tausch-Fenster | Test, der den Prompt für eine erste Session rendert (es gab nur Tests mit Vorher-Session), und ein Test des Tausch-Fensters mit der echten Übungsliste aus der View | `current_sets_list` im Prompt + Verifier, Volumen-Listen nur mit echten Änderungen (`firstSessionBodyweightPrompt.test.js`), Liste wird beim Öffnen des Tausch-Fensters geladen (dafür noch KEIN Test: die View ist nicht komponentengetestet, offen) |
 | 2026-12-15 | „Workout aus Text“: Jim sah bei „4 × 5“ nur die Sätze, nicht die Wdh. (Test lief gegen einen Server ohne den neuen Modus bzw. über einen defekten Tunnel) | Prüf-Log im Server (Modus, Zahl der Übungen mit Wdh.), Hinweis in der Übergabe, welcher Server die App bedient | Log `[plan-import] Modus workout`; Satz-Regel nennt „×“ und Leerzeichen ausdrücklich |
 | 11.11.2026 | Trainings-Erinnerung kam auf dem iPhone nie: `getPlugin()` gab das Capacitor-Plugin direkt aus einer async-Funktion zurück; auf iOS wirft der Promise-Abruf von `.then` am Plugin-Proxy, Planen, Löschen und Tipp-Listener schlugen still fehl. Bekanntes Muster (`capacitorPlugin.js`, `capacitorPluginThenable.test.js`), trotzdem neu eingebaut. | Selbst-Review und Test mit dem iOS-Proxy-Mock (die Planungstests mockten das Plugin als normales Objekt). Gefunden erst vom Copilot-Review zu #174. | `wrapPlugin` in `trainingReminder.js`; Regressionstest `trainingReminderThenable.test.js` mit Proxy (schlug vorher fehl); Regel in `.github/copilot-instructions.md`. |
 | 11.11.2026 | Trainings-Erinnerung, Fenster „Eigene Uhrzeit“: auf dem iPhone wurde die gewählte Zeit nicht übernommen. Die globale Knopf-Mindesthöhe (48 px) machte die Rad-Einträge höher als die angenommenen 40 px; das Rad zeigte eine andere Stunde, als es las. | Test im echten Browser mit Layout (Komponententests in happy-dom rechnen keine Größen). | Höhe wird gemessen, Mindesthöhe im Rad aufgehoben; Regressionstest mit 48-px-Einträgen; Hinweis zu fehlendem Layout in `agents.md`. Geprüft zusätzlich in Chromium (Handy-Ansicht) mit der echten Komponente. |
