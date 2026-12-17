@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { reactive, isReactive } from 'vue'
 import { createPurchases, trialDaysOf } from '../purchases.js'
 
 const intro = (over = {}) => ({ price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7, cycles: 1, ...over })
@@ -99,6 +100,16 @@ describe('Kaufen und Wiederherstellen', () => {
     const { yearly } = await p.loadPackages('u1')
     expect(await p.purchase('u1', yearly)).toBe('purchased')
     expect(plugin.purchasePackage).toHaveBeenCalledWith({ aPackage: yearly.raw })
+  })
+  it('Regression: ein Paket aus Vue-State (reaktiver Proxy) geht als schlichtes Objekt an die native Brücke', async () => {
+    const p = make()
+    const { yearly } = await p.loadPackages('u1')
+    const fromState = reactive({ ...yearly })
+    expect(isReactive(fromState.raw)).toBe(true)
+    await p.purchase('u1', fromState)
+    const sent = plugin.purchasePackage.mock.calls[0][0].aPackage
+    expect(isReactive(sent)).toBe(false)
+    expect(sent).toEqual(yearly.raw)
   })
   it('Abbruch durch die Person ist kein Fehler (userCancelled oder Code 1)', async () => {
     plugin.purchasePackage.mockRejectedValueOnce({ userCancelled: true })

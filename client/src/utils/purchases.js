@@ -105,7 +105,9 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
   async function purchase(uid, described) {
     const { plugin } = await prepare(uid)
     try {
-      await plugin.purchasePackage({ aPackage: described.raw })
+      // Als schlichtes Objekt übergeben: kommt das Paket aus Vue-State (reaktiver Proxy), erkennt die native Brücke es nicht
+      // als Objekt ("Must provide aPackage parameter", gefunden im Sandbox-Test 17.12.).
+      await plugin.purchasePackage({ aPackage: JSON.parse(JSON.stringify(described.raw)) })
       return 'purchased'
     } catch (error) {
       if (error?.userCancelled === true || String(error?.code) === ERROR_PURCHASE_CANCELLED) return 'cancelled'
