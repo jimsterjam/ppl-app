@@ -218,6 +218,14 @@ export function collectRawDataNumbers(structuredAnalysis) {
       for (const n of extractNumbersFromText(noteText)) add(n);
     }
 
+    // Erste Session einer Übung: Sätze ohne Vergleich (current_sets_list), gleiche Zahlen wie im Prompt erlaubt.
+    for (const s of ex.current_sets_list || []) {
+      add(s.set_number);
+      add(s.weight);
+      add(s.reps);
+      if (s.weight != null && s.reps != null) add(s.weight * s.reps);
+    }
+
     for (const s of ex.sets_comparison || []) {
       add(s.set_number);
       add(s.current_weight);
@@ -260,6 +268,7 @@ function weightValuesForExercise(ex) {
     if (v === null || v === undefined || !Number.isFinite(n)) return;
     values.push(round2(n), round2(Math.abs(n)));
   };
+  for (const s of ex?.current_sets_list || []) add(s.weight);
   for (const s of ex?.sets_comparison || []) {
     add(s.current_weight);
     add(s.previous_weight);

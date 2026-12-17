@@ -105,7 +105,7 @@ export const messages = {
       heroTitle: 'Bereit für dein Training?',
       title: 'Startbereich',
       weeklyProgress: "Wochenfortschritt: {done}/{goal} Trainings",
-      firstHint: "Wähle, was du heute trainierst: Push = Drücken, Pull = Ziehen, Legs = Beine, Full Body = alles. Favoriten sind gespeicherte Vorlagen, „Timer“ ist ein Intervall-Timer.",
+      firstHint: "Wähle, was du heute trainierst: Push = Drücken, Pull = Ziehen, Legs = Beine, Freies Workout = alles. Favoriten sind gespeicherte Vorlagen, „Timer“ ist ein Intervall-Timer.",
       // Platzhalter im Header, solange kein Anzeigename gesetzt ist - klickbar (siehe
       // HeaderBar.vue titleClickable), führt direkt zum Namens-Bearbeiten-Modal im Dashboard.
       yourNamePlaceholder: 'Dein Name',
@@ -133,13 +133,14 @@ export const messages = {
   startNext: 'Starte nächstes Workout',
   lastSaved: 'Zuletzt gespeichert',
   resumeDraft: 'Letztes Workout fortsetzen?',
-  fullBodyLabel: 'Full Body',
-  freestyleInfo: 'Full Body trainiert den ganzen Körper in einer Einheit.'
+  fullBodyLabel: 'Freies Workout',
+  freestyleInfo: '„Freies Workout“ trainiert den ganzen Körper in einer Einheit.'
   ,startModeTitle: 'Workout starten'
   ,startModeText: 'Möchtest du dein Workout selbst zusammenstellen oder generieren lassen?'
   ,startModeManual: 'Selbst zusammenstellen'
   ,startModeGenerate: 'Generieren lassen'
   ,startModeFavorites: 'Favorit auswählen'
+  ,startModeFromText: 'Workout aus Text'
   ,startModeTypeTitle: '{type} auswählen'
   ,allFavorites: 'Favoriten'
   ,allFavoritesEmpty: 'Noch keine Favoriten gespeichert.'
@@ -1415,7 +1416,7 @@ export const messages = {
       selectQuestion: 'Wähle eine Frage aus',
       selectToRead: 'Wähle eine Frage aus, um die Antwort zu sehen',
       gettingStarted: 'Erste Schritte',
-      gettingStartedText: "Tippe im Startbereich auf Push, Pull, Legs oder Full Body. Dann wählst du, wie du starten willst: „Selbst zusammenstellen“ (du suchst die Übungen aus), „Generieren lassen“ (die App stellt ein Workout für dich zusammen) oder „Favorit auswählen“ (eine gespeicherte Vorlage).\n\nDanach fragt die App nach deinem Ziel: Muskelaufbau oder Kraft. Davon hängen Wiederholungsziele, Gewichtsvorschlag und Pausenlänge ab. Während des Workouts bleibt das Ziel fest. Favoriten merken sich ihr Ziel und starten ohne diese Frage.\n\nIm Workout tippst du unten auf „Satz 1 starten“, stellst Wiederholungen und Gewicht ein und tippst „Satz geschafft“ – die Pause läuft dann automatisch. Am Ende tippst du auf Speichern. Wie das im Detail geht, steht unter „Workout Schritt für Schritt“.",
+      gettingStartedText: "Tippe im Startbereich auf Push, Pull, Legs oder Freies Workout. Dann wählst du, wie du starten willst: „Selbst zusammenstellen“ (du suchst die Übungen aus), „Generieren lassen“ (die App stellt ein Workout für dich zusammen) oder „Favorit auswählen“ (eine gespeicherte Vorlage).\n\nDanach fragt die App nach deinem Ziel: Muskelaufbau oder Kraft. Davon hängen Wiederholungsziele, Gewichtsvorschlag und Pausenlänge ab. Während des Workouts bleibt das Ziel fest. Favoriten merken sich ihr Ziel und starten ohne diese Frage.\n\nIm Workout tippst du unten auf „Satz 1 starten“, stellst Wiederholungen und Gewicht ein und tippst „Satz geschafft“ – die Pause läuft dann automatisch. Am Ende tippst du auf Speichern. Wie das im Detail geht, steht unter „Workout Schritt für Schritt“.",
       workoutFlow: 'Workout Schritt für Schritt',
       workoutFlowText: "1. Warm-up (optional): Mit dem Warm-up startet auch dein Gesamttimer (die Gym-Zeit oben). Du kannst das Warm-up überspringen – dann startet der Timer mit dem ersten Satz. Er läuft weiter, auch wenn du die App kurz verlässt.\n\n2. Hinweis lesen: Über den Sätzen jeder Übung steht ein Kasten mit deinem Ziel für heute, z. B. „↑ Heute 102,5 kg probieren“ oder „Heute 10 Wdh. pro Satz versuchen“. Das ⓘ daneben erklärt, wie der Vorschlag zustande kommt.\n\n3. Satz starten: Tippe unten auf „Satz 1 starten“. Du siehst nur noch diesen Satz, groß: Stelle Wiederholungen und Gewicht ein und tippe auf „Satz geschafft“. Graue Werte in der Übersicht hat die App vom letzten Mal übernommen – passen sie, musst du nichts ändern.\n\n4. Pause: Sie startet automatisch und zeigt den nächsten Satz. War der letzte Satz zu schwer, passt du Wiederholungen und Gewicht des nächsten Satzes noch an. Danach geht es automatisch weiter – bei Übungen auf Zeit (z. B. Plank) startet auch der Timer von selbst.\n\n5. Übersicht: Mit „Übersicht“ oben verlässt du die Großansicht, z. B. um etwas zu ändern oder eine Übung hinzuzufügen. Nichts stoppt dabei; unten bringt dich „Öffnen“ zurück. In der Übersicht kannst du Werte auch direkt eintragen und mit „Abhaken“ abhaken; nochmal auf das ✓ tippen nimmt den Haken wieder weg.\n\n6. Aufwärmsätze (optional): Mit „+ Aufwärmsatz“ unter der Übung fügst du leichte Sätze hinzu. Sie zählen nicht für den Gewichtsvorschlag.\n\n7. Notiz (optional): Bei „Notiz“ unter der Übung hältst du fest, wie es lief oder was du bewusst anders machst. Der KI-Coach liest das mit.\n\n8. Speichern: Hast du Sätze nicht abgehakt oder ungewöhnliche Werte eingetragen, zeigt die App vorher „Kurz prüfen“. Dort kannst du korrigieren oder trotzdem speichern. Ein gespeichertes Workout lässt sich noch eine Weile bearbeiten – bis wann, zeigt der Hinweis oben im Workout.\n\nGut zu wissen: Wechselst du während des Workouts in einen anderen Tab, läuft alles weiter. Über den Workout-Tab unten kommst du jederzeit zurück. „Abbrechen“ verwirft das Workout.",
       symbols: 'Symbole & Farben',
@@ -1663,7 +1664,7 @@ export const messages = {
       rulesItem4: 'Dokumentiere jeden Satz, jedes Gewicht, jede Wiederholung.',
       rulesItem5: 'Bewerte Fortschritt über Wochen, nicht über eine einzelne Session.',
       step3Title: 'So startest du',
-      step3Text: "Tippe im Startbereich auf Push, Pull, Legs oder Full Body. Dann stellst du das Workout selbst zusammen, lässt es dir von der App generieren oder nimmst einen Favoriten (gespeicherte Vorlage). Danach wählst du dein Ziel: Muskelaufbau (meist 8–12 Wiederholungen) oder Kraft (meist 1–6 Wiederholungen). Das Ziel bestimmt Wiederholungen, Gewichtsvorschlag und Pausen.",
+      step3Text: "Tippe im Startbereich auf Push, Pull, Legs oder Freies Workout. Dann stellst du das Workout selbst zusammen, lässt es dir von der App generieren oder nimmst einen Favoriten (gespeicherte Vorlage). Danach wählst du dein Ziel: Muskelaufbau (meist 8–12 Wiederholungen) oder Kraft (meist 1–6 Wiederholungen). Das Ziel bestimmt Wiederholungen, Gewichtsvorschlag und Pausen.",
       step4Title: "Trainingspläne",
       step4Text: "Du musst nicht jedes Mal neu überlegen, was heute dran ist. Tippe im Startbereich auf „Trainingsplan anlegen“ und wähle eine Vorlage, zum Beispiel Push/Pull/Legs an drei oder sechs Tagen, und die Stufe Anfänger oder Fortgeschritten. Im Startbereich steht dann „Heute“ mit deinem nächsten Training. Nach dem Speichern rückt der Plan weiter.\n\nEs gibt bewusst nur wenige Pläne: fbe setzt auf Push/Pull/Legs, und gutes Training muss nicht kompliziert sein. Hunderte Varianten bringen dich nicht weiter – bei denselben Übungen bleiben und sauber dokumentieren schon.",
       step4ImportText: 'Hast du schon einen Plan, zum Beispiel vom Trainer oder aus einer Notiz? Tippe im Startbereich auf „Trainingsplan anlegen“ und wähle „Plan aus Text übernehmen“: Du fügst den Text ein, die App baut den Plan nach, und du prüfst ihn in einer Vorschau, bevor etwas gespeichert wird.',
@@ -1985,6 +1986,36 @@ export const messages = {
       errorSave: 'Der Plan konnte nicht gespeichert werden. Bitte versuche es erneut.',
       errorEmpty: 'Alle Übungen sind weggelassen. Wähle mindestens eine Übung.'
     },
+    workoutImport: {
+      title: 'Workout aus Text',
+      intro: 'Füge ein einzelnes Workout als Text ein, zum Beispiel eine Übung mit Sätzen und Wiederholungen pro Zeile („Bench Press 5x3“). Die App liest Übungen, Sätze, Wiederholungen und Gewichte.',
+      textLabel: 'Text deines Workouts',
+      textPlaceholder: 'z. B. Bench Press 5x3, Row 4x8 60 kg, Face Pull 3x15',
+      create: 'Workout erstellen',
+      creating: 'Workout wird gelesen …',
+      errorNoPlan: 'In diesem Text habe ich kein Workout gefunden. Schreibe die Übungen mit Sätzen und Wiederholungen auf, zum Beispiel „Bench Press 5x3“.',
+      errorMonthlyLimit: 'Du hast in diesem Monat schon {limit} Text ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Ab dem {date} geht es wieder. Bis dahin kannst du Workouts selbst zusammenstellen. | Du hast in diesem Monat schon {limit} Texte ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Ab dem {date} geht es wieder. Bis dahin kannst du Workouts selbst zusammenstellen.',
+      errorMonthlyLimitNoDate: 'Du hast in diesem Monat schon {limit} Text ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Im nächsten Monat geht es wieder. | Du hast in diesem Monat schon {limit} Texte ausgewertet (Plan-Import und Workout aus Text zählen zusammen). Im nächsten Monat geht es wieder.',
+      previewTitle: 'Vorschau',
+      setsCount: '{count} Satz | {count} Sätze',
+      moreDays: 'Dein Text enthält mehrere Tage. Übernommen habe ich nur den ersten. Ganze Pläne legst du unter „Trainingsplan anlegen“ an.',
+      setsLabel: 'Sätze',
+      repsLabel: 'Wdh.',
+      setsAria: 'Sätze für {name}',
+      repsAria: 'Wiederholungen für {name}',
+      focusTitle: 'Ziel dieses Workouts',
+      focusDetected: 'Aus deinen Wiederholungen erkannt. Du kannst es ändern.',
+      focusManual: 'Im Text stehen keine Wiederholungen. Bitte wähle das Ziel selbst.',
+      nameLabel: 'Name (für den Favoriten)',
+      defaultName: 'Workout aus Text',
+      start: 'Jetzt starten',
+      saveFavorite: 'Als Favorit speichern',
+      working: 'Wird vorbereitet …',
+      favoriteSaved: '„{name}“ ist jetzt ein Favorit.',
+      favoriteLimit: 'Du hast für diesen Typ schon die höchste Zahl an Favoriten. Lösche zuerst einen.',
+      errorStart: 'Das Workout konnte nicht vorbereitet werden. Bitte versuche es erneut.',
+      errorFavorite: 'Der Favorit konnte nicht gespeichert werden. Prüfe den Namen und versuche es erneut.'
+    },
     wod: {
       title: 'Workout des Tages',
       rowAria: 'Workout des Tages öffnen',
@@ -2301,7 +2332,7 @@ export const messages = {
       heroTitle: 'Ready for your workout?',
       title: 'Launchpad',
       weeklyProgress: "Weekly progress: {done}/{goal} workouts",
-      firstHint: "Pick what you train today: Push = pressing, Pull = pulling, Legs = legs, Full Body = everything. Favorites are saved templates, “Timer” is an interval timer.",
+      firstHint: "Pick what you train today: Push = pressing, Pull = pulling, Legs = legs, Free Workout = everything. Favorites are saved templates, “Timer” is an interval timer.",
       yourNamePlaceholder: 'Your Name',
       greetingMorning: 'Good morning',
       greetingDay: 'Good day',
@@ -2327,13 +2358,14 @@ export const messages = {
   startNext: 'Start next workout',
   lastSaved: 'Last saved',
   resumeDraft: 'Resume last workout?',
-  fullBodyLabel: 'Full body',
-  freestyleInfo: 'Full body trains the entire body in one session.'
+  fullBodyLabel: 'Free Workout',
+  freestyleInfo: '“Free Workout” trains the entire body in one session.'
   ,startModeTitle: 'Start workout'
   ,startModeText: 'Do you want to build your workout manually or generate one?'
   ,startModeManual: 'Build manually'
   ,startModeGenerate: 'Generate workout'
   ,startModeFavorites: 'Choose favorite'
+  ,startModeFromText: 'Workout from text'
   ,startModeTypeTitle: 'Choose {type}'
   ,allFavorites: 'Favorites'
   ,allFavoritesEmpty: 'No favorites saved yet.'
@@ -3588,7 +3620,7 @@ export const messages = {
       selectQuestion: 'Select a question',
       selectToRead: 'Select a question to see the answer',
       gettingStarted: 'Getting started',
-      gettingStartedText: "On the launchpad, tap Push, Pull, Legs or Full Body. Then choose how to start: “Build manually” (you pick the exercises), “Generate workout” (the app puts one together for you) or “Choose favorite” (a saved template).\n\nNext, the app asks for your goal: muscle building or strength. Rep targets, the weight suggestion and rest length depend on it. The goal stays fixed during the workout. Favorites remember their goal and start without asking.\n\nIn the workout, tap “Start set 1” at the bottom, set reps and weight and tap “Set done” – the rest then starts automatically. At the end, tap Save. The details are under “Your workout step by step”.",
+      gettingStartedText: "On the launchpad, tap Push, Pull, Legs or Free Workout. Then choose how to start: “Build manually” (you pick the exercises), “Generate workout” (the app puts one together for you) or “Choose favorite” (a saved template).\n\nNext, the app asks for your goal: muscle building or strength. Rep targets, the weight suggestion and rest length depend on it. The goal stays fixed during the workout. Favorites remember their goal and start without asking.\n\nIn the workout, tap “Start set 1” at the bottom, set reps and weight and tap “Set done” – the rest then starts automatically. At the end, tap Save. The details are under “Your workout step by step”.",
       workoutFlow: 'Your workout step by step',
       workoutFlowText: "1. Warm-up (optional): The warm-up also starts your total timer (the gym time at the top). You can skip the warm-up – then the timer starts with the first set. It keeps running even if you leave the app for a moment.\n\n2. Read the hint: Above each exercise's sets there's a box with today's goal, e.g. “↑ Try 102.5 kg today” or “Try 10 reps per set today”. The ⓘ next to it explains how the suggestion works.\n\n3. Start the set: Tap “Start set 1” at the bottom. You only see this set, large: set reps and weight and tap “Set done”. Grey values in the overview were carried over from last time – if they fit, you don't need to change anything.\n\n4. Rest: It starts automatically and shows the next set. If the last set was too hard, adjust the reps and weight of the next set. Then it continues automatically – for timed exercises (e.g. plank) the timer starts by itself too.\n\n5. Overview: “Overview” at the top leaves the full view, e.g. to change something or add an exercise. Nothing stops; “Open” at the bottom takes you back. In the overview you can also enter values directly and check off with “Check off”; tapping the ✓ again removes the check.\n\n6. Warm-up sets (optional): “+ Warm-up set” under the exercise adds light sets. They don't count towards the weight suggestion.\n\n7. Note (optional): Under the exercise, “Note” lets you write down how it went or what you do differently on purpose. The AI Coach reads it.\n\n8. Save: If sets aren't checked off or values look unusual, the app shows a “Quick check” first. You can correct things there or save anyway. A saved workout can still be edited for a while – the note at the top of the workout shows until when.\n\nGood to know: If you switch to another tab during a workout, everything keeps running. The workout tab at the bottom always takes you back. “Cancel” discards the workout.",
       symbols: 'Symbols & colors',
@@ -3836,7 +3868,7 @@ export const messages = {
       rulesItem4: 'Log every set, every weight, every rep.',
       rulesItem5: 'Judge progress over weeks, not a single session.',
       step3Title: 'How to get started',
-      step3Text: "In the home screen, tap Push, Pull, Legs or Full Body. Then build the workout yourself, let the app generate one, or pick a favorite (a saved template). Next choose your goal: muscle building (usually 8–12 reps) or strength (usually 1–6 reps). The goal sets reps, weight suggestion and rest times.",
+      step3Text: "In the home screen, tap Push, Pull, Legs or Free Workout. Then build the workout yourself, let the app generate one, or pick a favorite (a saved template). Next choose your goal: muscle building (usually 8–12 reps) or strength (usually 1–6 reps). The goal sets reps, weight suggestion and rest times.",
       step4Title: "Training plans",
       step4Text: "You do not have to figure out what is on today every time. Tap “Create a training plan” on the start screen and pick a template, for example push/pull/legs on three or six days, and the level beginner or advanced. The start screen then shows “Today” with your next workout. After you save, the plan moves on.\n\nThere are deliberately only a few plans: fbe focuses on push/pull/legs, and good training does not have to be complicated. Hundreds of variations will not get you further – sticking with the same exercises and logging cleanly will.",
       step4ImportText: 'Already have a plan, for example from a coach or a note? Tap “Create a training plan” on the start screen and choose “Import a plan from text”: you paste the text, the app rebuilds the plan, and you check it in a preview before anything is saved.',
@@ -4157,6 +4189,36 @@ export const messages = {
       saved: 'Plan “{name}” saved.',
       errorSave: 'The plan could not be saved. Please try again.',
       errorEmpty: 'All exercises are skipped. Pick at least one exercise.'
+    },
+    workoutImport: {
+      title: 'Workout from text',
+      intro: 'Paste a single workout as text, for example one exercise with sets and reps per line (“Bench Press 5x3”). The app reads exercises, sets, reps and weights.',
+      textLabel: 'Text of your workout',
+      textPlaceholder: 'e.g. Bench Press 5x3, Row 4x8 60 kg, Face Pull 3x15',
+      create: 'Create workout',
+      creating: 'Reading your workout …',
+      errorNoPlan: 'I could not find a workout in this text. Write the exercises with sets and reps, for example “Bench Press 5x3”.',
+      errorMonthlyLimit: 'You have already processed {limit} text this month (plan import and workout from text count together). It works again from {date}. Until then you can build workouts yourself. | You have already processed {limit} texts this month (plan import and workout from text count together). It works again from {date}. Until then you can build workouts yourself.',
+      errorMonthlyLimitNoDate: 'You have already processed {limit} text this month (plan import and workout from text count together). It works again next month. | You have already processed {limit} texts this month (plan import and workout from text count together). It works again next month.',
+      previewTitle: 'Preview',
+      setsCount: '{count} set | {count} sets',
+      moreDays: 'Your text contains several days. I only took the first one. You can create whole plans under “Create a training plan”.',
+      setsLabel: 'Sets',
+      repsLabel: 'Reps',
+      setsAria: 'Sets for {name}',
+      repsAria: 'Reps for {name}',
+      focusTitle: 'Goal of this workout',
+      focusDetected: 'Detected from your reps. You can change it.',
+      focusManual: 'The text has no reps. Please choose the goal yourself.',
+      nameLabel: 'Name (for the favorite)',
+      defaultName: 'Workout from text',
+      start: 'Start now',
+      saveFavorite: 'Save as favorite',
+      working: 'Getting ready …',
+      favoriteSaved: '“{name}” is now a favorite.',
+      favoriteLimit: 'You already have the maximum number of favorites for this type. Delete one first.',
+      errorStart: 'The workout could not be prepared. Please try again.',
+      errorFavorite: 'The favorite could not be saved. Check the name and try again.'
     },
     wod: {
       title: 'Workout of the Day',

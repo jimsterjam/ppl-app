@@ -219,6 +219,38 @@ describe('POST /api/plan-import/parse', () => {
     assert.equal(releaseFailures, 96)
   })
 
+  test('Modus "workout": Workout-Prompt an die KI, Antwort mit Wiederholungen und nur dem ersten Tag', async () => {
+    model = async () => ({ planFound: true, days: [
+      { label: 'A', exercises: [{ name: 'Bench Press', sets: 5, reps: 3 }] },
+      { label: 'B', exercises: [{ name: 'Squat', sets: 3, reps: 5 }] }
+    ] })
+    const res = await post({ text: PLAN_TEXT, mode: 'workout' })
+    assert.equal(res.status, 200)
+    const { plan } = await res.json()
+    assert.equal(plan.days.length, 1)
+    assert.equal(plan.days[0].exercises[0].reps, 3)
+    assert.equal(plan.moreDays, true)
+    assert.match(calls[0][0].content, /einzelnen Krafttrainings-Workouts/)
+  })
+
+  test('Gegenfall: unbekannter Modus und fehlender Modus verhalten sich wie der Plan-Import (keine Wiederholungen)', async () => {
+    for (const mode of [undefined, 'admin', 7]) {
+      calls = []
+      const res = await post({ text: PLAN_TEXT, ...(mode === undefined ? {} : { mode }) })
+      assert.equal(res.status, 200)
+      const { plan } = await res.json()
+      assert.equal('reps' in plan.days[0].exercises[0], false)
+      assert.doesNotMatch(calls[0][0].content, /einzelnen Krafttrainings-Workouts/)
+    }
+  })
+
+  test('Modus "workout" zählt aufs selbe Monatskontingent (Platz wird beansprucht, bei Fehler zurückgegeben)', async () => {
+    model = async () => { throw new Error('boom') }
+    assert.equal((await post({ text: PLAN_TEXT, mode: 'workout' }, 'member1')).status, 502)
+    assert.equal(claimCalls.length, 1)
+    assert.equal(released.length, 1)
+  })
+
   test('Zu kurzer Text verbraucht kein Kontingent', async () => {
     assert.equal((await post({ text: 'kurz' }, 'member1')).status, 400)
     assert.deepEqual(claimCalls, [])

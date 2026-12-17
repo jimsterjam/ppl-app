@@ -46,6 +46,16 @@ describe('useScrollLock', () => {
     expect(document.body.style.overflow).toBe('')
   })
 
+  it('Regler im Fenster lässt sich ziehen (iOS bricht sonst ab), Regler im Seiteninhalt bleibt gesperrt', () => {
+    document.getElementById('modal').insertAdjacentHTML('beforeend', '<input id="slider" type="range" /><input id="modal-text" type="text" />')
+    document.getElementById('page').insertAdjacentHTML('beforeend', '<input id="pageslider" type="range" />')
+    const { lock } = useScrollLock()
+    lock()
+    expect(swipe($('slider'), 300, 250).defaultPrevented).toBe(false)
+    expect(swipe($('pageslider'), 300, 250).defaultPrevented).toBe(true)
+    expect(swipe($('modal-text'), 300, 250).defaultPrevented).toBe(true)
+  })
+
   it('Liste im Seiteninhalt hinter dem Fenster scrollt nicht (Copilot-Review #175)', () => {
     scrollable($('pagelist'))
     useScrollLock().lock()

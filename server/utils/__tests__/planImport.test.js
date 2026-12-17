@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  IMPORT_LIMITS, buildImportMessages, checkImportText, normalizeImportResult, sanitizeImportLanguage, sanitizeImportText
+  IMPORT_LIMITS, buildImportMessages, sanitizeImportMode, checkImportText, normalizeImportResult, sanitizeImportLanguage, sanitizeImportText
 } from '../planImport.js'
 import { PLAN_LIMITS } from '../trainingPlanValidation.js'
 
@@ -27,6 +27,18 @@ describe('sanitizeImportText', () => {
   test('zu kurzer Text wird abgelehnt, ausreichend langer nicht', () => {
     assert.equal(checkImportText('Bench 3x8'), 'TEXT_TOO_SHORT')
     assert.equal(checkImportText('Tag 1: Bench Press 3x8, Squat 3x8'), null)
+  })
+})
+
+describe('buildImportMessages: Sätze aus "SätzexWiederholungen"', () => {
+  test('der Prompt nennt "5x3" ausdrücklich als 5 Sätze (Fund Jim 15.12.: Sätze wurden nicht übernommen)', () => {
+    const system = buildImportMessages('x'.repeat(30), 'de')[0].content
+    assert.match(system, /"5x3" = 5 Sätze/)
+    assert.match(system, /ERSTE Zahl/)
+    // Schreibweisen aus Jims Test (15.12.): Malzeichen × mit Leerzeichen
+    assert.match(system, /"5 × 2" = 5 Sätze/)
+    // Wiederholungen bleiben bewusst draußen: der Plan kennt keine Wiederholungen (kommen aus dem Workout-Ziel)
+    assert.match(system, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
   })
 })
 
@@ -129,5 +141,61 @@ describe('normalizeImportResult', () => {
     assert.deepEqual(Object.keys(r.plan).sort(), ['cut', 'days', 'name', 'weeksDetected', 'weightsInPercent'])
     assert.deepEqual(Object.keys(r.plan.days[0]).sort(), ['cutExercises', 'exercises', 'label'])
     assert.deepEqual(Object.keys(r.plan.days[0].exercises[0]).sort(), ['muscleGroup', 'name', 'sets', 'timed', 'weightKg'])
+  })
+})
+
+describe('Modus "workout" (Workout aus Text, Absprache Jimmy 15.12.)', () => {
+  const raw = {
+    planFound: true,
+    days: [
+      { label: 'A', exercises: [{ name: 'Bench Press', sets: 5, reps: '3' }, { name: 'Squat', sets: 3, reps: 0 }, { name: 'Row', sets: 3, reps: 'viele' }] },
+      { label: 'B', exercises: [{ name: 'Deadlift', sets: 3, reps: 5 }] }
+    ]
+  }
+
+  test('sanitizeImportMode kennt nur plan und workout, alles andere ist plan', () => {
+    assert.equal(sanitizeImportMode('workout'), 'workout')
+    assert.equal(sanitizeImportMode('plan'), 'plan')
+    for (const bad of [undefined, null, '', 'WORKOUT', 'admin', 5, {}]) assert.equal(sanitizeImportMode(bad), 'plan')
+  })
+
+  test('der Prompt behält die Wiederholungen und verlangt nur den ersten Tag; der Plan-Prompt verwirft sie weiter', () => {
+    const workout = buildImportMessages('x'.repeat(30), 'de', 'workout')[0].content
+    assert.match(workout, /"reps" = Wiederholungen je Satz/)
+    assert.match(workout, /nur den ERSTEN Trainingstag/)
+    assert.doesNotMatch(workout, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
+    assert.match(workout, /"5x3" = 5 Sätze/)
+    assert.match(workout, /"5 × 2" = 5 Sätze/)
+    const plan = buildImportMessages('x'.repeat(30), 'de')[0].content
+    assert.match(plan, /Wiederholungen, Pausen und Tempo nicht ausgeben/)
+    assert.doesNotMatch(plan, /"reps" = /)
+  })
+
+  test('Ergebnis: Wiederholungen je Übung (ganze Zahl 1-100, sonst null), nur der erste Tag, moreDays gesetzt', () => {
+    const result = normalizeImportResult(raw, { mode: 'workout' })
+    assert.equal(result.ok, true)
+    assert.equal(result.plan.days.length, 1)
+    assert.equal(result.plan.moreDays, true)
+    assert.deepEqual(result.plan.days[0].exercises.map((e) => [e.name, e.sets, e.reps]), [['Bench Press', 5, 3], ['Squat', 3, null], ['Row', 3, null]])
+  })
+
+  test('Gegenfall: im Plan-Modus gibt es keine Wiederholungen und alle Tage bleiben', () => {
+    const result = normalizeImportResult(raw)
+    assert.equal(result.plan.days.length, 2)
+    assert.equal('moreDays' in result.plan, false)
+    assert.equal(result.plan.days[0].exercises.some((e) => 'reps' in e), false)
+  })
+
+  test('moreDays kommt auch, wenn die KI nur einen Tag liefert, aber das Quell-Flag setzt', () => {
+    const one = { planFound: true, moreDays: true, days: [{ exercises: [{ name: 'Bench Press', sets: 3, reps: 5 }] }] }
+    assert.equal(normalizeImportResult(one, { mode: 'workout' }).plan.moreDays, true)
+    assert.equal(normalizeImportResult({ ...one, moreDays: false }, { mode: 'workout' }).plan.moreDays, false)
+    assert.match(buildImportMessages('x', 'de', 'workout')[0].content, /"moreDays":false/)
+  })
+
+  test('Gegenfall: Wiederholungen aus dem Text werden begrenzt (Bruchzahl, negativ, riesig, Objekt)', () => {
+    const odd = { planFound: true, days: [{ exercises: ['1.5', -3, 5000, {}, [], null].map((reps, i) => ({ name: `Ex ${i}`, reps })) }] }
+    const reps = normalizeImportResult(odd, { mode: 'workout' }).plan.days[0].exercises.map((e) => e.reps)
+    assert.deepEqual(reps, [null, null, null, null, null, null])
   })
 })

@@ -1,7 +1,8 @@
 import { buildCatalogIndex, catalogNames, findCatalogEntryByName } from './exerciseMatch'
 import { PLAN_LIMITS, cleanPlanText } from './trainingPlan'
 import { deriveDayType } from './planBuilder'
-import { measureModeField } from './measureMode'
+import { measureModeField, sanitizeMeasureMode } from './measureMode'
+import { buildTemplateExercise } from './planFromTemplate'
 
 // Plan-Import (Absprache Jimmy 11.12.): Die KI (Server, routes/planImport.js) liefert Tage, Übungen, Sätze und Startgewichte
 // als Vorschau. Hier der Teil im Client: jede Übung dem Katalog zuordnen, dem Nutzer die Wahl lassen, was mit Unbekanntem
@@ -203,6 +204,8 @@ export function buildImportPreview(serverPlan, catalog) {
       return {
         name: String(item?.name || ''),
         sets: item?.sets,
+        // Nur im Modus „Workout aus Text“ vom Server mitgeliefert (null = im Text nicht angegeben)
+        reps: Number.isInteger(item?.reps) ? item.reps : null,
         weightKg: item?.weightKg ?? null,
         muscleGroup: item?.muscleGroup || 'other',
         timed: item?.timed === true,
@@ -222,6 +225,7 @@ export function buildImportPreview(serverPlan, catalog) {
     days,
     weeksDetected: serverPlan?.weeksDetected === true,
     weightsInPercent: serverPlan?.weightsInPercent === true,
+    moreDays: serverPlan?.moreDays === true,
     cut: {
       days: Number(cut.days) || 0,
       dayLabels: Array.isArray(cut.dayLabels) ? cut.dayLabels : [],
@@ -353,4 +357,89 @@ export function previewToPlanInput(preview, { createdIds = new Map(), planName =
     })
   }
   return { name: cleanPlanText(planName || preview?.name, PLAN_LIMITS.maxName), days: days.slice(0, PLAN_LIMITS.maxDays) }
+}
+
+// --- Workout aus Text (Absprache Jimmy 15.12.): EIN Workout statt Plan, mit Wiederholungen ----------------------------------
+
+// Ab so vielen Wiederholungen gilt ein Satz nicht mehr als Kraft-Satz (gleiche Grenze wie die Kraft-Zielbereiche 3-6 in
+// utils/weightSuggestion.js REP_TARGETS: Grundübungen 3-6, 7 = Übergang)
+export const STRENGTH_MAX_REPS = 6
+const DEFAULT_REPS = { strength: 5, hypertrophy: 10 }
+
+/**
+ * Fokus des Workouts aus den Wiederholungen (feste Regel, Absprache Jimmy 15.12.): liegt die Mehrheit der Sätze bei höchstens
+ * 6 Wiederholungen, ist es Kraft, sonst Muskelaufbau. Zählt nur Sätze mit Wiederholungen von nicht weggelassenen Übungen
+ * (Zeit-Übungen zählen nicht). Gleichstand und alles ab 7 = Muskelaufbau. Keine Angabe im Text: null (der Nutzer wählt).
+ * @returns {'strength'|'hypertrophy'|null}
+ */
+export function detectWorkoutFocus(preview) {
+  let strength = 0
+  let total = 0
+  const duplicates = findDuplicateRows(preview)
+  for (const [dIndex, day] of (preview?.days || []).slice(0, 1).entries()) {
+    for (const [eIndex, ex] of day.exercises.entries()) {
+      if (duplicates.has(`${dIndex}-${eIndex}`) || ex.choice === 'skip' || ex.timed || !Number.isInteger(ex.reps) || ex.reps < 1) continue
+      const sets = Math.max(1, Math.min(PLAN_LIMITS.maxSets, Number(ex.sets) || 3))
+      total += sets
+      if (ex.reps <= STRENGTH_MAX_REPS) strength += sets
+    }
+  }
+  if (!total) return null
+  return strength * 2 > total ? 'strength' : 'hypertrophy'
+}
+
+/** Sätze und Wiederholungen einer Zeile ändern (neue Vorschau). Sätze 1 bis Planmaximum, Wiederholungen 1-100 oder leer. */
+export function setExerciseNumbers(preview, dayIndex, exIndex, { sets, reps } = {}) {
+  const clampInt = (value, min, max) => {
+    const n = typeof value === 'number' ? value : /^\s*\d{1,3}\s*$/.test(String(value)) ? Number(value) : NaN
+    return Number.isInteger(n) ? Math.min(max, Math.max(min, n)) : null
+  }
+  return {
+    ...preview,
+    days: preview.days.map((day, i) => (i !== dayIndex ? day : {
+      ...day,
+      exercises: day.exercises.map((ex, j) => {
+        if (j !== exIndex) return ex
+        const next = { ...ex }
+        if (sets !== undefined) next.sets = clampInt(sets, 1, PLAN_LIMITS.maxSets) ?? ex.sets
+        if (reps !== undefined) next.reps = clampInt(reps, 1, 100)
+        return next
+      })
+    }))
+  }
+}
+
+/**
+ * Übungen des Workouts aus der bestätigten Vorschau (nur der erste Tag): Format wie beim Start eines Plan-Tags
+ * (`buildTemplateExercise`), dazu die Wiederholungen aus dem Text in jedem Satz. Ohne Angabe im Text gilt der Standard des Fokus.
+ * Gewicht aus dem Text ist in allen Sätzen vorbelegt (nur bei Gewicht-Übungen). Je Übung nur einmal.
+ * @param {object} preview
+ * @param {{ createdIds?: Map<string, string>, goal?: 'strength'|'hypertrophy' }} [options]
+ */
+export function previewToWorkoutExercises(preview, { createdIds = new Map(), goal = 'hypertrophy' } = {}) {
+  const day = (preview?.days || [])[0]
+  if (!day) return []
+  const fallbackReps = DEFAULT_REPS[goal === 'strength' ? 'strength' : 'hypertrophy']
+  const out = []
+  const used = new Set()
+  for (const ex of day.exercises) {
+    if (ex.choice === 'skip') continue
+    const isCatalog = ex.choice === 'catalog' && ex.entry
+    const id = isCatalog ? entryId(ex.entry) : createdIds.get(ex.name.trim().toLowerCase())
+    if (!id || used.has(id)) continue
+    used.add(id)
+    const base = isCatalog
+      ? { ...ex.entry, _id: id }
+      : { _id: id, name: ex.name.trim(), name_en: ex.name.trim(), muscleGroup: ex.muscleGroup || '', ...measureModeField(ex.timed ? 'time' : 'weight') }
+    const sets = Math.max(1, Math.min(PLAN_LIMITS.maxSets, Number(ex.sets) || 3))
+    const built = buildTemplateExercise(base, sets, ex.weightKg)
+    const repsMode = sanitizeMeasureMode(base.measureMode) !== 'time'
+    if (repsMode) {
+      const reps = Number.isInteger(ex.reps) && ex.reps >= 1 ? ex.reps : fallbackReps
+      built.reps = reps
+      built.setDetails = built.setDetails.map((set) => ({ ...set, reps }))
+    }
+    out.push(built)
+  }
+  return out
 }

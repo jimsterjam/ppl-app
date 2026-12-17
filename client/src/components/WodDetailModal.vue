@@ -7,8 +7,11 @@
     type="info"
     modal-class="wod-modal"
     :close-on-confirm="false"
+    :extra-text="editLog ? t('wod.delete') : ''"
+    :close-on-extra="false"
     @update:model-value="$emit('update:modelValue', $event)"
     @confirm="panel?.save()"
+    @extra="confirmDelete = true"
   >
     <WodWorkoutPanel
       ref="panel"
@@ -20,6 +23,15 @@
       @saved="$emit('saved', $event)"
     />
   </AppModal>
+  <!-- Versehentlich gespeicherte Einträge müssen sich löschen lassen (Jimmy 14.12.); erst nach Rückfrage -->
+  <AppModal
+    v-model="confirmDelete"
+    :title="t('wod.delete')"
+    :message="t('wod.deleteConfirm')"
+    :confirm-text="t('wod.deleteYes')"
+    type="danger"
+    @confirm="doDelete"
+  />
 </template>
 
 <script setup>
@@ -31,6 +43,7 @@ import AppModal from '@/components/AppModal.vue'
 import WodWorkoutPanel from '@/components/WodWorkoutPanel.vue'
 import { getWodById } from '@/data/wods'
 import { useWodAccess } from '@/composables/useWodAccess'
+import { useWodStore } from '@/stores/wodStore'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -40,10 +53,16 @@ const props = defineProps({
   // true: Link "Meine Workouts" ausblenden (wenn das Fenster schon aus dieser Ansicht kommt)
   hideHistoryLink: { type: Boolean, default: false }
 })
-defineEmits(['update:modelValue', 'saved'])
+const emit = defineEmits(['update:modelValue', 'saved'])
 
 const { t } = useI18n()
 const panel = ref(null)
+const store = useWodStore()
+const confirmDelete = ref(false)
+function doDelete() {
+  if (props.editLog?.clientId) store.remove(props.editLog.clientId)
+  emit('update:modelValue', false)
+}
 const wodAccess = useWodAccess()
 // Gesperrte Workouts (Pro) zeigen nie Übungen, Ablauf oder Timer (Absprache 10.12.)
 const title = computed(() => {

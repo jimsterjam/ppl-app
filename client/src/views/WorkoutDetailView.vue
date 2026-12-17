@@ -2846,6 +2846,10 @@ const coachActive = computed(() => Boolean(workout.value) && !loading.value && !
 
 // --- Übung wechseln (⇄) -------------------------------------------------------------------
 const showSwapModal = ref(false)
+// „Übung wechseln“ → „Andere Übung wählen“ braucht dieselbe Liste (sonst leer, siehe Fehler 16.12.)
+watch(showSwapModal, (val) => {
+  if (val && !allExercises.value.length && !exercisesLoading.value) loadAllExercises()
+})
 const swapIndex = ref(-1)
 const swapPlanDayLabel = ref('')
 const swapExercise = computed(() => workout.value?.exercises?.[swapIndex.value] || null)

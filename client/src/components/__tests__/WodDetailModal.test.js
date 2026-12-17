@@ -159,6 +159,33 @@ describe('WodDetailModal', () => {
     expect(api.saveWodLog).not.toHaveBeenCalled()
   })
 
+  it('Löschen (Jimmy 14.12.): nur beim Bearbeiten, erst nach Rückfrage; Abbrechen löscht nichts', async () => {
+    api.deleteWodLog.mockReset().mockResolvedValue({ status: 'ok' })
+    const log = { clientId: 'wl_del_000001', wodId: 'wod-03', date: '2026-12-02', rounds: null, timeSeconds: 700, note: '', createdAt: '2026-12-02T10:00:00Z' }
+    // Gegenfall: neuer Eintrag hat keinen Löschen-Link
+    const fresh = await open()
+    expect(fresh.find('.extra-link').exists()).toBe(false)
+    fresh.unmount()
+
+    const w = await open({ wodId: 'wod-03', editLog: log })
+    await w.find('.extra-link').trigger('click')
+    await flushPromises()
+    expect(api.deleteWodLog).not.toHaveBeenCalled()
+    const dialogs = w.findAll('.modal-overlay')
+    expect(dialogs.length).toBe(2)
+    // Abbrechen in der Rückfrage: nichts passiert
+    await dialogs[1].find('.btn.secondary').trigger('click')
+    await flushPromises()
+    expect(api.deleteWodLog).not.toHaveBeenCalled()
+    // Bestätigen: Eintrag wird gelöscht, Fenster schließt
+    await w.find('.extra-link').trigger('click')
+    await flushPromises()
+    await w.findAll('.modal-overlay')[1].find('.btn.primary').trigger('click')
+    await flushPromises()
+    expect(api.deleteWodLog).toHaveBeenCalledWith('token-1', 'wl_del_000001')
+    expect(w.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
   it('Schließen ohne Speichern sendet nichts', async () => {
     const w = await open()
     await w.find('.modal-actions .btn.secondary').trigger('click')

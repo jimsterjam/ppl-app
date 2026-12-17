@@ -62,7 +62,7 @@
           </p>
           <div class="type-grid">
             <button v-for="tile in typeTiles" :key="tile.type" class="type-tile" :class="{ 'is-next': tile.type === nextType }" type="button" @click="openStartMode(tile.type)">
-              {{ tile.label }}
+              {{ tile.label.replace(' ', '\n') }}
             </button>
           </div>
           <div class="quick-bar">
@@ -121,6 +121,10 @@
             </button>
             <button class="quick-mode-btn" type="button" @click="chooseStartPath('generate')">
               {{ $t('dashboard.startModeGenerate') }}
+            </button>
+            <!-- Workout aus Text (Absprache Jimmy 15.12.): zunächst nur für freigeschaltete Konten wie der Plan-Import -->
+            <button v-if="workoutFromTextAvailable" class="quick-mode-btn" type="button" data-testid="start-from-text" @click="openWorkoutFromText">
+              {{ $t('dashboard.startModeFromText') }}
             </button>
           </template>
 
@@ -297,6 +301,7 @@ import { isDraftDeleted } from '@/utils/draftTombstones'
 import { deleteWorkout } from '@/api/workouts'
 import { analyzeRecentTypes } from '@/utils/nextWorkoutType'
 import { showFirstUseHint } from '@/utils/dashboardHints'
+import { planImportAvailable } from '@/utils/planImportAccess'
 import { buildWorkoutBuilderRoute, normalizeBuilderWorkoutType, saveWorkoutBuilderPrefill, getDetailDraftKey as buildDetailDraftKey } from '@/utils/workoutBuilderFlow'
 import { hasActiveDraft, getActiveDraft, clearActiveDraft } from '@/utils/activeWorkoutDraft'
 import {
@@ -983,6 +988,13 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 const todayPlan = ref(null)
 const hasAnyPlan = ref(false)
 const planEntry = computed(() => planEntryTarget(hasAnyPlan.value))
+const workoutFromTextAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
+function openWorkoutFromText() {
+  if (wodTimerStore.noteBlockedWorkoutStart()) return
+  const type = normalizeBuilderWorkoutType(pendingWorkoutType.value)
+  closeStartModePanel()
+  router.push({ name: 'workout-import', query: { type } })
+}
 function openPlanEntry() {
   router.push({ name: planEntry.value.route })
 }
@@ -1709,6 +1721,8 @@ onActivated(async () => {
   font-size: 1.8rem;
   font-weight: 700;
   text-align: center;
+  line-height: 1.15;
+  white-space: pre-line; /* „Freies Workout“ steht zweizeilig (Platz), Jimmy 14.12. */
   cursor: pointer;
   transition: border-color 120ms ease, background 120ms ease;
 }

@@ -444,6 +444,9 @@ export function analyzeExercise(exerciseName, currentExRaw, previousExRaw = null
   let analysis = {
     exercise: exerciseName,
     current: currentStats,
+    // Arbeitssätze dieser Session (Fehler 16.12.): ohne Vorher-Session gibt es keinen Satzvergleich, die KI sah dann
+    // "Keine Satzdaten" und wertete z.B. 3x10 Körpergewicht-Sätze als nicht gemacht.
+    currentSets: getWorkingSetsArray(currentEx).filter((set) => set.reps > 0),
     previous: null,
     changes: {
       weight_change: 0,
@@ -794,14 +797,15 @@ export function structureAnalysisForAI(exerciseAnalyses, options = {}) {
   const stableExercises = exerciseAnalyses.filter(e => e.progression === 'stable');
 
   // Top-Fortschritte
+  // Nur echte Veränderungen: sonst steht eine unveränderte Übung (0 %) in beiden Listen und wird doppelt genannt.
   const topProgress = exerciseAnalyses
-    .filter(e => e.changes && e.changes.volume_change_percent !== undefined)
+    .filter(e => e.changes && e.changes.volume_change_percent > 0)
     .sort((a, b) => (b.changes.volume_change_percent || 0) - (a.changes.volume_change_percent || 0))
     .slice(0, 3);
 
   // Top-Rückgänge
   const topDeclines = exerciseAnalyses
-    .filter(e => e.changes && e.changes.volume_change_percent !== undefined)
+    .filter(e => e.changes && e.changes.volume_change_percent < 0)
     .sort((a, b) => (a.changes.volume_change_percent || 0) - (b.changes.volume_change_percent || 0))
     .slice(0, 3);
 
@@ -850,7 +854,9 @@ export function structureAnalysisForAI(exerciseAnalyses, options = {}) {
       // (vorherige Session mit echten Arbeitssätzen zu dieser Übung).
       ...(Array.isArray(ex.setsComparison) && ex.setsComparison.length > 0
         ? { sets_comparison: ex.setsComparison }
-        : {}),
+        : (Array.isArray(ex.currentSets) && ex.currentSets.length > 0
+          ? { current_sets_list: ex.currentSets.map((set, idx) => ({ set_number: idx + 1, weight: set.weight, reps: set.reps })) }
+          : {})),
 
       // Veränderungen (Fakten)
       changes: {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, detectWorkoutFocus, setExerciseNumbers, previewToWorkoutExercises, STRENGTH_MAX_REPS, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -330,6 +330,137 @@ describe('Zusatzgewicht: Variante "weighted" vorschlagen (Fund Jimmy 12.12.)', (
     const plain = pickCatalogEntry(preview, 0, 0, preview.days[0].exercises[0].plainEntry, { manual: false })
     expect(previewToPlanInput(plain).days[0].exercises[0].exerciseId).toBe('p1')
     expect(previewToPlanInput(preview).days[0].exercises[0].exerciseId).toBe('p2')
+  })
+})
+
+describe('Workout aus Text: Wiederholungen, Fokus, Übungen (Absprache Jimmy 15.12.)', () => {
+  const jimText = () => buildImportPreview({
+    name: '', weeksDetected: false, weightsInPercent: false, moreDays: false, cut: { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] },
+    days: [{ label: '', cutExercises: 0, exercises: [
+      { name: 'Bench Press Barbell', sets: 5, reps: 3, weightKg: null, muscleGroup: 'chest', timed: false },
+      { name: 'Medicine Ball Chest Pass', sets: 4, reps: 4, weightKg: null, muscleGroup: 'chest', timed: false },
+      { name: 'Band Triceps Pressdowns', sets: 2, reps: 8, weightKg: null, muscleGroup: 'triceps', timed: false }
+    ] }]
+  }, CATALOG)
+  const withReps = (rows) => ({
+    days: [{ exercises: rows.map(([sets, reps, extra = {}], i) => ({ name: `X${i}`, sets, reps, choice: 'catalog', timed: false, ...extra })) }]
+  })
+
+  it('Fokus: eine doppelte Zeile derselben Übung zählt nicht mit (sie wird nicht übernommen)', () => {
+    const rows = withReps([[3, 8, { name: 'Curl' }], [5, 5, { name: 'curl' }]])
+    expect(detectWorkoutFocus(rows)).toBe('hypertrophy')
+  })
+
+  it('Fokus: Jims Beispiel (5x3, 4x4, 2x8) ist Kraft, weil 9 von 11 Sätzen bei höchstens 6 Wiederholungen liegen', () => {
+    expect(detectWorkoutFocus(jimText())).toBe('strength')
+  })
+
+  it('Fokus: Grenze bei 6/7 Wiederholungen, Gleichstand = Muskelaufbau', () => {
+    expect(STRENGTH_MAX_REPS).toBe(6)
+    expect(detectWorkoutFocus(withReps([[3, 6]]))).toBe('strength')
+    expect(detectWorkoutFocus(withReps([[3, 7]]))).toBe('hypertrophy')
+    expect(detectWorkoutFocus(withReps([[3, 5], [3, 10]]))).toBe('hypertrophy') // 3 von 6 = kein Mehrheit
+    expect(detectWorkoutFocus(withReps([[4, 5], [3, 10]]))).toBe('strength') // 4 von 7
+    expect(detectWorkoutFocus(withReps([[3, 10], [3, 12], [2, 8]]))).toBe('hypertrophy')
+  })
+
+  it('Fokus Gegenfälle: ohne Wiederholungen null; weggelassene und Zeit-Übungen zählen nicht; nur der erste Tag zählt', () => {
+    expect(detectWorkoutFocus(withReps([[3, null]]))).toBeNull()
+    expect(detectWorkoutFocus(null)).toBeNull()
+    expect(detectWorkoutFocus({ days: [] })).toBeNull()
+    expect(detectWorkoutFocus(withReps([[10, 3, { choice: 'skip' }], [3, 10]]))).toBe('hypertrophy')
+    expect(detectWorkoutFocus(withReps([[10, 3, { timed: true }], [3, 10]]))).toBe('hypertrophy')
+    const two = { days: [withReps([[3, 10]]).days[0], withReps([[9, 3]]).days[0]] }
+    expect(detectWorkoutFocus(two)).toBe('hypertrophy')
+  })
+
+  it('Fokus: unsinnige Werte (0, negativ, Bruch, Text) zählen als „keine Angabe“', () => {
+    expect(detectWorkoutFocus(withReps([[3, 0], [3, -2], [3, 2.5], [3, '5']]))).toBeNull()
+  })
+
+  it('setExerciseNumbers begrenzt Sätze (1 bis Planmaximum) und Wiederholungen (1-100 oder leer), ändert nur die eine Zeile', () => {
+    const p = jimText()
+    const a = setExerciseNumbers(p, 0, 1, { sets: '6', reps: '12' })
+    expect([a.days[0].exercises[1].sets, a.days[0].exercises[1].reps]).toEqual([6, 12])
+    expect([a.days[0].exercises[0].sets, a.days[0].exercises[0].reps]).toEqual([5, 3])
+    expect(p.days[0].exercises[1].sets).toBe(4) // Original unverändert
+    const hi = setExerciseNumbers(p, 0, 0, { sets: 99, reps: 5000 })
+    expect([hi.days[0].exercises[0].sets, hi.days[0].exercises[0].reps]).toEqual([10, 100])
+    const lo = setExerciseNumbers(p, 0, 0, { sets: 0, reps: -4 })
+    expect([lo.days[0].exercises[0].sets, lo.days[0].exercises[0].reps]).toEqual([1, 1])
+    const empty = setExerciseNumbers(p, 0, 0, { sets: '', reps: '' })
+    expect([empty.days[0].exercises[0].sets, empty.days[0].exercises[0].reps]).toEqual([5, null]) // Sätze nie leer
+  })
+
+  it('Übungen: Sätze und Wiederholungen aus dem Text stehen in jedem Satz, Gewicht aus dem Text ist vorbelegt', () => {
+    const p = buildImportPreview({
+      name: '', weeksDetected: false, weightsInPercent: false, cut: { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] },
+      days: [{ label: '', cutExercises: 0, exercises: [{ name: 'Bench Press Barbell', sets: 5, reps: 3, weightKg: 80, muscleGroup: 'chest', timed: false }] }]
+    }, CATALOG)
+    const [ex] = previewToWorkoutExercises(p, { goal: 'strength' })
+    expect(ex.exerciseId).toBe('ex_1')
+    expect(ex.sets).toBe(5)
+    expect(ex.reps).toBe(3)
+    expect(ex.setDetails).toHaveLength(5)
+    expect(ex.setDetails.every((set) => set.reps === 3 && set.weight === 80)).toBe(true)
+  })
+
+  it('Übungen: bei repsTime-Übungen kommen die Wiederholungen in jeden Satz, bei reiner Zeit nicht', () => {
+    const mk = (measureMode) => {
+      const p = withReps([[3, 12]])
+      p.days[0].exercises[0] = { ...p.days[0].exercises[0], name: 'Y', entry: { _id: 'ex_y', name: 'Y', measureMode }, weightKg: null }
+      return previewToWorkoutExercises(p, { goal: 'hypertrophy' })[0]
+    }
+    expect(mk('repsTime').setDetails.map((set) => set.reps)).toEqual([12, 12, 12])
+    expect(mk('time').setDetails.every((set) => set.reps !== 12)).toBe(true)
+  })
+
+  it('Eingabe: Dezimalwerte bei Wiederholungen sind ungültig (leer), nicht abgerundet', () => {
+    const p = withReps([[3, 8]])
+    expect(setExerciseNumbers(p, 0, 0, { reps: '1.5' }).days[0].exercises[0].reps).toBeNull()
+    expect(setExerciseNumbers(p, 0, 0, { reps: '6' }).days[0].exercises[0].reps).toBe(6)
+  })
+
+  it('Übungen: ohne Wiederholungen im Text gilt der Standard des Fokus (Kraft 5, Muskelaufbau 10)', () => {
+    const p = withReps([[3, null]])
+    p.days[0].exercises[0] = { ...p.days[0].exercises[0], name: 'Bench Press Barbell', entry: CATALOG[0], weightKg: null }
+    expect(previewToWorkoutExercises(p, { goal: 'strength' })[0].setDetails.map((s) => s.reps)).toEqual([5, 5, 5])
+    expect(previewToWorkoutExercises(p, { goal: 'hypertrophy' })[0].setDetails.map((s) => s.reps)).toEqual([10, 10, 10])
+    expect(previewToWorkoutExercises(p)[0].reps).toBe(10)
+  })
+
+  it('Übungen Gegenfälle: weggelassen, doppelt, unbekannte eigene Übung ohne ID, Zeit-Übung ohne Wiederholungen und ohne Gewicht, nur Tag 1', () => {
+    const p = buildImportPreview({
+      name: '', weeksDetected: false, weightsInPercent: false, cut: { days: 0, dayLabels: [], exercises: 0, exerciseNames: [] },
+      days: [
+        { label: '', cutExercises: 0, exercises: [
+          { name: 'Bench Press Barbell', sets: 3, reps: 5, weightKg: null, muscleGroup: 'chest', timed: false },
+          { name: 'Bench Press Barbell', sets: 3, reps: 8, weightKg: null, muscleGroup: 'chest', timed: false },
+          { name: 'Plank', sets: 3, reps: 30, weightKg: 10, muscleGroup: 'abs', timed: true },
+          { name: 'Cable Crossover Special', sets: 3, reps: 12, weightKg: 20, muscleGroup: 'chest', timed: false },
+          { name: 'Face Pull Cable', sets: 3, reps: 15, weightKg: null, muscleGroup: 'shoulders', timed: false }
+        ] },
+        { label: 'B', cutExercises: 0, exercises: [{ name: 'Squat', sets: 3, reps: 5, weightKg: null, muscleGroup: 'legs', timed: false }] }
+      ]
+    }, CATALOG)
+    p.days[0].exercises[4] = { ...p.days[0].exercises[4], choice: 'skip' }
+    const none = previewToWorkoutExercises(p, { createdIds: new Map() })
+    expect(none.map((e) => e.exerciseId)).toEqual(['ex_1', 'ex_5']) // doppelt raus, eigene Übung ohne ID raus, Tag 2 nie
+    const plank = none[1]
+    expect(plank.setDetails.every((s) => s.reps === null && s.weight === null)).toBe(true) // Zeit: keine erfundenen Wiederholungen
+    const withCustom = previewToWorkoutExercises(p, { createdIds: new Map([['cable crossover special', 'custom_1']]) })
+    expect(withCustom.map((e) => e.exerciseId)).toEqual(['ex_1', 'ex_5', 'custom_1'])
+    expect(withCustom[2].name).toBe('Cable Crossover Special')
+    expect(withCustom[2].setDetails.every((s) => s.reps === 12 && s.weight === 20)).toBe(true)
+    expect(previewToWorkoutExercises({ days: [] })).toEqual([])
+    expect(previewToWorkoutExercises(null)).toEqual([])
+  })
+
+  it('Vorschau übernimmt Wiederholungen und moreDays vom Server; ohne Angabe null/false', () => {
+    const p = buildImportPreview({ name: '', moreDays: true, cut: {}, days: [{ label: '', exercises: [{ name: 'Plank', sets: 3, reps: 'x', timed: true }, { name: 'Bench Press Barbell', sets: 3, reps: 8 }] }] }, CATALOG)
+    expect(p.moreDays).toBe(true)
+    expect(p.days[0].exercises.map((e) => e.reps)).toEqual([null, 8])
+    expect(buildImportPreview(serverPlan(), CATALOG).moreDays).toBe(false)
   })
 })
 
