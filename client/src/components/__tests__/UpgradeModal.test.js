@@ -56,6 +56,16 @@ describe('UpgradeModal (Kaufseite)', () => {
     expect(w.get('[data-testid="upgrade-legal"]').text()).toMatch(/Your free trial ends on .+ After that 29,99 € per year, renewing automatically/)
   })
 
+  it('Apple 3.1.2: beim Jahresabo steht der abgebuchte Betrag groß, der Monatspreis nur als kleiner Zusatz', async () => {
+    const w = mountModal()
+    await flushPromises()
+    const yearly = w.get('[data-testid="upgrade-plan-yearly"]')
+    expect(yearly.find('.plan-price strong').text()).toBe('29,99 €')
+    expect(w.get('[data-testid="upgrade-per-month"]').text()).toMatch(/^entspricht .*2,50.* pro Monat$/)
+    expect(w.get('[data-testid="upgrade-per-month"]').element.tagName).not.toBe('STRONG')
+    expect(w.find('[data-testid="upgrade-plan-monthly"] [data-testid="upgrade-per-month"]').exists()).toBe(false)
+  })
+
   it('Monatsabo wählen ändert Preis im Hinweis', async () => {
     const w = mountModal()
     await flushPromises()

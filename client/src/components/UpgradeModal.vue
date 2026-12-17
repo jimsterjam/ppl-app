@@ -38,9 +38,11 @@
                   <span class="plan-sub">{{ planSubline(offer) }}</span>
                   <span v-if="saveBadge(offer)" class="badge">{{ saveBadge(offer) }}</span>
                 </span>
+                <!-- Apple (Richtlinie 3.1.2): Der tatsächlich abgebuchte Betrag steht am deutlichsten; der Monatspreis des Jahresabos nur klein darunter. -->
                 <span class="plan-price">
-                  <strong>{{ headlinePrice(offer) }}</strong>
-                  <span v-if="offer.cycle === 'yearly'" class="plan-sub">{{ t('upgrade.perMonth') }}</span>
+                  <strong>{{ offer.priceString }}</strong>
+                  <span class="plan-sub">{{ periodLabel(offer) }}</span>
+                  <span v-if="offer.cycle === 'yearly'" class="plan-sub" data-testid="upgrade-per-month">{{ t('upgrade.equalsPerMonth', { price: formatPerMonth(offer) }) }}</span>
                 </span>
               </button>
             </div>
@@ -113,10 +115,6 @@ function formatPerMonth(offer) {
   } catch {
     return offer.priceString
   }
-}
-// Großer Preis: beim Jahresabo der Monatspreis (nur zum Vergleich), sonst der echte Preis. Der echte Preis steht immer in der Unterzeile.
-function headlinePrice(offer) {
-  return offer.cycle === 'yearly' ? formatPerMonth(offer) : offer.priceString
 }
 function planSubline(offer) {
   const params = { price: offer.priceString, period: periodLabel(offer), days: offer.trialDays }
