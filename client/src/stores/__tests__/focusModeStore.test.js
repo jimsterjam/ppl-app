@@ -36,7 +36,7 @@ describe('Fokus-Modus: Ansicht und Satz-Timer', () => {
     store.open()
     store.startTimer('1:0', 120)
     store.minimize()
-    vi.advanceTimersByTime(30_000)
+    vi.advanceTimersByTime(40_000) // 10 s Countdown + 30 s Satz
     expect(store.timerRunning).toBe(true)
     expect(Math.round(store.remainingMs / 1000)).toBe(90)
     store.close()
@@ -46,18 +46,19 @@ describe('Fokus-Modus: Ansicht und Satz-Timer', () => {
   it('läuft ab, meldet den Satz einmal und spielt ein Signal', () => {
     store.open()
     store.startTimer('2:1', 10)
-    vi.advanceTimersByTime(10_500)
+    vi.advanceTimersByTime(20_500) // 10 s Countdown + 10 s Satz
     expect(store.timerRunning).toBe(false)
     expect(store.consumeFinished()).toBe('2:1')
     expect(store.consumeFinished()).toBe('')
-    expect(signal).toHaveBeenCalledTimes(1)
+    const end = signal.mock.calls.filter(([a]) => a.kind === 'rest-end')
+    expect(end).toHaveLength(1)
     // Geplantes Satzende als dueAt (Copilot PR 181): kommt die App später zurück, verwirft emitTimerSignal den Ton
-    expect(signal.mock.calls[0][0].dueAt).toBe(new Date('2026-10-19T10:00:10Z').getTime())
+    expect(end[0][0].dueAt).toBe(new Date('2026-10-19T10:00:20Z').getTime())
   })
 
   it('anhalten, weiter und Zeit anpassen', () => {
     store.startTimer('0:0', 60)
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(30_000) // 10 s Countdown + 20 s Satz
     store.pauseTimer()
     expect(store.timerRunning).toBe(false)
     expect(Math.round(store.remainingMs / 1000)).toBe(40)
@@ -70,5 +71,69 @@ describe('Fokus-Modus: Ansicht und Satz-Timer', () => {
     expect(Math.round(store.remainingMs / 1000)).toBe(50)
     store.adjustTimer(-300)
     expect(store.remainingMs).toBeGreaterThanOrEqual(1000)
+  })
+
+  // Absprache Jimmy 18.12.: vor jedem Zeit-Satz läuft immer ein 10-Sekunden-Countdown.
+  describe('10-Sekunden-Countdown vor dem Satz', () => {
+    it('startet mit 10 s Countdown, die Satzzeit läuft erst danach', () => {
+      store.startTimer('0:0', 60)
+      expect(store.inPrep).toBe(true)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(10)
+      expect(Math.round(store.remainingMs / 1000)).toBe(60)
+      vi.advanceTimersByTime(4_000)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+      expect(Math.round(store.remainingMs / 1000)).toBe(60)
+      vi.advanceTimersByTime(7_000)
+      expect(store.inPrep).toBe(false)
+      expect(store.prepRemainingMs).toBe(0)
+      expect(Math.round(store.remainingMs / 1000)).toBe(59)
+    })
+
+    it('der Satz endet nicht während des Countdowns', () => {
+      store.startTimer('0:0', 5)
+      vi.advanceTimersByTime(12_000)
+      expect(store.timerRunning).toBe(true)
+      expect(store.finishedKey).toBe('')
+    })
+
+    it('spielt Zähltöne 3-2-1 und das Startsignal, aber kein Satzende zu früh', () => {
+      store.startTimer('0:0', 30)
+      vi.advanceTimersByTime(10_500)
+      const kinds = signal.mock.calls.map(([a]) => a.kind)
+      expect(kinds).toEqual(['countdown-3', 'countdown-2', 'countdown-1', 'round-start'])
+    })
+
+    it('Pause im Countdown hält den Countdown an und setzt ihn danach fort', () => {
+      store.startTimer('0:0', 60)
+      vi.advanceTimersByTime(4_000)
+      store.pauseTimer()
+      expect(store.inPrep).toBe(true)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+      expect(Math.round(store.remainingMs / 1000)).toBe(60)
+      vi.advanceTimersByTime(20_000)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+      store.resumeTimer()
+      vi.advanceTimersByTime(7_000)
+      expect(store.inPrep).toBe(false)
+      expect(Math.round(store.remainingMs / 1000)).toBe(59)
+    })
+
+    it('Zeit anpassen im Countdown ändert nur die Satzzeit', () => {
+      store.startTimer('0:0', 60)
+      vi.advanceTimersByTime(3_000)
+      store.adjustTimer(15)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(7)
+      expect(Math.round(store.remainingMs / 1000)).toBe(75)
+      store.adjustTimer(-300)
+      expect(store.remainingMs).toBeGreaterThanOrEqual(1000)
+      expect(Math.round(store.prepRemainingMs / 1000)).toBe(7)
+    })
+
+    it('zurücksetzen löscht den Countdown', () => {
+      store.startTimer('0:0', 60)
+      store.clearTimer()
+      expect(store.inPrep).toBe(false)
+      expect(store.timerStarted).toBe(false)
+    })
   })
 })

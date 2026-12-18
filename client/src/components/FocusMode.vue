@@ -41,7 +41,7 @@
             </svg>
             <div class="fm-ring-text">
               <span class="fm-ring-time">{{ timerText }}</span>
-              <span class="fm-ring-label">{{ timerStarted ? t('focus.remaining') : t('focus.holdTime') }}</span>
+              <span class="fm-ring-label">{{ inPrep ? t('focus.getReady') : timerStarted ? t('focus.remaining') : t('focus.holdTime') }}</span>
             </div>
           </div>
           <div class="fm-row">
@@ -137,12 +137,15 @@ const plannedSeconds = computed(() => {
   const sec = Number(row.value?.durationSeconds)
   return Number.isFinite(sec) && sec > 0 ? sec : 60
 })
+// Countdown vor dem Satz (10 s): große Zahl statt der Satzzeit.
+const inPrep = computed(() => timerStarted.value && focus.inPrep)
 const timerText = computed(() => {
+  if (inPrep.value) return String(Math.ceil(focus.prepRemainingMs / 1000))
   if (timerStarted.value) return formatRest(Math.ceil(focus.remainingMs / 1000) * 1000)
   return formatRest(plannedSeconds.value * 1000)
 })
 const ringOffset = computed(() => {
-  if (!timerStarted.value) return 0
+  if (!timerStarted.value || inPrep.value) return 0
   const total = Math.max(1, focus.durationSec) * 1000
   const share = Math.min(1, Math.max(0, focus.remainingMs / total))
   return RING_LENGTH * (1 - share)
@@ -220,6 +223,7 @@ const miniTime = computed(() => {
 })
 const miniTitle = computed(() => {
   if (transition.isActive) return t('transition.label')
+  if (inPrep.value) return t('focus.miniPrep')
   if (timerStarted.value) return t('focus.miniHold')
   if (props.current?.isWarmup) return t('focus.miniWarmup', { n: props.current.setNumber })
   return t('focus.miniSet', { n: props.current?.setNumber || 1 })
