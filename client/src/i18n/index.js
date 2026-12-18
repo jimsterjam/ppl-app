@@ -1542,6 +1542,7 @@ export const messages = {
       features: {
         wods: 'Alle {n} Workouts des Tages mit Timer',
         planImport: 'Eigenen Trainingsplan einfügen: die App macht daraus deinen Plan',
+        workoutFromText: 'Workout per Text erstellen: beschreibe es in deinen Worten, die App baut es',
         report: 'Monatsbericht mit Diagrammen und PDF',
         ai: 'KI-Feedback ohne Monatslimit'
       },
@@ -3746,6 +3747,7 @@ export const messages = {
       features: {
         wods: 'All {n} workouts of the day with timer',
         planImport: 'Paste your own training plan and the app turns it into your plan',
+        workoutFromText: 'Create a workout from text: describe it in your own words and the app builds it',
         report: 'Monthly report with charts and PDF',
         ai: 'AI feedback without a monthly limit'
       },

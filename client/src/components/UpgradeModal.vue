@@ -92,7 +92,7 @@ const router = useRouter()
 const subscriptionStore = useSubscriptionStore()
 const toast = useToastStore()
 
-const benefitKeys = ['wods', 'planImport', 'report', 'ai']
+const benefitKeys = ['wods', 'planImport', 'workoutFromText', 'report', 'ai']
 const purchasesAvailable = purchases.isAvailable()
 const loading = ref(false)
 const loadFailed = ref(false)
