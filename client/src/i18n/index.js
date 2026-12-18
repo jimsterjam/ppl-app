@@ -1698,6 +1698,18 @@ export const messages = {
       rangeExplosive: 'schnell bewegen, meist 1–5 Wdh.',
       rangeTechnique: 'saubere Ausführung, leichtes Gewicht'
     },
+    deload: {
+      title: 'Deload-Workout',
+      hintOff: 'Eine bewusst leichte Einheit zur Erholung. Die App rechnet deine Sätze und Gewichte dafür um.',
+      hintOn: 'Mach jeden Satz so, dass du noch mindestens 4 Wiederholungen übrig hast (Anstrengung 5–6 von 10, höchstens 7). Keine Sätze bis zum Versagen und keine zähen Wiederholungen, bei denen das Gewicht kaum noch hochgeht. Du sollst mit dem Gefühl aufhören, noch deutlich mehr leisten zu können.',
+      locked: 'Nach dem ersten abgehakten Satz lässt sich der Deload nicht mehr ändern.',
+      switchAria: 'Deload-Workout ein- oder ausschalten',
+      toastOn: 'Deload eingeschaltet: Sätze und Gewichte wurden umgerechnet.',
+      toastOnRemoved: 'Deload eingeschaltet. Zusatzübungen entfernt: {names}.',
+      toastOff: 'Deload ausgeschaltet: deine ursprünglichen Sätze und Gewichte sind zurück.',
+      toastOffKept: 'Deload ausgeschaltet. Die umgerechneten Sätze und Gewichte bleiben, du kannst sie anpassen.',
+      badge: 'Deload'
+    },
     focus: {
       startSet: 'Satz {n} starten',
       dialogAria: 'Training',
@@ -3874,6 +3886,18 @@ export const messages = {
       technique: 'Technique',
       rangeExplosive: 'move fast, mostly 1–5 reps',
       rangeTechnique: 'clean form, light weight'
+    },
+    deload: {
+      title: 'Deload workout',
+      hintOff: 'A deliberately light session for recovery. The app adjusts your sets and weights for it.',
+      hintOn: 'Do every set so that you still have at least 4 reps left (effort 5–6 out of 10, 7 at most). No sets to failure and no grinding reps where the weight barely moves. You should finish feeling you could do a lot more.',
+      locked: 'Once a set is checked off, the deload can no longer be changed.',
+      switchAria: 'Turn deload workout on or off',
+      toastOn: 'Deload on: sets and weights have been adjusted.',
+      toastOnRemoved: 'Deload on. Accessory exercises removed: {names}.',
+      toastOff: 'Deload off: your original sets and weights are back.',
+      toastOffKept: 'Deload off. The adjusted sets and weights stay, you can change them.',
+      badge: 'Deload'
     },
     focus: {
       startSet: 'Start set {n}',

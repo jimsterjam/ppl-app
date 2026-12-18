@@ -104,3 +104,19 @@ describe('Fragen: Vergleich mit der letzten Einheit derselben Trainingsart auch 
   })
 })
 
+
+describe('planQuestions: Deload-Workout', () => {
+  it('fragt bei einem Deload nicht (Absicht steht fest)', () => {
+    expect(planQuestions({ ...base, workout: { ...today, deload: true } })).toBeNull()
+  })
+
+  it('Gegenprobe: dasselbe Workout ohne Deload-Markierung wird gefragt', () => {
+    expect(planQuestions({ ...base, workout: { ...today, deload: false } })).not.toBeNull()
+  })
+
+  it('ein früheres Deload-Workout ist keine Vergleichsbasis', () => {
+    const deload = workout('w-1', '2026-11-12T10:00:00Z', 50, [10, 10, 10], { deload: true })
+    const input = buildQuestionInput({ workout: today, history: [last, deload, today], catalog, currentIds: ['w1'] })
+    expect(input.exercises[0].recent[0].setDetails[0].weight).toBe(80)
+  })
+})
