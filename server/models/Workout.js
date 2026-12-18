@@ -147,6 +147,11 @@ const workoutSchema = new mongoose.Schema({
     set: (v) => (['hypertrophy', 'strength', 'explosive', 'technique'].includes(v) ? v : null)
   },
 
+  // Deload-Workout (Absprache Jimmy 18.12.): der Nutzer markiert im laufenden Workout, dass es bewusst leichter ist (Erholung).
+  // Das KI-Feedback wertet weniger Gewicht/Volumen dann nicht als Rückschritt, und spätere Vergleiche (Feedback, Gewichtsvorschlag)
+  // nehmen die letzte NORMALE Einheit als Basis. Nur true zählt, alles andere ist false (Setter statt Validator: nie das Speichern stoppen).
+  deload: { type: Boolean, default: false, set: (v) => v === true },
+
   // Trainingsplan, aus dem dieses Workout gestartet wurde (Plan-ID und Tag-ID, siehe
   // client/src/utils/trainingPlan.js). Optional: null bei Workouts ohne Plan. Setter statt Validator,
   // damit eine ungültige ID zu null wird, statt das Speichern scheitern zu lassen.

@@ -590,6 +590,8 @@ export function analyzeWorkoutProgression(currentWorkout, allWorkouts, profileMa
         if (w._id.toString() === currentWorkout._id.toString()) return false;
         if (!isFinishedWorkout(w)) return false;
         if (!isStrictlyBeforeCurrent(w)) return false;
+        // Deload-Einheiten (bewusst leichter) sind keine Vergleichsbasis: Basis ist die letzte normale Einheit.
+        if (w.deload === true) return false;
         return w.exercises?.some(e => (e.name || '').toLowerCase() === exerciseName.toLowerCase());
       });
 
@@ -789,7 +791,7 @@ export function structureAnalysisForAI(exerciseAnalyses, options = {}) {
     return null;
   }
 
-  const { athleteBodyweightKg = null, bodyweightCorrelation = null, notDoneExercises = [], progressionStates = null, athleteAnswers = null } = options || {};
+  const { deload = false, athleteBodyweightKg = null, bodyweightCorrelation = null, notDoneExercises = [], progressionStates = null, athleteAnswers = null } = options || {};
 
   // Statistiken über alle Übungen
   const positiveExercises = exerciseAnalyses.filter(e => e.progression === 'positive');
@@ -812,6 +814,9 @@ export function structureAnalysisForAI(exerciseAnalyses, options = {}) {
   const structured = {
     analysis_date: new Date().toISOString(),
     total_exercises_analyzed: exerciseAnalyses.length,
+
+    // Deload-Workout (vom Nutzer markiert, Regel 35): weniger Gewicht/Volumen ist Absicht - nur wenn gesetzt.
+    ...(deload ? { workout_mode: 'deload' } : {}),
 
     // Nur ausgegeben, wenn tatsächlich für diese Session erfasst (Null-Annahmen-Prinzip,
     // Kap. 24) - kein Fallback/Platzhalter.
