@@ -2363,8 +2363,9 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
     let progressionStates = null;
     // Antworten nur, wenn dem Text zugestimmt wurde, der sie nennt (Version 2); ältere Zustimmung: keine Antworten an die KI.
     const athleteAnswersByIndex = activeAthleteAnswerMapForConsent(currentWorkout, req.aiConsentVersion);
+    const isDeloadWorkout = currentWorkout.deload === true;
     try {
-      progressionStates = buildProgressionStates({
+      if (!isDeloadWorkout) progressionStates = buildProgressionStates({
         workout: currentWorkout,
         athleteAnswers: athleteAnswersByIndex,
         profileHintByName: new Map(
@@ -2372,6 +2373,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
         ),
         history: allWorkouts.filter((w) => String(w._id) !== String(currentWorkout._id)
           && isFinishedWorkout(w)
+          && w.deload !== true
           && new Date(w.date || 0) <= new Date(currentWorkout.date || Date.now()))
       });
     } catch (e) {
@@ -2383,6 +2385,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
       progressionStates,
       // Antworten auf die Fragen nach dem Training (F16); nur die, die noch zur Übung an dieser Stelle passen.
       athleteAnswers: athleteAnswersByIndex,
+      deload: isDeloadWorkout,
       // Null-Annahmen-Prinzip (Kap. 24): nur ausgeben, wenn für DIESE Session tatsächlich
       // erfasst (siehe optionales Eingabefeld in WorkoutDetailView.vue) - sonst korrekt
       // weggelassen.
@@ -2554,7 +2557,8 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
             .filter((ex) => ex?.profileHint)
             .map((ex) => [String(ex.exercise || '').trim().toLowerCase(), ex.profileHint])
         );
-        const focus = buildNextSessionFocus({
+        // Deload: keine "Nächstes Mal"-Zeile (kein Steigern nach einer Erholungseinheit); die Basis liefert die nächste normale Einheit.
+        const focus = isDeloadWorkout ? null : buildNextSessionFocus({
           workout: currentWorkout,
           language: structuredAnalysis?.response_language,
           profileHintByName,
@@ -2563,6 +2567,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
           // Frühere abgeschlossene Workouts (neueste zuerst) - Schema, Singles-Regel, Plateau.
           history: allWorkouts.filter((w) => String(w._id) !== String(currentWorkout._id)
             && isFinishedWorkout(w)
+            && w.deload !== true
             && new Date(w.date || 0) <= new Date(currentWorkout.date || Date.now()))
         });
         aiResult.feedback = applyNextSessionFocus(aiResult.feedback, focus);

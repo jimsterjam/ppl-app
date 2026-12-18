@@ -10,7 +10,7 @@ trägt ihre Backlog-Änderung mit; bis zum Merge steht sie nur dort).
 Kennzeichnung: **[A]** autonom erlaubt · **[F]** Freigabe von Jimmy nötig · **[P]** wartet auf Jimmy
 (Info, Entscheidung oder Handgriff außerhalb des Repos). Priorität: P1 (zuerst) bis P3.
 
-Zuletzt aktualisiert: 2026-12-16
+Zuletzt aktualisiert: 2026-12-18
 
 ---
 
@@ -106,6 +106,7 @@ finden sollen und was daran geändert wurde. Regel in `CLAUDE.md` (Cloud-Session
 
 Nur Produkt-/Architekturentscheidungen mit Datum. Dauerhafte Arbeitsregeln gehören in `CLAUDE.md`.
 
+- 2026-12-18 – Deload-Workout (Absprache Jimmy, für alle, kein Pro): Schalter im laufenden Workout, die App rechnet um. Regel von Jimmy anhand von vier Beispielen festgelegt, nicht aus einer Studie: Sätze 60 % (aufgerundet), Wiederholungen gleich, Gewicht 82 % (5 kg ab 60 kg, sonst 2,5 kg), Zusatzlast bei Körpergewichtsübungen halbiert, Isolationsübungen entfallen (`client/src/utils/deloadWorkout.js`, Test mit den vier Beispielen). Quellenlage (gelesen): Bell et al. 2022 (Interviews, 18 Trainer) und Delphi-Konsens Bell et al. 2023 (21 Experten) nennen Volumen −30 bis 50 %, Last etwa −10 % oder 1 bis 3 (Trainer: mindestens 4) Wiederholungen im Tank, 5 bis 7 Tage, alle 4 bis 8 Wochen. Das ist Expertenmeinung ohne kontrollierte Studien; die 82 % sind stärker als die genannten 10 %. KI-Feedback: Regel 35, Vergleich und Gewichtsvorschlag nehmen die letzte normale Einheit, keine „Nächstes Mal“-Zeile, keine Fragen nach dem Training. Favorit (Jim 18.12.): Ein Deload-Favorit trägt `deload` und die umgerechneten Werte, der Start ist direkt ein Deload (kein Vorausfüllen aus der Historie), in der Liste steht „Deload“; ein Deload aktualisiert keinen normalen Favoriten. Bekanntmachung: einmaliger Hinweis im Workout, Stagnationstext verweist auf den Schalter (ohne feste kg-Zahl, damit er zur Regel passt), FAQ „Deload“. Offen: Start-Abkürzungen (Dashboard-Start, Plantag-Menü) und automatische Erkennung mit Nachfrage (Vorschlag: Volumen ≥ 30 % oder schwerster Satz ≥ 10 % niedriger bei den meisten wiederholten Übungen).
 - 2026-12-11 – Plan-Import (F23, Absprache Jimmy): Text eines Plans einfügen, KI baut Vorschau, Speichern erst nach Bestätigung; zunächst nur Admin-Konto (Server prüft `ADMIN_UIDS`). Gewichte aus dem Text werden nur als Startwert vorbelegt (keine Rückfrage, keine Prozent-Umrechnung), mehrwöchige Pläne: Woche 1, Steigerung über den Gewichtsvorschlag. Gewichtsvorschlag als Pro-Grenze und Heute-Check sind nur Ideen im Chat, nichts beschlossen.
 - 2026-12-10 – Vermarktung der App (F22): Jimmy stellt das Thema zurück; der Brainstorm steht in F22, es wurde nichts begonnen. Ablauf-Grundsatz für später: Entwürfe von Claude, Veröffentlichung nur nach Freigabe von Jimmy; kein Tracking.
 - 2026-11-14 – Fragen nach dem Training (Absprache Jimmy, Details in F16): keine festen Fragen, sondern nur dort, wo die Antwort das Feedback verändert (Absicht bei Auffälligem, „letzter Satz“ vor einer Steigerung, Vergleich bei knapp schwächeren Zahlen). Schwelle 5 % bzw. ein kleiner Gewichtsschritt (je nachdem was größer ist): bis dahin Vergleichsfrage C, darüber Absichtsfrage A. Gesundheitsfragen bewusst nicht. Standard für alle an. Die Antworten steuern später auch den Hinweis-Kasten über den Sätzen.

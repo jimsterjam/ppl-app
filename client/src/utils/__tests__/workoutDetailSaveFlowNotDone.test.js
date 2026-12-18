@@ -49,3 +49,12 @@ describe('Messart wird mitgespeichert', () => {
     expect('measureMode' in result.exercises[1]).toBe(false)
   })
 })
+
+describe('Deload-Markierung wird mitgespeichert', () => {
+  it('nur ein echtes true bleibt true', () => {
+    expect(normalizeWorkoutForSave({ workout: { ...workout(), deload: true }, exerciseNotes: [] }).deload).toBe(true)
+    for (const value of [false, undefined, 'true', 1, null]) {
+      expect(normalizeWorkoutForSave({ workout: { ...workout(), deload: value }, exerciseNotes: [] }).deload).toBe(false)
+    }
+  })
+})

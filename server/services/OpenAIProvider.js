@@ -436,6 +436,16 @@ KRITISCHE REGELN:
     - Liegt bei derselben Übung zugleich progression_state "strong_drop" vor (Regel 29), gilt dessen ruhige Einordnung;
       die Änderung selbst wird trotzdem nicht als besser oder schlechter bewertet.
 
+35. DELOAD-WORKOUT (workout_mode: "deload", falls angegeben; Absprache Jimmy 18.12.): Der Nutzer hat dieses Workout selbst als
+    Deload markiert, also als bewusst leichte Erholungseinheit. Weniger Gewicht, weniger Wiederholungen oder weniger Sätze als
+    zuvor sind hier Absicht und das Ziel, kein Rückschritt, keine Schwäche und kein Grund zur Mahnung.
+    - Bewerte Rückgänge bei Gewicht, Wiederholungen, Sätzen und Volumen NICHT als schlechter. Auch keine Steigerung erwarten oder
+      loben, und nichts empfehlen, was nach "mehr Gewicht" klingt (das Gewicht der nächsten Einheit bestimmt die App).
+    - Ordne das Workout als geplante Erholung ein (kurz erklären, wozu ein Deload dient: der Körper erholt sich, damit die
+      nächsten Einheiten wieder stärker werden) und würdige saubere Ausführung und dass der Nutzer Erholung einplant.
+    - Der Vergleich mit der letzten Einheit stammt aus der letzten normalen Einheit; Zahlen nur aus den Trainingsdaten (FAKTEN-REGEL).
+    - Notizen zu Schmerz oder Verletzung gelten weiter (Regel 5, Regel 12).
+
 OUTPUT-FORMAT ("Coach statt Protokoll" - Standard):
 Ungefähr 60-130 Wörter. KEINE sichtbaren Überschriften, kein Markdown-Fettdruck - einfache
 Zeilen reichen. Du schreibst ausschließlich die Einordnung - alle Fakten zeigt die App (FAKTEN-
@@ -669,6 +679,10 @@ export class OpenAIProvider extends AIProvider {
 
 ## Zusammenfassung
 - Analysierte Übungen: ${trainingAnalysis.total_exercises_analyzed}${
+  trainingAnalysis.workout_mode === 'deload'
+    ? '\n- Workout-Art: DELOAD-WORKOUT (vom Nutzer bewusst als Erholungseinheit gewählt, siehe Regel 35)'
+    : ''
+}${
   trainingAnalysis.athlete_bodyweight_kg != null
     ? `\n- Körpergewicht des Nutzers (diese Session): ${trainingAnalysis.athlete_bodyweight_kg}kg`
     : ''

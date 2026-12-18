@@ -40,6 +40,10 @@ export function buildWorkoutBuilderRoute(type, options = {}) {
   if (goal) {
     query.goal = goal
   }
+  // Deload-Favorit: das Workout startet direkt als Deload (Sätze und Gewichte sind im Favoriten schon umgerechnet).
+  if (options.deload === true) {
+    query.deload = '1'
+  }
   // Trainingsplan, aus dem das Workout gestartet wird (Plan und Tag) - wird am Workout gespeichert.
   const planId = sanitizePlanRef(options.planId)
   const planDayId = sanitizePlanRef(options.planDayId)
@@ -82,6 +86,7 @@ export function readWorkoutBuilderRouteState(routeQuery = {}) {
     favoriteStart: String(routeQuery?.favoriteStart || '') === '1',
     favoriteAdjust: String(routeQuery?.favoriteAdjust || '') === '1',
     goal: sanitizeWorkoutGoal(routeQuery?.goal),
+    deload: String(routeQuery?.deload || '') === '1',
     planId: sanitizePlanRef(routeQuery?.planId),
     planDayId: sanitizePlanRef(routeQuery?.planDayId)
   }

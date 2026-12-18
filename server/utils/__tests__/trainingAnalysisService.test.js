@@ -639,3 +639,41 @@ describe('Vergleich nur mit abgeschlossenen Workouts (A7)', () => {
     assert.equal(result?.previous_bodyweight_kg, 82)
   })
 })
+
+// Deload-Workout (Absprache Jimmy 18.12.): bewusst leichte Einheiten sind keine Vergleichsbasis, und die KI bekommt die Art des Workouts.
+describe('Deload-Workout', () => {
+  const sets = (list) => list.map(([reps, weight]) => ({ reps, weight, isWarmup: false }))
+  const workout = (id, date, extra, list) => ({
+    _id: id, date, createdAt: date, completed: true,
+    exercises: [{ name: 'Bench Press', setDetails: sets(list) }],
+    ...extra
+  })
+  const normal = workout('normal', '2026-12-01T08:00:00Z', {}, [[5, 100], [5, 100]])
+  const deload = workout('deload', '2026-12-08T08:00:00Z', { deload: true }, [[5, 60], [5, 60]])
+  const back = workout('back', '2026-12-15T08:00:00Z', {}, [[5, 100], [5, 100]])
+
+  test('nach einem Deload zählt die letzte NORMALE Einheit als Vergleich (kein "Sprung" von 60 auf 100)', () => {
+    const [analysis] = analyzeWorkoutProgression(back, [back, deload, normal])
+    assert.equal(analysis.setsComparison[0].previous_weight, 100)
+    assert.equal(analysis.setsComparison[0].weight_change_kg, 0)
+  })
+
+  test('Gegenprobe: ohne Deload-Markierung ist die leichte Einheit die Vergleichsbasis', () => {
+    const light = { ...deload, deload: false }
+    const [analysis] = analyzeWorkoutProgression(back, [back, light, normal])
+    assert.equal(analysis.setsComparison[0].previous_weight, 60)
+  })
+
+  test('das Deload-Workout selbst wird gegen die letzte normale Einheit verglichen', () => {
+    const [analysis] = analyzeWorkoutProgression(deload, [deload, normal])
+    assert.equal(analysis.setsComparison[0].previous_weight, 100)
+    assert.equal(analysis.setsComparison[0].weight_change_kg, -40)
+  })
+
+  test('structureAnalysisForAI nennt das Deload nur, wenn es gesetzt ist', () => {
+    const analyses = analyzeWorkoutProgression(deload, [deload, normal])
+    assert.equal(structureAnalysisForAI(analyses, { deload: true }).workout_mode, 'deload')
+    assert.equal('workout_mode' in structureAnalysisForAI(analyses, {}), false)
+    assert.equal('workout_mode' in structureAnalysisForAI(analyses, { deload: false }), false)
+  })
+})

@@ -41,6 +41,8 @@ export function prepareHistoryCandidates(historyWorkouts = [], currentWorkoutId 
     .filter((w) => String(w?._id || w?.id || '').trim() !== currentId || !currentId)
     .filter((w) => w?._isDraft !== true && w?.isDraft !== true)
     .filter((w) => w?.completed === true || w?.completed === undefined)
+    // Deload-Einheiten (bewusst leichter) sind keine Basis für Vorschläge und Vergleiche: es zählt die letzte normale Einheit.
+    .filter((w) => w?.deload !== true)
     .sort((a, b) => ts(b) - ts(a))
 }
 
