@@ -119,6 +119,12 @@
             />
           </label>
           <p class="deload-hint">{{ isDeload ? t('deload.hintOn') : t('deload.hintOff') }}</p>
+          <OneTimeHint
+            v-if="!isDeload"
+            hint-id="deload-switch"
+            :title="t('onboarding.hintDeloadTitle')"
+            :text="t('onboarding.hintDeloadText')"
+          />
           <p v-if="deloadLocked" class="deload-hint deload-hint--locked">{{ t('deload.locked') }}</p>
         </div>
 
@@ -1275,7 +1281,10 @@ const isFavoriteAdjustMode = computed(() => String(route.query?.favoriteAdjust |
 // Favoriten-Template bearbeitet wird). In diesem Fall bietet der Abschluss-Dialog zwei
 // Optionen an: nur speichern, oder zusätzlich den verknüpften Favoriten mit den Werten
 // dieser Session aktualisieren (siehe performSaveWorkout(updateFavorite)).
-const showFavoriteUpdateOption = computed(() => isFavoriteSourceRoute() && !isFavoriteAdjustMode.value)
+// Ein Deload darf einen normalen Favoriten nicht überschreiben: "Favorit aktualisieren" nur, wenn der Favorit selbst ein Deload ist.
+const showFavoriteUpdateOption = computed(() =>
+  isFavoriteSourceRoute() && !isFavoriteAdjustMode.value && (workout.value?.deload !== true || sourceFavoriteIsDeload())
+)
 // Client-seitiger Näherungswert für das nachträgliche Bearbeitungsfenster abgeschlossener
 // Workouts (siehe loadWorkout()). Rein für UX/Vorabschätzung - maßgeblich ist immer der
 // Server (WORKOUT_EDIT_WINDOW_HOURS Env-Var in server/routes/workouts.js), der bei
@@ -1547,9 +1556,28 @@ function applyFavoritePrefillFromHistory(targetExercise = {}, historyExercise = 
   }
 }
 
+// Ist der Favorit, aus dem dieses Workout gestartet wurde, ein Deload-Favorit? (Nur dann darf ein Deload ihn aktualisieren.)
+function sourceFavoriteIsDeload() {
+  const id = String(route.query?.favoriteId || '').trim()
+  if (!id) return false
+  try {
+    const type = normalizeWorkoutType(workout.value?.type || route.query.type || 'push')
+    const favorite = (getFavoritesByType(getFavoriteUserId(), type) || []).find((entry) => String(entry?.id || '') === id)
+    return favorite?.workout?.deload === true
+  } catch {
+    return false
+  }
+}
+
 async function maybePrefillFromLastFavoritePerformance() {
   if (!workout.value || favoritePrefillApplied.value) return
   if (!isFavoriteSourceRoute()) return
+  // Deload-Favorit: Sätze und Gewichte sind im Favoriten schon umgerechnet. Das Vorausfüllen aus der letzten (normalen)
+  // Einheit würde die vollen Werte zurückholen, also gilt der gespeicherte Stand.
+  if (workout.value.deload === true) {
+    favoritePrefillApplied.value = true
+    return
+  }
   // Beim Anpassen eines Favoriten (nur Template bearbeiten, kein echtes Workout starten)
   // darf kein History-Prefill laufen: der User will den gespeicherten Favorit-Stand sehen,
   // nicht die letzte gelebte Performance. Da favoriteAdjust-Saves kein Workout in die
@@ -4402,6 +4430,7 @@ function buildFavoriteSourceWorkout() {
     name: source.name,
     type: source.type,
     goal: source.goal,
+    deload: source.deload === true,
     notes: buildWorkoutNotesSummary(source.exercises || []),
     exercises: (source.exercises || []).map((exercise, idx) => ({
       _id: exercise._id || exercise.exerciseId || null,

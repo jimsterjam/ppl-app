@@ -160,6 +160,8 @@ function buildFavoriteWorkoutPayload(workout, type) {
     notes: cleanWorkoutNotes(source.notes, exercises, cleanedExercises),
     // Ziel des Workouts, aus dem der Favorit entstanden ist (siehe utils/workoutGoal.js).
     goal: sanitizeWorkoutGoal(source.goal),
+    // Deload-Favorit (utils/deloadWorkout.js): die Sätze und Gewichte sind schon umgerechnet, der Start ist direkt ein Deload.
+    deload: source.deload === true,
     exercises: exercises.map((exercise, index) => ({
       _id: exercise?._id || `fav_ex_${index}`,
       exerciseId: exercise?.exerciseId || exercise?._id || null,
@@ -230,6 +232,7 @@ export function buildStartedFavoriteWorkout(source) {
     // Zusammenfassung aus den bereits bereinigten Notizen (Fragen gelten nur für das Workout, in dem sie stehen).
     notes: buildWorkoutNotesSummary(exercises),
     goal: sanitizeWorkoutGoal(workout.goal),
+    deload: workout.deload === true,
     exercises
   }
 }
@@ -337,6 +340,8 @@ export function updateFavoriteWorkout({ userId = 'guest', type = 'push', id, wor
   // Ein Update ohne Ziel (z.B. Sync nach dem Speichern eines Workouts) darf das gespeicherte Ziel
   // des Favoriten nicht löschen - sonst fragt der Start jedes Mal erneut danach.
   if (!payload.goal) payload.goal = sanitizeWorkoutGoal(current.workout?.goal)
+  // Gleiches für Deload: ein Update ohne Angabe (Sync) darf die Markierung des Favoriten nicht löschen.
+  if (sourceWorkout && typeof sourceWorkout === 'object' && sourceWorkout.deload === undefined) payload.deload = current.workout?.deload === true
   const nextName = normalizeFavoriteName(name || current.name || '')
   const nameError = getFavoriteNameValidationError(nextName)
   if (nameError) {
