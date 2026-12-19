@@ -55,7 +55,7 @@ export const useWodCustomStore = defineStore('wodCustom', {
     },
     /**
      * Entwurf speichern (neu oder geändert, nach wodId).
-     * @returns {Promise<{ status: 'ok', wod: object } | { status: 'locked'|'invalid'|'limit'|'rate_limited'|'error'|'account' }>}
+     * @returns {Promise<{ status: 'ok', wod: object } | { status: 'locked'|'invalid'|'limit'|'formatLocked'|'rate_limited'|'error'|'account' }>}
      */
     async save(draft) {
       const uid = getActiveUid()

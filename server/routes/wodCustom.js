@@ -45,6 +45,9 @@ const defaultStore = {
     const update = Object.keys(unset).length ? { $set: value, $unset: unset } : { $set: value };
     return WodCustom.findOneAndUpdate({ userId, wodId }, update, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }).lean();
   },
+  async removeOnly(userId, wodId) {
+    await WodCustom.deleteOne({ userId, wodId });
+  },
   async resultTypeOf(userId, wodId) {
     const doc = await WodCustom.findOne({ userId, wodId }).select('resultType').lean();
     return doc ? doc.resultType : null;
@@ -97,9 +100,9 @@ export function createWodCustomRouter(overrides = {}) {
       const { userId } = req.auth;
       const wodId = String(req.params.wodId || '');
       if (!isCustomWodId(wodId)) return res.status(400).json({ error: 'invalid wodId' });
+      if (!(await fullAccess(userId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
       const checked = validateWodCustomInput(req.body);
       if (checked.error) return res.status(400).json({ error: checked.error });
-      if (!(await fullAccess(userId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
 
       const existed = await store.exists(userId, wodId);
       // Die Ergebnisart eines vorhandenen Workouts bleibt: sonst passen die gespeicherten Ergebnisse nicht mehr
@@ -116,6 +119,11 @@ export function createWodCustomRouter(overrides = {}) {
       } catch (err) {
         if (err?.code !== 11000) throw err;
         saved = await store.upsert(userId, wodId, checked.value);
+      }
+      // Zwei Geräte gleichzeitig können die Vorprüfung beide bestehen: nach dem Anlegen nachzählen und überzählige zurücknehmen
+      if (!existed && (await store.count(userId)) > WOD_CUSTOM_LIMITS.maxPerUser) {
+        await store.removeOnly(userId, wodId);
+        return res.status(409).json({ error: 'Limit reached', code: 'LIMIT_REACHED' });
       }
       res.status(existed ? 200 : 201).json(publicShape(saved));
     } catch (err) {
