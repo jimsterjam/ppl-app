@@ -1,5 +1,7 @@
 import express from 'express';
 import { parseAdminUids } from '../middleware/adminAuth.js';
+import UserProfile from '../models/UserProfile.js';
+import { resolvePlan, storedPlanOf } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
 import { classifyAiError, parseJsonSafely, withAiRetry } from '../utils/aiUtils.js';
@@ -18,8 +20,8 @@ import { claimPlanImportSlot, nextPlanImportReset, readPlanImportLimit, releaseP
 // Plan-Import: Text eines Trainingsplans -> Vorschau (Tage, Übungen, Sätze, Startgewichte). Speichert nichts; der Client legt
 // den Plan nach dem Bestätigen über die bestehende Plan-Speicherung an.
 //
-// Zugang (Absprache 11.12.): zunächst NUR Admin (ADMIN_UIDS). Bezahlte Konten kommen später dazu - dann hier
-// `createPlanImportAccess` um `resolvePlan(...).paid` erweitern (wie routes/wodLogs.js). Kontingent: 30 Importe je Konto und
+// Zugang (Absprache 11.12., Pro 14.12.): Admin (ADMIN_UIDS) und bezahlte Konten (Pro, gültig bis Ablaufdatum, wie
+// routes/wodLogs.js); Free-Konten bekommen 403 ohne KI-Aufruf. Kontingent: 30 Importe je Konto und
 // Monat (utils/planImportQuota.js, Absprache Jimmy 11.12.); Admin ist ausgenommen. Verbraucht wird nur bei einer Vorschau.
 
 const MODEL = 'gpt-4o-mini';
@@ -28,8 +30,18 @@ export const AI_TIMEOUT_MS = Math.min(60000, Math.max(5000, Number(process.env.A
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX = 6;
 
-export function createPlanImportAccess({ env = process.env } = {}) {
-  return async (userId) => Boolean(userId) && parseAdminUids(env.ADMIN_UIDS).has(userId);
+async function loadStoredPlan(userId) {
+  const profile = await UserProfile.findOne({ uid: userId }).select('subscription').lean();
+  return storedPlanOf(profile?.subscription);
+}
+
+// Austauschbar für Tests. Fehler der Profil-Suche werden nicht verschluckt: die Route antwortet dann 500 (nie "offen").
+export function createPlanImportAccess({ env = process.env, loadPlan = loadStoredPlan } = {}) {
+  return async (userId) => {
+    if (!userId) return false;
+    if (parseAdminUids(env.ADMIN_UIDS).has(userId)) return true;
+    return resolvePlan(await loadPlan(userId), userId, env).paid;
+  };
 }
 
 // Die Firebase-Anmeldung und die Einwilligungsprüfung werden erst beim ersten Aufruf geladen (wie routes/wodLogs.js): beide

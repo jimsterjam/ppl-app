@@ -21,6 +21,7 @@ def capacitor_pods
   pod 'CapacitorLocalNotifications', :path => '../../node_modules/@capacitor/local-notifications'
   pod 'CapacitorScreenOrientation', :path => '../../node_modules/@capacitor/screen-orientation'
   pod 'CapacitorShare', :path => '../../node_modules/@capacitor/share'
+  pod 'RevenuecatPurchasesCapacitor', :path => '../../node_modules/@revenuecat/purchases-capacitor'
   pod 'SouthdevsCapacitorGoogleAuth', :path => '../../node_modules/@southdevs/capacitor-google-auth'
 end
 
@@ -31,6 +32,36 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+
+  # Fix für Xcode 27: RevenueCat 5.67.1 (fest verlangt von PurchasesHybridCommon 17.55.2, der
+  # letzten Version für Capacitor 7) kompiliert dort nicht ("Ambiguous use of
+  # 'init(stringRepresentation:)'"). RevenueCat hat das in 5.78 behoben, indem der interne
+  # Initialisierer von PaywallColor aus der Extension in den Struct-Körper verschoben wird
+  # (dadurch erzeugt Swift keinen eigenen Memberwise-Initialisierer mehr). Wir machen genau das
+  # nach. Idempotent; kann entfallen, sobald die App auf Capacitor 8 und ein neueres
+  # RevenueCat-Plugin umgestellt ist.
+  paywall_color = File.join(installer.sandbox.root.to_s, 'RevenueCat', 'Sources', 'Paywalls', 'PaywallColor.swift')
+  if File.exist?(paywall_color)
+    source = File.read(paywall_color, encoding: 'UTF-8')
+    marker = "    fileprivate var _underlyingColor: (any Sendable)?\n"
+    designated = <<-SWIFT
+
+    /// "Designated" initializer
+    private init(stringRepresentation: String, underlyingColor: (any Sendable)?) {
+        self.stringRepresentation = stringRepresentation
+        self._underlyingColor = underlyingColor
+    }
+SWIFT
+    already_in_body = source.include?(marker + designated)
+    if source.include?(marker) && source.include?(designated) && !already_in_body
+      patched = source.sub(designated, '').sub(marker, marker + designated)
+      File.chmod(0644, paywall_color)
+      File.write(paywall_color, patched, encoding: 'UTF-8')
+      puts '[podfile] PaywallColor.swift für Xcode 27 gepatcht'
+    elsif !already_in_body
+      puts '[podfile] WARNUNG: PaywallColor.swift passt nicht zum erwarteten Stand, Xcode-27-Patch nicht angewendet (RevenueCat-Version geändert?)'
+    end
+  end
 
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|

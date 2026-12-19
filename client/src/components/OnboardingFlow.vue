@@ -63,6 +63,7 @@ import { useI18n } from 'vue-i18n'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { usePlanUserId } from '@/composables/usePlanUserId'
 import { planImportAvailable } from '@/utils/planImportAccess'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
 
 // Seite dahinter nicht scrollbar, solange die Einführung offen ist (Fund Jimmy 11.11.)
 const scrollLock = useScrollLock()
@@ -102,7 +103,8 @@ const isRulesStep = computed(() => step.value === RULES_STEP_INDEX)
 // Hinweis auf den Plan-Import auf der Seite „Trainingspläne“ (Absprache Jimmy 12.12.), nur wenn das Konto ihn nutzen kann.
 const PLANS_STEP_INDEX = 3
 const planUserId = usePlanUserId()
-const showImportText = computed(() => step.value === PLANS_STEP_INDEX && planImportAvailable({ uid: planUserId.value }))
+const subscriptionStore = useSubscriptionStore()
+const showImportText = computed(() => step.value === PLANS_STEP_INDEX && planImportAvailable({ uid: planUserId.value, isPremium: subscriptionStore.isPremium }))
 
 function handleNext() {
   if (isLastStep.value) {

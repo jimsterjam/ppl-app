@@ -32,6 +32,8 @@ vi.mock('@/utils/exerciseList', () => ({
     { _id: 'ex_6', name: 'Kabel Gesichtszug', name_en: 'cable face pull', muscleGroup: 'Schultern', category: 'pull' }
   ]
 }))
+const subscription = vi.hoisted(() => ({ isPremium: false, checkSubscription: vi.fn(async () => {}) }))
+vi.mock('@/stores/subscriptionStore', () => ({ useSubscriptionStore: () => subscription }))
 vi.mock('@/stores/aiConsentStore', () => ({ useAiConsentStore: () => ({ request: async () => true, noteServerRefusal: vi.fn() }) }))
 
 import WorkoutImportView from '../PlanImportView.vue'
