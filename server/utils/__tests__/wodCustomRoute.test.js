@@ -14,6 +14,7 @@ function memoryStore() {
     async list(userId) { return [...rows.values()].filter((d) => d.userId === userId).sort((a, b) => a.createdAt - b.createdAt) },
     async count(userId) { return [...rows.values()].filter((d) => d.userId === userId).length },
     async exists(userId, wodId) { return rows.has(`${userId}:${wodId}`) },
+    async removeOnly(userId, wodId) { rows.delete(`${userId}:${wodId}`) },
     async resultTypeOf(userId, wodId) { return rows.get(`${userId}:${wodId}`)?.resultType ?? null },
     async upsert(userId, wodId, value) {
       const key = `${userId}:${wodId}`
@@ -148,5 +149,22 @@ describe('/api/wod-custom', () => {
     await call('PUT', `${base}/${ID(8)}`, { data: { name: 'E', format: 'emom', durationMin: 4, minutes: [[{ exerciseId: '1160', reps: 8 }]] } })
     const ok = await call('PUT', `${base}/${ID(8)}`, { data: { name: 'E', format: 'tabata', movements: [{ exerciseId: '1160' }] } })
     assert.equal(ok.status, 200)
+  })
+
+  test('Gegenfall: Free bekommt auch bei ungültigem Body 403 (Zugang wird vor der Prüfung geprüft)', async () => {
+    const res = await call('PUT', `${base}/${ID(9)}`, { user: 'free1', data: { name: 5 } })
+    assert.equal(res.status, 403)
+  })
+
+  test('Gegenfall: Zwei Geräte legen gleichzeitig das 31. Workout an → das überzählige wird zurückgenommen (409)', async () => {
+    for (let i = 0; i < WOD_CUSTOM_LIMITS.maxPerUser - 1; i++) await call('PUT', `${base}/${ID(100 + i)}`, { data: body() })
+    const realCount = store.count
+    let calls = 0
+    // Vorprüfung sieht 29, beim Nachzählen ist das Konkurrenz-Workout schon da
+    store.count = async (userId) => { calls++; if (calls === 1) return WOD_CUSTOM_LIMITS.maxPerUser - 1; return (await realCount(userId)) + 1 }
+    const res = await call('PUT', `${base}/${ID(200)}`, { data: body() })
+    store.count = realCount
+    assert.equal(res.status, 409)
+    assert.equal(store.rows.has(`pro1:${ID(200)}`), false)
   })
 })

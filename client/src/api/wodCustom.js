@@ -18,7 +18,7 @@ async function call(method, url, token, data) {
     if (res.status === 403) return { status: 'locked' }
     if (res.status === 400) return { status: 'invalid' }
     if (res.status === 404) return method === 'delete' ? { status: 'not_found' } : { status: 'error' }
-    if (res.status === 409) return { status: 'limit' }
+    if (res.status === 409) return { status: res.data?.code === 'FORMAT_LOCKED' ? 'formatLocked' : 'limit' }
     if (res.status === 429) return { status: 'rate_limited' }
     if (res.status === 401 || res.status === 503) return { status: 'error' }
     return { status: 'ok', data: res.data }

@@ -217,16 +217,29 @@ function addExercise(exerciseId) {
 }
 function removeRow(index) {
   const d = draft.value
-  if (d.format === 'emom') d.minutes.splice(index, 1)
-  else d.movements.splice(index, 1)
+  if (d.format === 'emom') {
+    // Die Zeile kennt ihre Minute und ihre Stelle darin (eine Minute kann mehrere Aufgaben haben)
+    const row = rows.value[index]
+    if (!row) return
+    d.minutes[row.slot].splice(row.index, 1)
+    if (!d.minutes[row.slot].length) d.minutes.splice(row.slot, 1)
+  } else d.movements.splice(index, 1)
 }
 function move(index, delta) {
   const d = draft.value
-  const list = d.format === 'emom' ? d.minutes : d.movements
   const target = index + delta
-  if (target < 0 || target >= list.length) return
-  const [item] = list.splice(index, 1)
-  list.splice(target, 0, item)
+  if (target < 0 || target >= rows.value.length) return
+  if (d.format === 'emom') {
+    // Die Aufgaben tauschen die Plätze, die Aufteilung auf Minuten bleibt
+    const from = rows.value[index]
+    const to = rows.value[target]
+    const mv = d.minutes[from.slot][from.index]
+    d.minutes[from.slot][from.index] = d.minutes[to.slot][to.index]
+    d.minutes[to.slot][to.index] = mv
+    return
+  }
+  const [item] = d.movements.splice(index, 1)
+  d.movements.splice(target, 0, item)
 }
 function changeAmount(mv, direction) {
   const unit = unitOf(mv)
@@ -268,7 +281,7 @@ async function save(startToday) {
       return
     }
     if (res.status === 'account') return
-    const key = { locked: 'locked', limit: 'limit', invalid: 'invalid' }[res.status] || 'error'
+    const key = { locked: 'locked', limit: 'limit', formatLocked: 'formatLocked', invalid: 'invalid' }[res.status] || 'error'
     saveError.value = t(`wod.builder.errors.${key}`, { n: CUSTOM_LIMITS.maxPerUser })
   } finally {
     saving.value = false

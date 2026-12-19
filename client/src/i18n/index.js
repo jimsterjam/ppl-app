@@ -2105,6 +2105,7 @@ export const messages = {
         errors: {
           locked: 'Eigene Workouts gibt es mit Pro.',
           limit: 'Du hast schon {n} eigene Workouts. Lösche eines, um ein neues anzulegen.',
+          formatLocked: 'Das Format dieses Workouts wurde woanders schon festgelegt und lässt sich nicht ändern. Lade die Liste neu oder bau ein neues Workout.',
           invalid: 'Das Workout konnte nicht gespeichert werden. Prüfe deine Angaben.',
           error: 'Speichern nicht möglich. Prüfe deine Verbindung und versuche es erneut.'
         }
@@ -4394,6 +4395,7 @@ export const messages = {
         errors: {
           locked: 'Your own workouts come with Pro.',
           limit: 'You already have {n} workouts of your own. Delete one to add a new one.',
+          formatLocked: 'The format of this workout was already set elsewhere and can’t be changed. Reload the list or build a new workout.',
           invalid: 'The workout could not be saved. Check your entries.',
           error: 'Could not save. Check your connection and try again.'
         }

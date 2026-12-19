@@ -162,7 +162,7 @@ describe('Baukasten „Eigenes Workout“', () => {
     const { w } = await open()
     await tid(w, 'builder-name').setValue('X')
     await tid(w, 'builder-next').trigger('click')
-    for (const [status, text] of [['limit', 'schon 30'], ['locked', 'mit Pro'], ['invalid', 'Prüfe deine Angaben'], ['error', 'Verbindung']]) {
+    for (const [status, text] of [['limit', 'schon 30'], ['formatLocked', 'Format dieses Workouts'], ['locked', 'mit Pro'], ['invalid', 'Prüfe deine Angaben'], ['error', 'Verbindung']]) {
       api.saveWodCustom.mockResolvedValueOnce({ status })
       await tid(w, 'builder-save').trigger('click')
       await flushPromises()
@@ -192,6 +192,18 @@ describe('Baukasten „Eigenes Workout“', () => {
     expect(tid(edit.w, 'builder-format-forTime').attributes('disabled')).toBeUndefined()
     const fresh = await open({ path: '/wods/builder' })
     expect(tid(fresh.w, 'builder-format-amrap').attributes('disabled')).toBeUndefined()
+  })
+
+  it('EMOM mit zwei Aufgaben in einer Minute: Entfernen der zweiten Zeile nimmt nur diese Aufgabe, nicht die zweite Minute', async () => {
+    setCustomWodDefinitions([{ wodId: 'cwod_emomemomem1', name: 'E', format: 'emom', resultType: 'none', durationMin: 6, minutes: [[{ exerciseId: '1160', exercise: 'burpee', reps: 5 }, { exerciseId: '0662', exercise: 'push-up', reps: 8 }], [{ exerciseId: '0514', exercise: 'kettlebell swing', reps: 10 }]] }])
+    const { w } = await open({ path: '/wods/builder/cwod_emomemomem1' })
+    expect(w.findAll('[data-testid="builder-row"]').length).toBe(3)
+    await w.findAll('[data-testid="builder-remove"]')[1].trigger('click')
+    const rows = w.findAll('[data-testid="builder-row"]')
+    expect(rows.length).toBe(2)
+    expect(rows[0].text()).toContain('Burpee')
+    expect(rows[1].text()).toMatch(/Kettlebell/i)
+    expect(w.text()).not.toMatch(/Push-up/i)
   })
 
   it('Gegenfall: Bearbeiten eines unbekannten Workouts führt zurück zur Liste', async () => {
