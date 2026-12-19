@@ -36,13 +36,14 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ChevronRight, Pencil } from 'lucide-vue-next'
 import { useWodAccess } from '@/composables/useWodAccess'
-import { WODS } from '@/data/wods'
+import { allWods } from '@/utils/customWodRegistry'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodStore } from '@/stores/wodStore'
-import { wodAccessState } from '@/utils/wodAccess'
+import { wodAccessState, wodFullAccess } from '@/utils/wodAccess'
 import { formatWodDate, formatWodTime, localDateString, overallStats, sortLogsNewestFirst, summarizeByWod } from '@/utils/wodLogs'
-import { wodResultText } from '@/utils/wodDisplay'
+import { wodDisplayName, wodResultText } from '@/utils/wodDisplay'
 
 const emit = defineEmits(['edit'])
 const { t, locale } = useI18n()
@@ -53,20 +54,21 @@ const authStore = useAuthStore()
 const subscription = useSubscriptionStore()
 
 const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremium: subscription.isPremium }))
+const customStore = useWodCustomStore()
 // Laden beim Öffnen und bei Konto- oder Zugangswechsel (der Speicher wird beim Wechsel geleert)
-watch([access, () => authStore.uid], ([state]) => { if (state === 'enabled') store.refresh().catch(() => {}) }, { immediate: true })
+watch([access, () => authStore.uid], ([state]) => { if (state === 'enabled') { store.refresh().catch(() => {}); if (wodFullAccess({ uid: authStore.uid || '', isPremium: subscription.isPremium })) customStore.refresh().catch(() => {}) } }, { immediate: true })
 
-const wodById = new Map(WODS.map((w) => [w.id, w]))
+const wodById = computed(() => new Map(allWods().map((w) => [w.id, w])))
 // Zahlen und Liste aus derselben Menge: Einträge zu einem inzwischen unbekannten Workout zählen nirgends
-const knownLogs = computed(() => store.logs.filter((log) => wodById.has(log.wodId)))
+const knownLogs = computed(() => store.logs.filter((log) => wodById.value.has(log.wodId)))
 const stats = computed(() => overallStats(knownLogs.value))
-const bestById = computed(() => new Map(summarizeByWod(knownLogs.value, WODS).map((r) => [r.wod.id, r.best])))
+const bestById = computed(() => new Map(summarizeByWod(knownLogs.value, allWods()).map((r) => [r.wod.id, r.best])))
 
 // Die drei zuletzt eingetragenen Ergebnisse, neueste zuerst; Einträge zu einem inzwischen unbekannten Workout fallen weg
 const recent = computed(() => sortLogsNewestFirst(knownLogs.value)
   .slice(0, 3)
   .map((log) => {
-    const wod = wodById.get(log.wodId)
+    const wod = wodById.value.get(log.wodId)
     const best = bestById.value.get(wod.id)
     const own = wod.resultType === 'time' ? log.timeSeconds : log.rounds
     const hasResult = Number.isFinite(own)
@@ -77,7 +79,7 @@ const recent = computed(() => sortLogsNewestFirst(knownLogs.value)
     }
     return {
       log,
-      name: t(`wod.items.${wod.key}.name`),
+      name: wodDisplayName(wod, t),
       format: t(`wod.formats.${wod.format}.name`),
       date: log.date === localDateString() ? t('wod.today') : formatWodDate(log.date, locale.value),
       result: wodResultText(log, wod, t, formatWodTime),

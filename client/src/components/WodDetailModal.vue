@@ -42,6 +42,7 @@ import { useI18n } from 'vue-i18n'
 import AppModal from '@/components/AppModal.vue'
 import WodWorkoutPanel from '@/components/WodWorkoutPanel.vue'
 import { getWodById } from '@/data/wods'
+import { wodDisplayName } from '@/utils/wodDisplay'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { useWodStore } from '@/stores/wodStore'
 
@@ -67,6 +68,6 @@ const wodAccess = useWodAccess()
 // Gesperrte Workouts (Pro) zeigen nie Übungen, Ablauf oder Timer (Absprache 10.12.)
 const title = computed(() => {
   const wod = wodAccess.canUse(props.wodId) ? getWodById(props.wodId) : null
-  return wod ? t(`wod.items.${wod.key}.name`) : ''
+  return wod ? wodDisplayName(wod, t) : ''
 })
 </script>

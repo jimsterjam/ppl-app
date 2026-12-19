@@ -189,6 +189,13 @@ export const FREE_WOD_IDS = Object.freeze(['wod-13'])
 export const FREE_WODS = Object.freeze(FREE_WOD_IDS.map((id) => WODS.find((w) => w.id === id)))
 export const isFreeWod = (id) => FREE_WOD_IDS.includes(id)
 
+// Eigene Workouts aus dem Baukasten (Pro) liegen je Konto im Speicher (utils/customWodRegistry.js, stores/wodCustomStore.js).
+// Dieses Modul bleibt frei von Vue und Speicher (der Server-Test und die Website laden es direkt); die Registry meldet sich hier an.
+let customResolver = () => null
+export function setCustomWodResolver(fn) {
+  customResolver = typeof fn === 'function' ? fn : () => null
+}
+
 export function getWodById(id) {
-  return WODS.find((w) => w.id === id) || null
+  return WODS.find((w) => w.id === id) || customResolver(id) || null
 }

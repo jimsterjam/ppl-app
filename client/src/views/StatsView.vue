@@ -233,7 +233,7 @@ import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { getWodById } from '@/data/wods'
 import { formatWodTime } from '@/utils/wodLogs'
-import { wodResultText } from '@/utils/wodDisplay'
+import { wodDisplayName, wodResultText } from '@/utils/wodDisplay'
 import ProgressThreeMonthsSection from '@/components/stats/ProgressThreeMonthsSection.vue'
 import WorkoutComparisonSection from '@/components/stats/WorkoutComparisonSection.vue'
 import PostWorkoutSummary from '@/components/PostWorkoutSummary.vue'
@@ -502,7 +502,7 @@ const calendarDays = computed(() => {
     const dayWodLogs = wodLogs.value.filter((log) => log.date === key && getWodById(log.wodId))
     const wodEntries = dayWodLogs.map((log) => {
       const wod = getWodById(log.wodId)
-      return { log, name: t(`wod.items.${wod.key}.name`), result: wodResultText(log, wod, t, formatWodTime), canEdit: wodAccess.canUse(wod.id) }
+      return { log, name: wodDisplayName(wod, t), result: wodResultText(log, wod, t, formatWodTime), canEdit: wodAccess.canUse(wod.id) }
     })
 
     const isCurrentMonth = date.getMonth() === month

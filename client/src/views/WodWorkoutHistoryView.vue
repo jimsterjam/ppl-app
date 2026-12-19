@@ -1,6 +1,6 @@
 <template>
   <div class="wod-history">
-    <HeaderBar :title="wod ? t(`wod.items.${wod.key}.name`) : t('wod.historyTitle')" />
+    <HeaderBar :title="wod ? wodDisplayName(wod, t) : t('wod.historyTitle')" />
 
     <div class="content">
       <button type="button" class="back-btn" @click="router.push({ name: 'wods' })">
@@ -91,7 +91,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodStore } from '@/stores/wodStore'
 import { canUseWod, wodAccessState } from '@/utils/wodAccess'
 import { barHeights, formatWodDate, formatWodTime, sortLogsNewestFirst, summarizeByWod } from '@/utils/wodLogs'
-import { wodAmountText, wodChips, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
+import { wodAmountText, wodChips, wodDisplayName, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
 
 const { t, locale } = useI18n()
 const route = useRoute()

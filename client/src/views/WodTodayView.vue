@@ -58,6 +58,7 @@ import { useTodayWod } from '@/composables/useTodayWod'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { WODS, FREE_WODS, isFreeWod } from '@/data/wods'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { wodDisplayName } from '@/utils/wodDisplay'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 
 const { t } = useI18n()
@@ -69,7 +70,7 @@ const { wod, today, timerShown } = useTodayWod()
 const panel = ref(null)
 const lockedCount = WODS.length - FREE_WODS.length
 
-const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+const name = computed(() => (wod.value ? wodDisplayName(wod.value, t) : ''))
 const blocked = computed(() => timer.status !== 'idle')
 // Hinweis nur, wenn die Auswahl auch gilt (ein Pro-Workout bei einem Konto ohne Pro wird ignoriert)
 const picked = computed(() => !timerShown.value && !!wod.value && todayStore.pickedFor(today.value) === wod.value.id)
