@@ -45,6 +45,7 @@ import { readPlanOverrideConfig } from '@/utils/planOverrideConfig'
 // which falls back to window.Clerk or cached tokens.
 
 const TRANSIENT_REQUEST_COOLDOWN_MS = 15000
+let serverConfirmations = 0 // zählt erfolgreiche Serverantworten; die Aktivierung nach dem Kauf zählt nur mit einer neuen
 let subscriptionCheckPromise = null
 let subscriptionCooldownUntil = 0
 
@@ -251,6 +252,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
               features: Array.isArray(remoteSub.features) ? remoteSub.features : []
             }
             localStorage.setItem('bro_split_subscription', JSON.stringify(subscription.value))
+            serverConfirmations += 1 // echter Serverstatus angekommen (nicht nur der gespeicherte Stand)
           }
 
           if (remoteUsage) {
@@ -317,13 +319,15 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   const waitForActivation = async (epoch, maxTries = ACTIVATION_POLL_TRIES) => {
     for (let attempt = 0; attempt < maxTries; attempt += 1) {
       if (epoch !== userEpoch) return false
+      const confirmedBefore = serverConfirmations
       try {
         await checkSubscription(null, { force: true })
       } catch (error) {
         logger.warn('[subscription] Status nach dem Kauf nicht abrufbar', error?.message)
       }
       if (epoch !== userEpoch) return false
-      if (isPremium.value) return true
+      // Nur ein wirklich vom Server bestätigter Stand zählt: ein gespeichertes "pro" (z. B. abgelaufen, offline) darf keinen Kauf bestätigen.
+      if (serverConfirmations > confirmedBefore && isPremium.value) return true
       if (attempt < maxTries - 1) await new Promise((resolve) => setTimeout(resolve, ACTIVATION_POLL_MS))
     }
     return false

@@ -80,6 +80,17 @@ describe('Pro kaufen: der Server entscheidet, nicht die App', () => {
     expect(store.isPremium).toBe(false)
   })
 
+  it('Regression (Copilot): ein gespeichertes "pro" (z. B. abgelaufen, offline) bestätigt keinen Kauf, nur ein echter Serverstatus', async () => {
+    data.set('bro_split_subscription', JSON.stringify({ plan: 'pro', status: 'active' }))
+    setActivePinia(createPinia())
+    purchasesMock.purchase.mockResolvedValue('purchased')
+    fetchStatus.mockRejectedValue(new Error('offline'))
+    const store = useSubscriptionStore()
+    const run = store.purchasePro({ raw: {} })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(await run).toEqual({ status: 'pending' })
+  })
+
   it('Fehler beim Kauf werden weitergegeben und ändern nichts', async () => {
     purchasesMock.purchase.mockRejectedValue(new Error('store down'))
     const store = useSubscriptionStore()

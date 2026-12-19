@@ -87,9 +87,9 @@ async function restore() {
 .status { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--card-soft, var(--surface)); }
 .status-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .status-text { margin: 0; color: var(--muted); font-size: 0.85rem; }
-.badge { background: var(--accent); color: #111; border-radius: 8px; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; }
+.badge { background: var(--accent); color: var(--accent-contrast, #111); border-radius: 8px; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; }
 .badge--canceled, .badge--pastDue { background: var(--surface-strong, var(--surface)); color: var(--fg); border: 1px solid var(--card-border); }
 .action { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--card-border); background: transparent; color: var(--fg); font: inherit; text-decoration: none; cursor: pointer; }
-.action--primary { background: var(--accent); color: #111; border-color: transparent; font-weight: 700; }
+.action--primary { background: var(--accent); color: var(--accent-contrast, #111); border-color: transparent; font-weight: 700; }
 .action:disabled { opacity: 0.6; cursor: default; }
 </style>
