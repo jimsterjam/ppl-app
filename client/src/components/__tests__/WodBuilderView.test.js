@@ -185,6 +185,15 @@ describe('Baukasten „Eigenes Workout“', () => {
     expect(customWods().map((x) => x.name)).toEqual(['Neu'])
   })
 
+  it('Gegenfall: beim Bearbeiten ist das Format gesperrt (Ergebnisse passen sonst nicht mehr), im neuen Entwurf nicht', async () => {
+    setCustomWodDefinitions([{ wodId: 'cwod_abcdefghij12', name: 'Alt', format: 'forTime', resultType: 'time', timeCapMin: 12, rounds: 4, movements: [{ exerciseId: '0662', exercise: 'push-up', reps: 10 }] }])
+    const edit = await open({ path: '/wods/builder/cwod_abcdefghij12' })
+    expect(tid(edit.w, 'builder-format-amrap').attributes('disabled')).toBeDefined()
+    expect(tid(edit.w, 'builder-format-forTime').attributes('disabled')).toBeUndefined()
+    const fresh = await open({ path: '/wods/builder' })
+    expect(tid(fresh.w, 'builder-format-amrap').attributes('disabled')).toBeUndefined()
+  })
+
   it('Gegenfall: Bearbeiten eines unbekannten Workouts führt zurück zur Liste', async () => {
     const { env } = await open({ path: '/wods/builder/cwod_unbekannt12345' })
     expect(env.router.currentRoute.value.name).toBe('wod-list')

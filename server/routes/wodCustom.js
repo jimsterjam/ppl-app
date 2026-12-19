@@ -45,10 +45,15 @@ const defaultStore = {
     const update = Object.keys(unset).length ? { $set: value, $unset: unset } : { $set: value };
     return WodCustom.findOneAndUpdate({ userId, wodId }, update, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }).lean();
   },
+  async resultTypeOf(userId, wodId) {
+    const doc = await WodCustom.findOne({ userId, wodId }).select('resultType').lean();
+    return doc ? doc.resultType : null;
+  },
   async remove(userId, wodId) {
-    const removed = await WodCustom.findOneAndDelete({ userId, wodId });
-    if (removed) await WodLog.deleteMany({ userId, wodId });
-    return removed;
+    // Erst die Ergebnisse, dann das Workout: schlägt der zweite Schritt fehl, räumt ein Wiederholen auf
+    if (!(await WodCustom.exists({ userId, wodId }))) return null;
+    await WodLog.deleteMany({ userId, wodId });
+    return WodCustom.findOneAndDelete({ userId, wodId });
   }
 };
 
@@ -97,6 +102,11 @@ export function createWodCustomRouter(overrides = {}) {
       if (!(await fullAccess(userId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
 
       const existed = await store.exists(userId, wodId);
+      // Die Ergebnisart eines vorhandenen Workouts bleibt: sonst passen die gespeicherten Ergebnisse nicht mehr
+      if (existed && store.resultTypeOf) {
+        const current = await store.resultTypeOf(userId, wodId);
+        if (current && current !== checked.value.resultType) return res.status(409).json({ error: 'Format locked', code: 'FORMAT_LOCKED' });
+      }
       if (!existed && (await store.count(userId)) >= WOD_CUSTOM_LIMITS.maxPerUser) {
         return res.status(409).json({ error: 'Limit reached', code: 'LIMIT_REACHED' });
       }

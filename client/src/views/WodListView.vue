@@ -18,7 +18,7 @@
 
       <!-- Baukasten: nur Pro; Free sieht den Knopf mit PRO-Etikett und bekommt den Pro-Hinweis -->
       <button type="button" class="create-btn" data-testid="wod-list-create" @click="create">
-        ＋ {{ t('wod.list.create') }}<span v-if="!fullAccess" class="pro-tag">PRO</span>
+        ＋ {{ t('wod.list.create') }}<span v-if="!fullAccess" class="pro-tag">{{ t('wod.list.proTag') }}</span>
       </button>
 
       <!-- Erklärung der Formate: immer zugeklappt, der Nutzer entscheidet selbst, ob er sie liest -->
@@ -33,6 +33,17 @@
             <dd>{{ t(`wod.formats.${format}.explain`) }}</dd>
           </template>
         </dl>
+      </section>
+
+      <section v-if="!fullAccess && mine.length" data-testid="wod-list-mine-free">
+        <h2 class="section-title accent">{{ t('wod.list.mine') }}</h2>
+        <div v-for="wod in mine" :key="wod.id" class="card row row--own" :data-testid="`wod-list-own-${wod.id}`">
+          <span class="row-main">
+            <span class="row-name">{{ wod.name }}</span>
+            <span class="muted">{{ t('wod.list.mineLocked') }}</span>
+          </span>
+          <button type="button" class="tool" :aria-label="t('wod.list.deleteAria', { name: wod.name })" :data-testid="`wod-list-delete-${wod.id}`" @click="deleting = wod"><Trash2 :size="16" aria-hidden="true" /></button>
+        </div>
       </section>
 
       <template v-if="fullAccess">
@@ -154,8 +165,9 @@ const noEquipmentOnly = ref(false)
 const visibleWods = computed(() => WODS.filter((w) => (!formatFilter.value || w.format === formatFilter.value) && (!noEquipmentOnly.value || w.equipment.includes('none'))))
 
 // Eigene Workouts (Pro): aus dem Gerätespeicher sofort da, der Server bringt Änderungen von anderen Geräten
-const mine = computed(() => (fullAccess.value ? customWods() : []))
-watch(fullAccess, (full) => { if (full) customStore.refresh().catch(() => {}) }, { immediate: true })
+// Auch ohne vollen Zugang sichtbar (nur Löschen): der Server erlaubt Ansehen und Löschen immer
+const mine = computed(() => customWods())
+customStore.refresh().catch(() => {})
 function create() {
   if (fullAccess.value) router.push({ name: 'wod-builder' })
   else openPro(null)
