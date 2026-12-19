@@ -7,7 +7,7 @@
 // - Ergebnis, das nicht zur Ergebnisart des Workouts passt (z. B. Runden bei "auf Zeit"), wird still
 //   verworfen statt abgelehnt. Zahlen außerhalb des sinnvollen Bereichs werden begrenzt.
 import { clampText, TEXT_LIMITS } from './textLimits.js';
-import { WOD_RESULT_TYPE_BY_ID } from './wodCatalog.js';
+import { WOD_RESULT_TYPE_BY_ID, isCustomWodId } from './wodCatalog.js';
 
 export const WOD_LOG_LIMITS = Object.freeze({
   maxRounds: 999,
@@ -35,17 +35,20 @@ function toWholeNumber(value) {
 
 /**
  * @param {object} body Request-Body
- * @param {{ now?: () => Date }} [options]
+ * @param {{ now?: () => Date, customResultType?: 'rounds'|'time'|'none'|null }} [options]
+ *   customResultType: Ergebnisart des eigenen Workouts (Baukasten), das die Route zu body.wodId gefunden hat; ohne sie
+ *   wird eine eigene wodId abgelehnt (das Workout gehört nicht zum Konto oder gibt es nicht mehr).
  * @returns {{ error: string } | { value: { clientId, wodId, date, rounds, timeSeconds, note } }}
  */
-export function validateWodLogInput(body, { now = () => new Date() } = {}) {
+export function validateWodLogInput(body, { now = () => new Date(), customResultType = null } = {}) {
   const input = body && typeof body === 'object' ? body : {};
 
   const clientId = typeof input.clientId === 'string' ? input.clientId : '';
   if (!CLIENT_ID.test(clientId)) return { error: 'invalid clientId' };
 
   const wodId = typeof input.wodId === 'string' ? input.wodId : '';
-  if (!Object.prototype.hasOwnProperty.call(WOD_RESULT_TYPE_BY_ID, wodId)) return { error: 'invalid wodId' };
+  const isFixed = Object.prototype.hasOwnProperty.call(WOD_RESULT_TYPE_BY_ID, wodId);
+  if (!isFixed && !(isCustomWodId(wodId) && customResultType)) return { error: 'invalid wodId' };
 
   const date = typeof input.date === 'string' ? input.date : '';
   if (!isRealDate(date)) return { error: 'invalid date' };
@@ -53,7 +56,7 @@ export function validateWodLogInput(body, { now = () => new Date() } = {}) {
   const latest = new Date(now().getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   if (date < WOD_LOG_LIMITS.earliestDate || date > latest) return { error: 'date out of range' };
 
-  const type = WOD_RESULT_TYPE_BY_ID[wodId];
+  const type = isFixed ? WOD_RESULT_TYPE_BY_ID[wodId] : customResultType;
   let rounds = null;
   let timeSeconds = null;
   if (type === 'rounds') {
