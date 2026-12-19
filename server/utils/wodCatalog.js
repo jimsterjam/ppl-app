@@ -43,9 +43,9 @@ export const WOD_RESULT_TYPE_BY_ID = Object.freeze({
 
 export const WOD_IDS = Object.freeze(Object.keys(WOD_RESULT_TYPE_BY_ID));
 
-// Freie Workouts (Absprache 10.12.): drei feste, ohne Gerät, je ein anderes Format. Alle übrigen sind Pro.
+// Freies Workout (Absprache 19.12., vorher drei): genau eines, ohne Equipment. Alle übrigen sind Pro.
 // Muss mit FREE_WOD_IDS im Client (client/src/data/wods.js) übereinstimmen (Test wodCatalog.test.js).
-export const FREE_WOD_IDS = Object.freeze(['wod-13', 'wod-28', 'wod-18']);
+export const FREE_WOD_IDS = Object.freeze(['wod-13']);
 
 export function isFreeWodId(id) {
   return FREE_WOD_IDS.includes(id);
