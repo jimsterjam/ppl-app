@@ -22,7 +22,7 @@
 import express from 'express'
 import { firebaseAuthMiddleware } from '../middleware/firebaseAuth.js';
 import UserProfile from '../models/UserProfile.js'
-import { storedPlanOf } from '../utils/entitlements.js'
+import { storedPlanOf, isAdminUser, planWithAdminAccess } from '../utils/entitlements.js'
 import Workout from '../models/Workout.js'
 import { readAiQuotaConfig, getAiQuotaState, aiQuotaSnapshot } from '../utils/aiQuota.js'
 import { ensureAccountCreatedAt } from '../utils/accountCreation.js'
@@ -95,12 +95,14 @@ router.get('/status', firebaseAuthMiddleware, async (req, res) => {
     const userId = req.auth?.userId
     const profile = await getOrCreateUserProfile(userId)
     const persistedPlan = storedPlanOf(profile?.subscription)
-    const { effectivePlan, planSource } = resolveEffectivePlan(persistedPlan, userId)
+    const { effectivePlan, planSource } = resolveEffectivePlan(planWithAdminAccess(persistedPlan, userId), userId)
     const paidPlan = isPaidPlan(effectivePlan)
     const aiUsage = getAiMonthlyUsage({
       ...profile?.toObject?.(),
       subscription: {
         ...(profile?.subscription || {}),
+        // Admin-Konto: ein abgelaufenes Test-Abo darf den Admin-Zugang nicht wieder auf "free" ziehen (storedPlanOf).
+        ...(isAdminUser(userId) ? { source: null, expiresAt: null } : {}),
         plan: effectivePlan
       }
     })
