@@ -43,14 +43,14 @@ describe('WodDailyRow für Free- und Pro-Konten', () => {
     expect(w.find('[data-testid="wod-all-link"]').exists()).toBe(false)
   })
 
-  it('Free: der Tagesvorschlag ist an jedem Tag eines der 3 freien Workouts', async () => {
+  it('Free: der Tagesvorschlag ist an jedem Tag das eine freie Workout', async () => {
     const env = makeEnv({ uid: 'irgendein-konto' })
     const seen = new Set()
     for (let day = 1; day <= 12; day++) seen.add(await nameOnDay(env, day))
     const freeTitles = new Set(FREE_WODS.map((w) => w.id))
     expect([...seen].every((n) => freeTitles.has(n))).toBe(true)
-    expect(freeNames).toHaveLength(3)
-    expect(seen.size).toBe(3) // alle drei kommen vor, nichts anderes
+    expect(freeNames).toHaveLength(1)
+    expect(seen.size).toBe(1) // immer dasselbe, nichts anderes
   })
 
   it('Gegenfall: Pro bekommt Vorschläge aus allen 30', async () => {

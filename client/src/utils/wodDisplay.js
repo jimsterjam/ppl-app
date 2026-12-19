@@ -30,7 +30,7 @@ export function wodEquipmentText(wod, t) {
   return (wod.equipment || []).map((e) => t(`wod.equipment.${e}`)).join(' + ')
 }
 
-/** Kurzzeile für die Dashboard-Zeile: "AMRAP · 12 Min · Kein Gerät". */
+/** Kurzzeile für die Dashboard-Zeile: "AMRAP · 12 Min · Ohne Equipment". */
 export function wodMetaLine(wod, t) {
   return [t(`wod.formats.${wod.format}.name`), wodScopeText(wod, t), wodEquipmentText(wod, t)].filter(Boolean).join(' · ')
 }

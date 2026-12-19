@@ -21,7 +21,7 @@ describe('WOD-Liste: Client und Server stimmen überein', () => {
 
   test('gleiche freie Workouts, alle existieren, genau drei', () => {
     assert.deepEqual([...FREE_WOD_IDS], [...CLIENT_FREE_WOD_IDS])
-    assert.equal(FREE_WOD_IDS.length, 3)
+    assert.equal(FREE_WOD_IDS.length, 1)
     for (const id of FREE_WOD_IDS) assert.ok(WOD_IDS.includes(id), id)
   })
 

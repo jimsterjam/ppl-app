@@ -56,9 +56,16 @@ describe('Seite „Workout des Tages“', () => {
   })
 
   it('zeigt die Auswahl für heute mit Rückweg zum Vorschlag; Gegenfall: ohne Auswahl kein Hinweis', async () => {
-    const { env, w } = await open()
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    useSubscriptionStore().subscription.plan = 'pro' // nur Pro hat mehr als ein Workout zur Auswahl
+    timer = useWodTimerStore()
+    timer.clear()
+    const w = mount(WodTodayView, mountOptions(env))
+    await flushPromises()
     expect(tid(w, 'wod-picked').exists()).toBe(false)
-    const picked = getWodById(FREE_WOD_IDS.find((id) => id !== wodForDate(new Date(), FREE_WOD_IDS.map(getWodById)).id))
+    const suggestedId = tid(w, 'wod-today-name').text()
+    const picked = getWodById('wod-01')
+    expect(env.i18n.global.t(`wod.items.${picked.key}.name`)).not.toBe(suggestedId)
     useWodTodayStore().pick(picked.id)
     await flushPromises()
     expect(w.text()).toContain(env.i18n.global.t(`wod.items.${picked.key}.name`))
@@ -98,15 +105,45 @@ describe('Seite „Workout des Tages“', () => {
     expect(tid(w, 'wod-pick-blocked').exists()).toBe(true)
   })
 
-  it('Speichern: legt den Eintrag an und führt zurück zum Dashboard', async () => {
-    const { env, w } = await open()
+  async function saveFreeWod(w, env) {
     await env.router.push('/wods/today').catch(() => {})
     await tid(w, 'wod-note').setValue('lief gut')
     await tid(w, 'wod-today-save').trigger('click')
     await flushPromises()
+  }
+
+  it('Speichern (Free, freies Workout): legt den Eintrag an, zeigt zuerst den Pro-Hinweis, „Später“ führt zum Dashboard', async () => {
+    const { env, w } = await open()
+    await saveFreeWod(w, env)
     expect(api.saveWodLog).toHaveBeenCalledTimes(1)
     expect(api.saveWodLog.mock.calls[0][1].note).toBe('lief gut')
+    // Hinweis nach dem Workout, Seite bleibt stehen
+    const modal = w.find('.wod-after-free-modal')
+    expect(modal.exists()).toBe(true)
+    expect(modal.text()).toContain('Das war 1 von 30 Workouts')
+    expect(modal.text()).toContain('29 weitere Workouts')
+    expect(env.router.currentRoute.value.name).not.toBe('dashboard')
+    await modal.find('.btn.secondary').trigger('click')
+    await flushPromises()
     expect(env.router.currentRoute.value.name).toBe('dashboard')
+  })
+
+  it('Gegenfall: Pro-Konto bekommt keinen Hinweis und kommt direkt zum Dashboard', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    useSubscriptionStore().subscription.plan = 'pro'
+    timer = useWodTimerStore()
+    timer.clear()
+    const w = mount(WodTodayView, mountOptions(env))
+    await flushPromises()
+    await saveFreeWod(w, env)
+    expect(api.saveWodLog).toHaveBeenCalledTimes(1)
+    expect(w.find('.wod-after-free-modal').exists()).toBe(false)
+    expect(env.router.currentRoute.value.name).toBe('dashboard')
+  })
+
+  it('Gegenfall: der Hinweis erscheint nicht beim Öffnen der Seite, nur nach dem Speichern', async () => {
+    const { w } = await open()
+    expect(w.find('.wod-after-free-modal').exists()).toBe(false)
   })
 
   it('Gegenfall: ohne Freischaltung (nicht angemeldet) geht es zurück zum Dashboard', async () => {

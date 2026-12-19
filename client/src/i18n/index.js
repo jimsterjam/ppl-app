@@ -2029,10 +2029,24 @@ export const messages = {
         freeTitle: 'Gratis',
         proTitle: 'Mit Pro',
         lockedAria: '{name} – mit Pro, tippen für mehr Infos',
-        noEquipment: 'ohne Gerät',
-        proText: 'Dieses Workout gehört zu Pro. Mit Pro schaltest du alle {n} Workouts des Tages frei.',
+        noEquipment: 'ohne Equipment',
+        proPitch: 'Mit Pro bekommst du {n} weitere Workouts in allen Formaten: AMRAP, EMOM, Tabata und auf Zeit.',
+        proCardTitle: 'Mit Pro: {n} weitere Workouts',
+        proCardButton: 'Pro ansehen',
         proUnlock: 'Mit Pro freischalten',
-        proSoon: 'Pro kommt bald'
+        proSoon: 'Pro kommt bald',
+        formatHelpTitle: 'Was bedeutet AMRAP, EMOM …?',
+        filterAria: 'Workouts filtern',
+        filterAll: 'Alle',
+        filterEmpty: 'Kein Workout passt zu diesem Filter.'
+      },
+      preview: {
+        emomMinute: 'Min {n}: {what}',
+        tabata: '{moves} · {work} s Belastung, {rest} s Pause'
+      },
+      afterFree: {
+        title: 'Das war 1 von {total} Workouts',
+        later: 'Später'
       },
       unitMin: '{n} Min',
       roundsCount: '{n} Runden',
@@ -2202,7 +2216,7 @@ export const messages = {
         tabata: { name: 'Tabata', explain: '20 Sekunden Vollgas, 10 Sekunden Pause, 8 Mal pro Übung.' },
       },
       equipment: {
-        none: 'Kein Gerät',
+        none: 'Ohne Equipment',
         kettlebell: 'Kettlebell',
         dumbbell: 'Kurzhanteln',
         barbell: 'Langhantel',
@@ -4236,9 +4250,23 @@ export const messages = {
         proTitle: 'With Pro',
         lockedAria: '{name} – with Pro, tap for more info',
         noEquipment: 'no equipment',
-        proText: 'This workout is part of Pro. With Pro you unlock all {n} workouts of the day.',
+        proPitch: 'With Pro you get {n} more workouts in every format: AMRAP, EMOM, Tabata and for time.',
+        proCardTitle: 'With Pro: {n} more workouts',
+        proCardButton: 'See Pro',
         proUnlock: 'Unlock with Pro',
-        proSoon: 'Pro is coming soon'
+        proSoon: 'Pro is coming soon',
+        formatHelpTitle: 'What do AMRAP, EMOM … mean?',
+        filterAria: 'Filter workouts',
+        filterAll: 'All',
+        filterEmpty: 'No workout matches this filter.'
+      },
+      preview: {
+        emomMinute: 'Min {n}: {what}',
+        tabata: '{moves} · {work} s work, {rest} s rest'
+      },
+      afterFree: {
+        title: 'That was 1 of {total} workouts',
+        later: 'Later'
       },
       unitMin: '{n} min',
       roundsCount: '{n} rounds',
