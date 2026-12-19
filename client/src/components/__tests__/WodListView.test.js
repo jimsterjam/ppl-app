@@ -198,12 +198,18 @@ describe('Liste der Workouts des Tages (Free: 1 frei, Rest nur mit Namen)', () =
     expect(w.find('[data-testid^="wod-list-own-"]').exists()).toBe(false)
   })
 
-  it('Gegenfall: Free sieht eigene Workouts aus früherer Pro-Zeit nicht in der Liste', async () => {
+  it('Gegenfall: Free sieht eigene Workouts aus früherer Pro-Zeit nur zum Löschen (kein Antippen, kein Bearbeiten)', async () => {
     setCustomWodDefinitions([OWN])
+    customApi.listWodCustom.mockResolvedValue({ status: 'ok', data: [OWN] })
     const env = makeEnv({ uid: 'irgendein-konto' })
     const w = mount(WodListView, mountOptions(env))
     await flushPromises()
-    expect(w.text()).not.toContain('Mein Burner')
+    const row = w.find('[data-testid="wod-list-own-cwod_abcdefghij12"]')
+    expect(row.text()).toContain('Mein Burner')
+    expect(row.text()).toContain('Mit Pro wieder nutzbar')
+    expect(w.find('[data-testid="wod-list-open-cwod_abcdefghij12"]').exists()).toBe(false)
+    expect(w.find('[data-testid="wod-list-edit-cwod_abcdefghij12"]').exists()).toBe(false)
+    expect(w.find('[data-testid="wod-list-delete-cwod_abcdefghij12"]').exists()).toBe(true)
   })
 
   it('Pro: „Meine Workouts“ mit Name, Kurzinhalt; Antippen wählt es für heute, Stift öffnet die Bearbeitung', async () => {

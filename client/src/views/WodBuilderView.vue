@@ -18,12 +18,12 @@
         <div class="field">
           <span class="label">{{ t('wod.builder.formatLabel') }}</span>
           <div class="formats" role="group" :aria-label="t('wod.builder.formatLabel')">
-            <button v-for="format in CUSTOM_FORMATS" :key="format" type="button" class="format" :class="{ 'format--on': draft.format === format }" :aria-pressed="draft.format === format" :data-testid="`builder-format-${format}`" @click="setFormat(format)">
+            <button v-for="format in CUSTOM_FORMATS" :key="format" type="button" class="format" :class="{ 'format--on': draft.format === format }" :aria-pressed="draft.format === format" :disabled="isEdit && draft.format !== format" :data-testid="`builder-format-${format}`" @click="setFormat(format)">
               <strong>{{ t(`wod.formats.${format}.name`) }}</strong>
               <span>{{ t(`wod.builder.formatHint.${format}`) }}</span>
             </button>
           </div>
-          <p class="muted">{{ t('wod.builder.formatHelp') }}</p>
+          <p class="muted">{{ isEdit ? t('wod.builder.formatLocked') : t('wod.builder.formatHelp') }}</p>
         </div>
 
         <!-- Dauer, Zeitlimit, Runden je Format -->

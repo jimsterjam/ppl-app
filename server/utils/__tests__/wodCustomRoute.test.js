@@ -14,6 +14,7 @@ function memoryStore() {
     async list(userId) { return [...rows.values()].filter((d) => d.userId === userId).sort((a, b) => a.createdAt - b.createdAt) },
     async count(userId) { return [...rows.values()].filter((d) => d.userId === userId).length },
     async exists(userId, wodId) { return rows.has(`${userId}:${wodId}`) },
+    async resultTypeOf(userId, wodId) { return rows.get(`${userId}:${wodId}`)?.resultType ?? null },
     async upsert(userId, wodId, value) {
       const key = `${userId}:${wodId}`
       const prev = rows.get(key)
@@ -82,13 +83,13 @@ describe('/api/wod-custom', () => {
     assert.equal(json.movements[0].exercise, 'burpee')
     assert.equal(json.userId, undefined)
     assert.equal(json._id, undefined)
-    const changed = await call('PUT', `${base}/${ID(1)}`, { data: body({ name: 'Neu', format: 'tabata', movements: [{ exerciseId: '1160' }, { exerciseId: '0514' }] }) })
+    const changed = await call('PUT', `${base}/${ID(1)}`, { data: body({ name: 'Neu', format: 'amrap', durationMin: 12, movements: [{ exerciseId: '1160', reps: 5 }, { exerciseId: '0514', reps: 6 }] }) })
     assert.equal(changed.status, 200)
     const list = await (await call('GET', base)).json()
     assert.equal(list.length, 1)
     assert.equal(list[0].name, 'Neu')
-    assert.equal(list[0].format, 'tabata')
-    assert.equal(list[0].durationMin, 9)
+    assert.equal(list[0].format, 'amrap')
+    assert.equal(list[0].durationMin, 12)
   })
 
   test('Gegenfall: Free-Konto darf nichts anlegen oder ändern (403 PRO_REQUIRED), aber die eigene Liste lesen und löschen', async () => {
@@ -135,5 +136,17 @@ describe('/api/wod-custom', () => {
     assert.equal((await call('DELETE', `${base}/${ID(6)}`)).status, 200)
     assert.deepEqual(store.removedLogs, [`pro1:${ID(6)}`])
     assert.equal((await call('DELETE', `${base}/${ID(6)}`)).status, 404)
+  })
+
+  test('Gegenfall: Ergebnisart eines vorhandenen Workouts lässt sich nicht ändern (409), gleiche Art schon', async () => {
+    await call('PUT', `${base}/${ID(7)}`, { data: body() })
+    const res = await call('PUT', `${base}/${ID(7)}`, { data: { name: 'Mein Burner', format: 'forTime', timeCapMin: 10, rounds: 3, movements: [{ exerciseId: '1160', reps: 8 }] } })
+    assert.equal(res.status, 409)
+    assert.equal((await res.json()).code, 'FORMAT_LOCKED')
+    assert.equal(store.rows.get(`pro1:${ID(7)}`).format, 'amrap')
+    // EMOM -> Tabata behält die Ergebnisart "ohne" und bleibt erlaubt
+    await call('PUT', `${base}/${ID(8)}`, { data: { name: 'E', format: 'emom', durationMin: 4, minutes: [[{ exerciseId: '1160', reps: 8 }]] } })
+    const ok = await call('PUT', `${base}/${ID(8)}`, { data: { name: 'E', format: 'tabata', movements: [{ exerciseId: '1160' }] } })
+    assert.equal(ok.status, 200)
   })
 })
