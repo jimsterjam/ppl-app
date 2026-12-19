@@ -312,11 +312,19 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   // wir den Status nach dem Kauf mehrmals ab (der Webhook braucht meist 5 bis 60 Sekunden). Nie den Plan lokal setzen.
   const ACTIVATION_POLL_MS = 2000
   const ACTIVATION_POLL_TRIES = 15
-  const waitForActivation = async () => {
-    for (let attempt = 0; attempt < ACTIVATION_POLL_TRIES; attempt += 1) {
-      await checkSubscription(null, { force: true })
+  // `maxTries` begrenzt das Warten (Wiederherstellen ohne Kauf prüft nur einmal). Wirft nie: ein Netzfehler während des
+  // Wartens heißt nicht, dass der Kauf gescheitert ist (Apple hat dann schon bezahlt) -> der Aufrufer meldet "pending".
+  const waitForActivation = async (epoch, maxTries = ACTIVATION_POLL_TRIES) => {
+    for (let attempt = 0; attempt < maxTries; attempt += 1) {
+      if (epoch !== userEpoch) return false
+      try {
+        await checkSubscription(null, { force: true })
+      } catch (error) {
+        logger.warn('[subscription] Status nach dem Kauf nicht abrufbar', error?.message)
+      }
+      if (epoch !== userEpoch) return false
       if (isPremium.value) return true
-      await new Promise((resolve) => setTimeout(resolve, ACTIVATION_POLL_MS))
+      if (attempt < maxTries - 1) await new Promise((resolve) => setTimeout(resolve, ACTIVATION_POLL_MS))
     }
     return false
   }
@@ -327,7 +335,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     const epoch = userEpoch
     const result = await purchases.purchase(getActiveUid(), described)
     if (result === 'cancelled') return { status: 'cancelled' }
-    const active = epoch === userEpoch && (await waitForActivation())
+    const active = await waitForActivation(epoch)
     return { status: active ? 'active' : 'pending' }
   }
 
@@ -335,8 +343,9 @@ export const useSubscriptionStore = defineStore('subscription', () => {
   const restorePro = async () => {
     if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
     const epoch = userEpoch
-    await purchases.restore(getActiveUid())
-    const active = epoch === userEpoch && (await waitForActivation())
+    const hasPro = await purchases.restore(getActiveUid())
+    // RevenueCat meldet nichts zu holen: nur noch einmal den Server fragen, nicht 30 Sekunden warten.
+    const active = await waitForActivation(epoch, hasPro === false ? 1 : ACTIVATION_POLL_TRIES)
     return { status: active ? 'active' : 'none' }
   }
 

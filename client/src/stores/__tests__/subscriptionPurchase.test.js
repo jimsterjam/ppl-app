@@ -70,6 +70,16 @@ describe('Pro kaufen: der Server entscheidet, nicht die App', () => {
     expect(result.status).toBe('pending')
   })
 
+  it('Regression: Netzfehler NACH der Zahlung zeigt keinen Kauffehler, sondern "pending" (Apple hat schon bezahlt)', async () => {
+    purchasesMock.purchase.mockResolvedValue('purchased')
+    fetchStatus.mockRejectedValue(new Error('offline'))
+    const store = useSubscriptionStore()
+    const run = store.purchasePro({ raw: {} })
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(await run).toEqual({ status: 'pending' })
+    expect(store.isPremium).toBe(false)
+  })
+
   it('Fehler beim Kauf werden weitergegeben und ändern nichts', async () => {
     purchasesMock.purchase.mockRejectedValue(new Error('store down'))
     const store = useSubscriptionStore()
@@ -86,14 +96,30 @@ describe('Käufe wiederherstellen', () => {
     expect(await store.restorePro()).toEqual({ status: 'active' })
     expect(purchasesMock.restore).toHaveBeenCalledWith('uid-1')
   })
-  it('Gegenannahme: nichts zu holen -> "none", Plan bleibt Free', async () => {
-    purchasesMock.restore.mockResolvedValue(undefined)
+  it('Gegenannahme: nichts zu holen (RevenueCat meldet kein Pro) -> sofort "none", kein 30-Sekunden-Warten, Plan bleibt Free', async () => {
+    purchasesMock.restore.mockResolvedValue(false)
+    fetchStatus.mockResolvedValue(FREE)
+    const store = useSubscriptionStore()
+    expect(await store.restorePro()).toEqual({ status: 'none' })
+    expect(fetchStatus).toHaveBeenCalledTimes(1)
+    expect(store.isPremium).toBe(false)
+  })
+  it('RevenueCat meldet Pro, der Server braucht noch: es wird gewartet', async () => {
+    purchasesMock.restore.mockResolvedValue(true)
+    fetchStatus.mockResolvedValueOnce(FREE).mockResolvedValue(PRO)
+    const store = useSubscriptionStore()
+    const run = store.restorePro()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(await run).toEqual({ status: 'active' })
+  })
+  it('Antwort unklar (null): wie früher bis zu 15 Mal nachfragen', async () => {
+    purchasesMock.restore.mockResolvedValue(null)
     fetchStatus.mockResolvedValue(FREE)
     const store = useSubscriptionStore()
     const run = store.restorePro()
     await vi.advanceTimersByTimeAsync(60000)
     expect(await run).toEqual({ status: 'none' })
-    expect(store.isPremium).toBe(false)
+    expect(fetchStatus).toHaveBeenCalledTimes(15)
   })
 })
 

@@ -7,7 +7,7 @@
 import { Capacitor } from '@capacitor/core'
 import { wrapPlugin } from '@/utils/capacitorPlugin'
 import { logger } from '@/utils/logger'
-import { REVENUECAT_IOS_KEY, PRO_PRODUCT_IDS } from '@/config/purchases'
+import { REVENUECAT_IOS_KEY, PRO_PRODUCT_IDS, PRO_ENTITLEMENT_ID } from '@/config/purchases'
 
 // Werte aus @revenuecat/purchases-typescript-internal-esm (PURCHASES_ERROR_CODE / INTRO_ELIGIBILITY_STATUS), hier als Zahlen,
 // damit der Test ohne das Plugin läuft.
@@ -53,28 +53,45 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
     return platform() === 'ios' && Boolean(apiKey)
   }
 
+  // Einrichten, Konto wechseln und Abmelden laufen nacheinander (eine Kette): zwei gleichzeitige Aufrufe (Preise laden und
+  // "Wiederherstellen", oder Abmelden direkt gefolgt von Anmelden) würden sonst configure/logIn/logOut verschränken.
+  let chain = Promise.resolve()
+  let queued = 0 // Schritte in der Kette (noch nicht fertig)
+  function serialized(step) {
+    queued += 1
+    const run = chain.then(step)
+    chain = run.catch(() => {}).finally(() => { queued -= 1 })
+    return run
+  }
+
   async function prepare(uid) {
     if (!isAvailable()) throw new Error('purchases-unavailable')
     if (!uid) throw new Error('purchases-no-user')
     const { plugin } = await loadPlugin()
-    if (!configured) {
-      // appUserID = Firebase-UID: so ordnet der Webhook den Kauf dem Konto zu.
-      await plugin.configure({ apiKey, appUserID: uid })
-      configured = true
-    } else if (currentUid !== uid) {
-      await plugin.logIn({ appUserID: uid })
-    }
-    currentUid = uid
+    await serialized(async () => {
+      if (!configured) {
+        // appUserID = Firebase-UID: so ordnet der Webhook den Kauf dem Konto zu.
+        await plugin.configure({ apiKey, appUserID: uid })
+        configured = true
+      } else if (currentUid !== uid) {
+        await plugin.logIn({ appUserID: uid })
+      }
+      currentUid = uid
+    })
     return { plugin }
   }
 
   /** Beim Abmelden: Kauf-Zuordnung der App lösen, damit ein zweites Konto auf dem Gerät nichts erbt. */
   async function signOut() {
-    if (!configured || currentUid === null) return
-    currentUid = null
+    // Nichts eingerichtet und nichts unterwegs: das Plugin gar nicht erst laden.
+    if (!configured && queued === 0) return
     try {
       const { plugin } = await loadPlugin()
-      await plugin.logOut()
+      await serialized(async () => {
+        if (!configured || currentUid === null) return
+        currentUid = null
+        await plugin.logOut()
+      })
     } catch (error) {
       logger.warn('[purchases] Abmelden fehlgeschlagen', error?.message)
     }
@@ -115,10 +132,15 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
     }
   }
 
-  /** Käufe auf diesem Apple-Konto neu zuordnen (neues Gerät, Neuinstallation). */
+  /**
+   * Käufe auf diesem Apple-Konto neu zuordnen (neues Gerät, Neuinstallation).
+   * @returns {Promise<boolean|null>} true = RevenueCat meldet Pro, false = nichts zu holen, null = Antwort unklar
+   */
   async function restore(uid) {
     const { plugin } = await prepare(uid)
-    await plugin.restorePurchases()
+    const result = await plugin.restorePurchases()
+    const entitlements = result?.customerInfo?.entitlements?.active
+    return entitlements && typeof entitlements === 'object' ? Boolean(entitlements[PRO_ENTITLEMENT_ID]) : null
   }
 
   return { isAvailable, loadPackages, purchase, restore, signOut }

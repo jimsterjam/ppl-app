@@ -6,6 +6,9 @@ export const REVENUECAT_IOS_KEY = String(import.meta.env.VITE_REVENUECAT_IOS_KEY
 // Produkt-IDs wie in App Store Connect und in server/utils/revenueCat.js (PRO_PRODUCTS).
 export const PRO_PRODUCT_IDS = Object.freeze({ monthly: 'fbe_pro_monthly', yearly: 'fbe_pro_yearly' })
 
+// Entitlement in RevenueCat, das beide Produkte freischalten (Einrichtung: docs/PRO-ABO-EINRICHTUNG.md).
+export const PRO_ENTITLEMENT_ID = 'pro'
+
 // Apple-Standard-Nutzungsbedingungen (Pflichtlink auf der Kaufseite, solange wir keine eigenen AGB haben).
 export const TERMS_OF_USE_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/'
 // Apple-Seite, auf der Abos verwaltet und gekündigt werden.

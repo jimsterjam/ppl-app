@@ -35,7 +35,8 @@ vi.mock('@/utils/exerciseList', () => ({
     { _id: 'ex_3', name: 'Schrägbankdrücken', name_en: 'dumbbell incline bench press', muscleGroup: 'Brust', category: 'push' }
   ]
 }))
-vi.mock('@/stores/subscriptionStore', () => ({ useSubscriptionStore: () => ({ isPremium: false }) }))
+const subscription = vi.hoisted(() => ({ isPremium: false, checkSubscription: vi.fn(async () => {}) }))
+vi.mock('@/stores/subscriptionStore', () => ({ useSubscriptionStore: () => subscription }))
 vi.mock('@/stores/aiConsentStore', () => ({ useAiConsentStore: () => ({ request: async () => true, noteServerRefusal: vi.fn() }) }))
 
 import PlanImportView from '../PlanImportView.vue'
@@ -81,6 +82,8 @@ describe('PlanImportView', () => {
     uid.value = ADMIN
     router.push.mockClear()
     router.replace.mockClear()
+    subscription.isPremium = false
+    subscription.checkSubscription.mockReset().mockResolvedValue(undefined)
     parsePlanText.mockReset()
     createCustomExercise.mockReset()
     parsePlanText.mockResolvedValue({ status: 'ok', plan: SERVER_PLAN })
@@ -93,6 +96,23 @@ describe('PlanImportView', () => {
     await flushPromises()
     expect(router.replace).toHaveBeenCalledWith({ name: 'plans' })
     expect(parsePlanText).not.toHaveBeenCalled()
+  })
+
+  it('Frisches Gerät: Pro-Konto wird nicht hinausgeworfen, solange der Server noch nicht geantwortet hat', async () => {
+    uid.value = 'paying-user'
+    subscription.checkSubscription.mockImplementation(async () => { subscription.isPremium = true })
+    mountView()
+    await flushPromises()
+    expect(subscription.checkSubscription).toHaveBeenCalled()
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('Gegenannahme: Server sagt Free (oder ist nicht erreichbar) -> trotzdem zurück zur Planliste', async () => {
+    uid.value = 'free-user'
+    subscription.checkSubscription.mockRejectedValue(new Error('offline'))
+    mountView()
+    await flushPromises()
+    expect(router.replace).toHaveBeenCalledWith({ name: 'plans' })
   })
 
   it('Kaltstart: UID zuerst "guest" wirft den Admin nicht raus, erst ein fremdes Konto wird zurückgeschickt', async () => {

@@ -58,6 +58,8 @@ SWIFT
       File.chmod(0644, paywall_color)
       File.write(paywall_color, patched, encoding: 'UTF-8')
       puts '[podfile] PaywallColor.swift für Xcode 27 gepatcht'
+    elsif !already_in_body
+      puts '[podfile] WARNUNG: PaywallColor.swift passt nicht zum erwarteten Stand, Xcode-27-Patch nicht angewendet (RevenueCat-Version geändert?)'
     end
   end
 

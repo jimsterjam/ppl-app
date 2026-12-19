@@ -328,13 +328,18 @@ watch(isWorkout, () => {
   if (userId.value !== 'guest') loadCatalog(userId.value)
 })
 
-watch(userId, (uid, previous) => {
+watch(userId, async (uid, previous) => {
   // Jeder Wechsel (auch über „guest“ beim Abmelden/Anmelden) verwirft die Daten des bisherigen Kontos
   if (previous !== undefined && previous !== uid) resetImportState()
   if (uid === 'guest') return
   if (!planImportAvailable({ uid, isPremium: subscriptionStore.isPremium })) {
-    router.replace({ name: isWorkout.value ? 'dashboard' : 'plans' })
-    return
+    // Auf einem frischen Gerät kennt die App den Plan noch nicht: erst den Server fragen, sonst würde ein Pro-Konto hinausgeworfen.
+    try { await subscriptionStore.checkSubscription(null, { force: true }) } catch { /* offline: der gespeicherte Stand gilt */ }
+    if (userId.value !== uid) return
+    if (!planImportAvailable({ uid, isPremium: subscriptionStore.isPremium })) {
+      router.replace({ name: isWorkout.value ? 'dashboard' : 'plans' })
+      return
+    }
   }
   loadCatalog(uid)
 }, { immediate: true })

@@ -111,6 +111,19 @@ describe('Kaufen und Wiederherstellen', () => {
     expect(isReactive(sent)).toBe(false)
     expect(sent).toEqual(yearly.raw)
   })
+  it('Wiederherstellen meldet, ob RevenueCat Pro kennt (true / false / null bei unklarer Antwort)', async () => {
+    plugin.restorePurchases.mockResolvedValueOnce({ customerInfo: { entitlements: { active: { pro: {} } } } })
+    expect(await make().restore('u1')).toBe(true)
+    plugin.restorePurchases.mockResolvedValueOnce({ customerInfo: { entitlements: { active: {} } } })
+    expect(await make().restore('u1')).toBe(false)
+    plugin.restorePurchases.mockResolvedValueOnce({})
+    expect(await make().restore('u1')).toBe(null)
+  })
+  it('Regression: zwei gleichzeitige Aufrufe richten das SDK nur EINMAL ein', async () => {
+    const p = make()
+    await Promise.all([p.loadPackages('u1'), p.restore('u1'), p.loadPackages('u1')])
+    expect(plugin.configure).toHaveBeenCalledTimes(1)
+  })
   it('Abbruch durch die Person ist kein Fehler (userCancelled oder Code 1)', async () => {
     plugin.purchasePackage.mockRejectedValueOnce({ userCancelled: true })
     expect(await make().purchase('u1', { raw: {} })).toBe('cancelled')
