@@ -112,6 +112,15 @@ describe('Käufe wiederherstellen', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(await run).toEqual({ status: 'active' })
   })
+  it('Regression (Copilot): RevenueCat bestätigt Pro, der Server ist noch nicht so weit -> "pending", nie "nichts gefunden"', async () => {
+    purchasesMock.restore.mockResolvedValue(true)
+    fetchStatus.mockResolvedValue(FREE)
+    const store = useSubscriptionStore()
+    const run = store.restorePro()
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(await run).toEqual({ status: 'pending' })
+    expect(store.isPremium).toBe(false)
+  })
   it('Antwort unklar (null): wie früher bis zu 15 Mal nachfragen', async () => {
     purchasesMock.restore.mockResolvedValue(null)
     fetchStatus.mockResolvedValue(FREE)

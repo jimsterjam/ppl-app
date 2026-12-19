@@ -70,7 +70,8 @@ async function restore() {
   restoring.value = true
   try {
     const result = await subscriptionStore.restorePro()
-    toast[result.status === 'active' ? 'success' : 'info'](t(result.status === 'active' ? 'upgrade.restoreDone' : 'upgrade.restoreNone'))
+    const key = result.status === 'active' ? 'upgrade.restoreDone' : result.status === 'pending' ? 'upgrade.restorePending' : 'upgrade.restoreNone'
+    toast[result.status === 'active' ? 'success' : 'info'](t(key))
   } catch (error) {
     logger.error('[SubscriptionSettings] Wiederherstellen fehlgeschlagen', error?.message)
     toast.error(t('upgrade.restoreError'))

@@ -1572,6 +1572,7 @@ export const messages = {
       purchaseError: 'Der Kauf hat nicht geklappt. Bitte versuche es erneut. Wurde dir etwas berechnet, tippe auf „Käufe wiederherstellen“.',
       restoreDone: 'Käufe wiederhergestellt. Pro ist aktiv.',
       restoreNone: 'Für dieses Apple-Konto wurde kein Pro-Abo gefunden.',
+      restorePending: 'Dein Pro-Abo wurde bei Apple gefunden. Die Freischaltung dauert noch einen Moment.',
       restoreError: 'Die Wiederherstellung hat nicht geklappt. Bitte versuche es erneut.'
     },
     subscriptionSettings: {
@@ -3777,6 +3778,7 @@ export const messages = {
       purchaseError: 'The purchase did not go through. Please try again. If you were charged, tap “Restore purchases”.',
       restoreDone: 'Purchases restored. Pro is active.',
       restoreNone: 'No Pro subscription was found for this Apple account.',
+      restorePending: 'Your Pro subscription was found at Apple. Activation takes a moment.',
       restoreError: 'Restoring did not work. Please try again.'
     },
     subscriptionSettings: {

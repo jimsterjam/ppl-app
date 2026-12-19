@@ -124,6 +124,23 @@ describe('Kaufen und Wiederherstellen', () => {
     await Promise.all([p.loadPackages('u1'), p.restore('u1'), p.loadPackages('u1')])
     expect(plugin.configure).toHaveBeenCalledTimes(1)
   })
+  it('Regression (Copilot): Konto-Wechsel überholt keinen laufenden Aufruf, Abmelden trifft nie den neu angemeldeten Nutzer', async () => {
+    const calls = []
+    let release
+    plugin.configure.mockImplementation(async ({ appUserID }) => { calls.push(`configure:${appUserID}`) })
+    plugin.logIn.mockImplementation(async ({ appUserID }) => { calls.push(`logIn:${appUserID}`) })
+    plugin.logOut.mockImplementation(async () => { calls.push('logOut') })
+    plugin.getOfferings.mockImplementation(async () => { calls.push('offerings:start'); await new Promise((r) => { release = r }); calls.push('offerings:end'); return { current: { availablePackages: [] } } })
+    plugin.restorePurchases.mockImplementation(async () => { calls.push('restore'); return {} })
+    const p = make()
+    const first = p.loadPackages('u1')
+    await vi.waitFor(() => expect(calls).toContain('offerings:start'))
+    const out = p.signOut()
+    const second = p.restore('u2')
+    release()
+    await Promise.all([first, out, second])
+    expect(calls).toEqual(['configure:u1', 'offerings:start', 'offerings:end', 'logOut', 'logIn:u2', 'restore'])
+  })
   it('Abbruch durch die Person ist kein Fehler (userCancelled oder Code 1)', async () => {
     plugin.purchasePackage.mockRejectedValueOnce({ userCancelled: true })
     expect(await make().purchase('u1', { raw: {} })).toBe('cancelled')

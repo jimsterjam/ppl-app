@@ -53,8 +53,9 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
     return platform() === 'ios' && Boolean(apiKey)
   }
 
-  // Einrichten, Konto wechseln und Abmelden laufen nacheinander (eine Kette): zwei gleichzeitige Aufrufe (Preise laden und
-  // "Wiederherstellen", oder Abmelden direkt gefolgt von Anmelden) würden sonst configure/logIn/logOut verschränken.
+  // Jede Operation läuft ganz nacheinander (eine Kette): Einrichten/Konto wechseln UND der eigentliche Aufruf (Preise,
+  // Kauf, Wiederherstellen, Abmelden). Sonst könnte ein zweites Konto sich anmelden, während ein Aufruf des ersten noch läuft
+  // (falsche Zuordnung), oder ein Abmelden den frisch angemeldeten Nutzer wieder abmelden.
   let chain = Promise.resolve()
   let queued = 0 // Schritte in der Kette (noch nicht fertig)
   function serialized(step) {
@@ -64,11 +65,12 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
     return run
   }
 
-  async function prepare(uid) {
-    if (!isAvailable()) throw new Error('purchases-unavailable')
-    if (!uid) throw new Error('purchases-no-user')
-    const { plugin } = await loadPlugin()
-    await serialized(async () => {
+  /** Führt `operation(plugin)` für das Konto `uid` aus, nachdem das SDK diesem Konto zugeordnet ist. */
+  function withAccount(uid, operation) {
+    if (!isAvailable()) return Promise.reject(new Error('purchases-unavailable'))
+    if (!uid) return Promise.reject(new Error('purchases-no-user'))
+    return serialized(async () => {
+      const { plugin } = await loadPlugin()
       if (!configured) {
         // appUserID = Firebase-UID: so ordnet der Webhook den Kauf dem Konto zu.
         await plugin.configure({ apiKey, appUserID: uid })
@@ -77,8 +79,8 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
         await plugin.logIn({ appUserID: uid })
       }
       currentUid = uid
+      return operation(plugin)
     })
-    return { plugin }
   }
 
   /** Beim Abmelden: Kauf-Zuordnung der App lösen, damit ein zweites Konto auf dem Gerät nichts erbt. */
@@ -86,9 +88,9 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
     // Nichts eingerichtet und nichts unterwegs: das Plugin gar nicht erst laden.
     if (!configured && queued === 0) return
     try {
-      const { plugin } = await loadPlugin()
       await serialized(async () => {
         if (!configured || currentUid === null) return
+        const { plugin } = await loadPlugin()
         currentUid = null
         await plugin.logOut()
       })
@@ -98,8 +100,10 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
   }
 
   /** @returns {Promise<{ monthly: object|null, yearly: object|null }>} echte Preise des Stores (lokale Währung) */
-  async function loadPackages(uid) {
-    const { plugin } = await prepare(uid)
+  function loadPackages(uid) {
+    return withAccount(uid, loadPackagesFor)
+  }
+  async function loadPackagesFor(plugin) {
     const offerings = await plugin.getOfferings()
     const current = offerings?.current
     const productIds = Object.values(PRO_PRODUCT_IDS)
@@ -119,8 +123,10 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
   }
 
   /** @returns {Promise<'purchased'|'cancelled'>} 'purchased' heißt nur: Apple hat bezahlt; Pro schaltet der Server frei. */
-  async function purchase(uid, described) {
-    const { plugin } = await prepare(uid)
+  function purchase(uid, described) {
+    return withAccount(uid, (plugin) => purchaseWith(plugin, described))
+  }
+  async function purchaseWith(plugin, described) {
     try {
       // Als schlichtes Objekt übergeben: kommt das Paket aus Vue-State (reaktiver Proxy), erkennt die native Brücke es nicht
       // als Objekt ("Must provide aPackage parameter", gefunden im Sandbox-Test 17.12.).
@@ -136,8 +142,10 @@ export function createPurchases({ loadPlugin = defaultLoadPlugin, platform = () 
    * Käufe auf diesem Apple-Konto neu zuordnen (neues Gerät, Neuinstallation).
    * @returns {Promise<boolean|null>} true = RevenueCat meldet Pro, false = nichts zu holen, null = Antwort unklar
    */
-  async function restore(uid) {
-    const { plugin } = await prepare(uid)
+  function restore(uid) {
+    return withAccount(uid, restoreWith)
+  }
+  async function restoreWith(plugin) {
     const result = await plugin.restorePurchases()
     const entitlements = result?.customerInfo?.entitlements?.active
     return entitlements && typeof entitlements === 'object' ? Boolean(entitlements[PRO_ENTITLEMENT_ID]) : null

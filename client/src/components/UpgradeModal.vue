@@ -212,7 +212,7 @@ async function restore() {
   try {
     const result = await subscriptionStore.restorePro()
     if (result.status === 'active') await finish('active', 'upgrade.restoreDone')
-    else toast.info(t('upgrade.restoreNone'))
+    else toast.info(t(result.status === 'pending' ? 'upgrade.restorePending' : 'upgrade.restoreNone'))
   } catch (error) {
     logger.error('[UpgradeModal] Wiederherstellen fehlgeschlagen', error?.message)
     toast.error(t('upgrade.restoreError'))
@@ -306,8 +306,8 @@ function openPrivacy() {
 .plan-main, .plan-price { display: grid; gap: 3px; }
 .plan-price { text-align: right; font-size: 1.15rem; }
 .plan-sub { color: var(--muted); font-size: 0.78rem; font-weight: 400; }
-.badge { justify-self: start; background: var(--accent); color: #111; border-radius: 8px; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; }
-.cta { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: #111; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.badge { justify-self: start; background: var(--accent); color: var(--accent-contrast, #111); border-radius: 8px; font-size: 0.7rem; font-weight: 700; padding: 2px 7px; }
+.cta { width: 100%; min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: var(--accent-contrast, #111); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .cta:disabled { opacity: 0.6; cursor: default; }
 .legal { margin: 10px 0 0; color: var(--muted); font-size: 0.72rem; line-height: 1.45; text-align: center; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 14px 0 0; }

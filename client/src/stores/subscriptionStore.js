@@ -346,7 +346,8 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     const hasPro = await purchases.restore(getActiveUid())
     // RevenueCat meldet nichts zu holen: nur noch einmal den Server fragen, nicht 30 Sekunden warten.
     const active = await waitForActivation(epoch, hasPro === false ? 1 : ACTIVATION_POLL_TRIES)
-    return { status: active ? 'active' : 'none' }
+    // RevenueCat kennt das Abo, der Server noch nicht (Webhook unterwegs): "pending", nicht "nichts gefunden".
+    return { status: active ? 'active' : hasPro === true ? 'pending' : 'none' }
   }
 
   const setDevPlanOverride = (planType) => {
