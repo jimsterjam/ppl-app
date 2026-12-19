@@ -50,3 +50,43 @@ export const FREE_WOD_IDS = Object.freeze(['wod-13']);
 export function isFreeWodId(id) {
   return FREE_WOD_IDS.includes(id);
 }
+
+// Baukasten für eigene Workouts (Pro, Absprache 19.12.): Auswahl nur aus den Übungen der fertigen Workouts. So haben
+// alle Übungen Bild, deutschen Du-Text und Warm-up-Zuordnung. Der Server nimmt nur diese IDs und setzt den Namen
+// selbst (nie vom Client). Einheit je Übung: 'reps' (Wiederholungen), 'seconds' (Sekunden), 'meters' (Meter).
+// Muss mit WOD_BUILDER_EXERCISES im Client (client/src/data/wodBuilderExercises.js) übereinstimmen (Test wodCatalog.test.js).
+export const WOD_BUILDER_EXERCISES = Object.freeze({
+  '0001': Object.freeze({ name: '3/4 sit-up', unit: 'reps' }),
+  '0032': Object.freeze({ name: 'barbell deadlift', unit: 'reps' }),
+  '0431': Object.freeze({ name: 'dumbbell step-up', unit: 'reps' }),
+  '0459': Object.freeze({ name: 'flutter kicks', unit: 'reps' }),
+  '0471': Object.freeze({ name: 'handstand push-up', unit: 'reps' }),
+  '0514': Object.freeze({ name: 'jump squat', unit: 'reps' }),
+  '0533': Object.freeze({ name: 'front squat kettlebell', unit: 'reps' }),
+  '0534': Object.freeze({ name: 'kettlebell goblet squat', unit: 'reps' }),
+  '0548': Object.freeze({ name: 'kettlebell sumo high pull', unit: 'reps' }),
+  '0549': Object.freeze({ name: 'kettlebell swing', unit: 'reps' }),
+  '0550': Object.freeze({ name: 'kettlebell thruster', unit: 'reps' }),
+  '0630': Object.freeze({ name: 'mountain climber', unit: 'reps' }),
+  '0648': Object.freeze({ name: 'power clean', unit: 'reps' }),
+  '0652': Object.freeze({ name: 'pull-up', unit: 'reps' }),
+  '0662': Object.freeze({ name: 'push-up', unit: 'reps' }),
+  '0687': Object.freeze({ name: 'russian twist', unit: 'reps' }),
+  '1160': Object.freeze({ name: 'burpee', unit: 'reps' }),
+  '1460': Object.freeze({ name: 'walking lunge', unit: 'reps' }),
+  '1700': Object.freeze({ name: 'dumbbell push press', unit: 'reps' }),
+  '2133': Object.freeze({ name: 'farmers walk', unit: 'meters' }),
+  '2612': Object.freeze({ name: 'jump rope', unit: 'seconds' }),
+  '3223': Object.freeze({ name: 'star jump (male)', unit: 'reps' }),
+  '3305': Object.freeze({ name: 'barbell thruster', unit: 'reps' }),
+  '3533': Object.freeze({ name: 'bodyweight squat', unit: 'reps' }),
+  '9019': Object.freeze({ name: 'plank', unit: 'seconds' }),
+  '9024': Object.freeze({ name: 'wall sit', unit: 'seconds' })
+});
+
+// IDs eigener Workouts: vom Client erzeugt ("cwod_" + Zufallszeichen), je Konto eindeutig.
+export const CUSTOM_WOD_ID = /^cwod_[A-Za-z0-9]{10,40}$/;
+export const isCustomWodId = (id) => typeof id === 'string' && CUSTOM_WOD_ID.test(id);
+
+/** Ergebnisart nach Format (wie bei den fertigen Workouts). */
+export const RESULT_TYPE_BY_FORMAT = Object.freeze({ amrap: 'rounds', forTime: 'time', emom: 'none', tabata: 'none' });
