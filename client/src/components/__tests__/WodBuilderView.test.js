@@ -1,0 +1,192 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { mount, flushPromises } from '@vue/test-utils'
+
+const api = vi.hoisted(() => ({ listWodCustom: vi.fn(), saveWodCustom: vi.fn(), deleteWodCustom: vi.fn() }))
+vi.mock('@/api/wodCustom', () => api)
+vi.mock('@/api/wodLogs', () => ({ listWodLogs: vi.fn().mockResolvedValue({ status: 'ok', data: [] }), saveWodLog: vi.fn(), deleteWodLog: vi.fn() }))
+vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token-1') }))
+vi.mock('@/components/HeaderBar.vue', () => ({ default: { props: ['title'], template: '<header class="header-stub">{{ title }}</header>' } }))
+
+import WodBuilderView from '../../views/WodBuilderView.vue'
+import { makeEnv, mountOptions } from './wodTestHelpers'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useWodTodayStore } from '@/stores/wodTodayStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { customWods, resetCustomWodRegistry, setCustomWodDefinitions } from '@/utils/customWodRegistry'
+import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
+
+const tid = (w, id) => w.find(`[data-testid="${id}"]`)
+const okSave = async (_t, id, payload) => ({ status: 'ok', data: { wodId: id, resultType: 'rounds', ...payload, movements: (payload.movements || []).map((m) => ({ ...m, exercise: 'burpee' })), minutes: payload.minutes?.map((s) => s.map((m) => ({ ...m, exercise: 'kettlebell swing' }))) } })
+
+async function open({ pro = true, path = '/wods/builder' } = {}) {
+  const env = makeEnv({ uid: 'irgendein-konto' })
+  if (pro) useSubscriptionStore().subscription.plan = 'pro'
+  useWodTimerStore().clear()
+  await env.router.push(path)
+  const w = mount(WodBuilderView, mountOptions(env))
+  await flushPromises()
+  return { env, w }
+}
+
+describe('Baukasten „Eigenes Workout“', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    __resetUserScopedStorageForTests()
+    setActiveUid('irgendein-konto')
+    resetCustomWodRegistry()
+    api.listWodCustom.mockReset().mockResolvedValue({ status: 'ok', data: [] })
+    api.saveWodCustom.mockReset().mockImplementation(okSave)
+  })
+
+  it('Gegenfall: ein Free-Konto kommt nicht hinein, es geht zurück zur Liste', async () => {
+    const { env } = await open({ pro: false })
+    expect(env.router.currentRoute.value.name).toBe('wod-list')
+  })
+
+  it('Schritt 1: ohne Namen kein „Weiter“, mit Namen geht es zu Schritt 2 mit Zusammenfassung', async () => {
+    const { w } = await open()
+    expect(tid(w, 'builder-next').attributes('disabled')).toBeDefined()
+    expect(w.find('[data-testid="builder-problem"]').text()).toContain('Namen')
+    await tid(w, 'builder-name').setValue('Mein Burner')
+    expect(tid(w, 'builder-next').attributes('disabled')).toBeUndefined()
+    await tid(w, 'builder-next').trigger('click')
+    expect(tid(w, 'builder-step').text()).toContain('Schritt 2')
+    expect(tid(w, 'builder-summary').text()).toContain('Mein Burner')
+    expect(tid(w, 'builder-summary').text()).toContain('8× Burpee')
+  })
+
+  it('Name ist auf 40 Zeichen begrenzt (maxlength am Feld)', async () => {
+    const { w } = await open()
+    expect(tid(w, 'builder-name').attributes('maxlength')).toBe('40')
+  })
+
+  it('Übungen: hinzufügen aus der Liste, Menge ändern, verschieben, entfernen', async () => {
+    const { w } = await open()
+    expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(3)
+    await tid(w, 'builder-add').trigger('click')
+    await flushPromises()
+    await tid(w, 'builder-pick-0662').trigger('click') // Push-up
+    await flushPromises()
+    const rows = () => w.findAll('[data-testid="builder-row"]')
+    expect(rows()).toHaveLength(4)
+    expect(rows()[3].text()).toContain('Push-up')
+    await rows()[3].find('[data-testid="builder-amount-plus"]').trigger('click')
+    expect(rows()[3].find('[data-testid="builder-amount"]').text()).toBe('11×')
+    await rows()[3].find('[data-testid="builder-up"]').trigger('click')
+    expect(rows()[2].text()).toContain('Push-up')
+    await rows()[2].find('[data-testid="builder-remove"]').trigger('click')
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('Gegenfall: Mengen bleiben in den Grenzen (Knopf ausgegraut an der Grenze), Übungsanzahl begrenzt', async () => {
+    const { w } = await open()
+    const first = () => w.findAll('[data-testid="builder-row"]')[0]
+    for (let i = 0; i < 10; i++) await first().find('[data-testid="builder-amount-minus"]').trigger('click')
+    expect(first().find('[data-testid="builder-amount"]').text()).toBe('1×')
+    expect(first().find('[data-testid="builder-amount-minus"]').attributes('disabled')).toBeDefined()
+    for (let i = 0; i < 5; i++) {
+      await tid(w, 'builder-add').trigger('click'); await flushPromises()
+      await tid(w, 'builder-pick-1160').trigger('click'); await flushPromises()
+    }
+    expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(8)
+    expect(tid(w, 'builder-add').attributes('disabled')).toBeDefined()
+  })
+
+  it('Formatwechsel nimmt die Übungen mit: EMOM = eine Aufgabe je Minute, Tabata = ohne Menge', async () => {
+    const { w } = await open()
+    await tid(w, 'builder-format-emom').trigger('click')
+    expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(3)
+    expect(w.findAll('[data-testid="builder-row"]')[1].text()).toContain('Minute 2')
+    await tid(w, 'builder-format-tabata').trigger('click')
+    expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(3)
+    expect(w.find('[data-testid="builder-amount"]').exists()).toBe(false)
+    expect(tid(w, 'builder-tabata-duration').text()).toContain('14 Min') // 3 Übungen
+  })
+
+  it('Hinweise sind nur Empfehlungen: sie erscheinen in Schritt 2, „Speichern“ bleibt möglich', async () => {
+    const { w } = await open()
+    await tid(w, 'builder-format-emom').trigger('click')
+    // 20 Burpees in einer Minute: deutlich über dem, was die fertigen Workouts nutzen (höchstens 6)
+    const rows = w.findAll('[data-testid="builder-row"]')
+    await tid(w, 'builder-name').setValue('Hart')
+    for (let i = 0; i < 12; i++) await rows[0].find('[data-testid="builder-amount-plus"]').trigger('click') // Burpee 8 → 20
+    await tid(w, 'builder-next').trigger('click')
+    const hint = tid(w, 'builder-hint-emomHigh')
+    expect(hint.exists()).toBe(true)
+    expect(hint.text()).toContain('20× Burpee')
+    expect(hint.text()).toContain('höchstens 6')
+    expect(tid(w, 'builder-hint-equipment').exists()).toBe(false) // nur Übungen ohne Equipment
+    expect(tid(w, 'builder-save').attributes('disabled')).toBeUndefined()
+  })
+
+  it('Speichern: schickt den Entwurf, danach ist das Workout da und es geht zurück zur Liste', async () => {
+    const { env, w } = await open()
+    await tid(w, 'builder-name').setValue('Mein Burner')
+    await tid(w, 'builder-next').trigger('click')
+    await tid(w, 'builder-save').trigger('click')
+    await flushPromises()
+    expect(api.saveWodCustom).toHaveBeenCalledTimes(1)
+    const [, id, payload] = api.saveWodCustom.mock.calls[0]
+    expect(id).toMatch(/^cwod_[A-Za-z0-9]{10,40}$/)
+    expect(payload).toMatchObject({ name: 'Mein Burner', format: 'amrap', durationMin: 10 })
+    expect(customWods().map((x) => x.name)).toEqual(['Mein Burner'])
+    expect(env.router.currentRoute.value.name).toBe('wod-list')
+    expect(useWodTodayStore().pickedFor(new Date())).toBe('')
+  })
+
+  it('„Als Workout für heute starten“ wählt das neue Workout für heute und führt auf die Seite „Workout des Tages“', async () => {
+    const { env, w } = await open()
+    await tid(w, 'builder-name').setValue('Heute')
+    await tid(w, 'builder-next').trigger('click')
+    await tid(w, 'builder-save-start').trigger('click')
+    await flushPromises()
+    expect(env.router.currentRoute.value.name).toBe('wod-today')
+    expect(useWodTodayStore().pickedFor(new Date())).toBe(customWods()[0].id)
+  })
+
+  it('Gegenfall: läuft ein Timer, bleibt das Workout von heute (keine Auswahl), das neue wird nur gespeichert', async () => {
+    const { env, w } = await open()
+    useWodTimerStore().start('wod-13', 600)
+    await tid(w, 'builder-name').setValue('Später')
+    await tid(w, 'builder-next').trigger('click')
+    await tid(w, 'builder-save-start').trigger('click')
+    await flushPromises()
+    expect(customWods()).toHaveLength(1)
+    expect(useWodTodayStore().pickedFor(new Date())).toBe('')
+    expect(env.router.currentRoute.value.name).toBe('wod-list')
+    useWodTimerStore().clear()
+  })
+
+  it('Gegenfall: Server lehnt ab → Meldung, Seite bleibt, nichts lokal gespeichert', async () => {
+    const { w } = await open()
+    await tid(w, 'builder-name').setValue('X')
+    await tid(w, 'builder-next').trigger('click')
+    for (const [status, text] of [['limit', 'schon 30'], ['locked', 'mit Pro'], ['invalid', 'Prüfe deine Angaben'], ['error', 'Verbindung']]) {
+      api.saveWodCustom.mockResolvedValueOnce({ status })
+      await tid(w, 'builder-save').trigger('click')
+      await flushPromises()
+      expect(tid(w, 'builder-error').text(), status).toContain(text)
+    }
+    expect(customWods()).toEqual([])
+    expect(tid(w, 'builder-step').text()).toContain('Schritt 2')
+  })
+
+  it('Bearbeiten: lädt das vorhandene Workout, speichert unter derselben ID', async () => {
+    setCustomWodDefinitions([{ wodId: 'cwod_abcdefghij12', name: 'Alt', format: 'forTime', resultType: 'time', timeCapMin: 12, rounds: 4, movements: [{ exerciseId: '0662', exercise: 'push-up', reps: 10 }] }])
+    const { w } = await open({ path: '/wods/builder/cwod_abcdefghij12' })
+    expect(tid(w, 'builder-name').element.value).toBe('Alt')
+    expect(tid(w, 'builder-rounds').text()).toBe('4')
+    await tid(w, 'builder-name').setValue('Neu')
+    await tid(w, 'builder-next').trigger('click')
+    await tid(w, 'builder-save').trigger('click')
+    await flushPromises()
+    expect(api.saveWodCustom.mock.calls[0][1]).toBe('cwod_abcdefghij12')
+    expect(customWods().map((x) => x.name)).toEqual(['Neu'])
+  })
+
+  it('Gegenfall: Bearbeiten eines unbekannten Workouts führt zurück zur Liste', async () => {
+    const { env } = await open({ path: '/wods/builder/cwod_unbekannt12345' })
+    expect(env.router.currentRoute.value.name).toBe('wod-list')
+  })
+})

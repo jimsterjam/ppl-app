@@ -21,7 +21,9 @@ export function useTodayWod({ isPaused = () => false } = {}) {
     if (timerShown.value) return timer.wod
     const picked = todayStore.pickedFor(today.value)
     // Die Wahl gilt nur, solange das Konto das Workout nutzen darf (Pro abgelaufen -> wieder der Vorschlag)
-    if (picked && canUse(picked)) return getWodById(picked)
+    // Ein eigenes Workout, das (noch) nicht geladen ist oder nicht mehr existiert, ergibt keinen Treffer: dann der Vorschlag
+    const pickedWod = picked && canUse(picked) ? getWodById(picked) : null
+    if (pickedWod) return pickedWod
     return wodForDate(today.value, suggestionList.value)
   })
 

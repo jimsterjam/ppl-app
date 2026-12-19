@@ -27,6 +27,20 @@
         <button v-if="!timerShown || timer.status === 'done'" type="button" class="save-btn" data-testid="wod-today-save" @click="panel?.save()">{{ t('wod.save') }}</button>
       </template>
     </div>
+
+    <!-- Nach dem Speichern des freien Workouts (nur Free-Konten): derselbe Pro-Hinweis wie in der Liste, nie währenddessen -->
+    <AppModal
+      v-model="showAfterFree"
+      :title="t('wod.afterFree.title', { total: WODS.length })"
+      :message="t('wod.list.proPitch', { n: WODS.length - FREE_WODS.length })"
+      :confirm-text="PRO_PURCHASE_ENABLED ? t('wod.list.proCardButton') : t('wod.list.proSoon')"
+      :confirm-disabled="!PRO_PURCHASE_ENABLED"
+      :cancel-text="t('wod.afterFree.later')"
+      type="info"
+      modal-class="wod-after-free-modal"
+      @confirm="goPro"
+    />
+    <UpgradeModal v-if="PRO_PURCHASE_ENABLED" :show="showUpgrade" @close="leave" @upgraded="leave" />
   </div>
 </template>
 
@@ -35,12 +49,16 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ChevronRight, Lock } from 'lucide-vue-next'
+import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
+import UpgradeModal from '@/components/UpgradeModal.vue'
+import { PRO_PURCHASE_ENABLED } from '@/config/features'
 import WodWorkoutPanel from '@/components/WodWorkoutPanel.vue'
 import { useTodayWod } from '@/composables/useTodayWod'
 import { useWodAccess } from '@/composables/useWodAccess'
-import { WODS, FREE_WODS } from '@/data/wods'
+import { WODS, FREE_WODS, isFreeWod } from '@/data/wods'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
+import { wodDisplayName } from '@/utils/wodDisplay'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 
 const { t } = useI18n()
@@ -52,7 +70,7 @@ const { wod, today, timerShown } = useTodayWod()
 const panel = ref(null)
 const lockedCount = WODS.length - FREE_WODS.length
 
-const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+const name = computed(() => (wod.value ? wodDisplayName(wod.value, t) : ''))
 const blocked = computed(() => timer.status !== 'idle')
 // Hinweis nur, wenn die Auswahl auch gilt (ein Pro-Workout bei einem Konto ohne Pro wird ignoriert)
 const picked = computed(() => !timerShown.value && !!wod.value && todayStore.pickedFor(today.value) === wod.value.id)
@@ -60,8 +78,23 @@ const picked = computed(() => !timerShown.value && !!wod.value && todayStore.pic
 watch(access, (state) => { if (state !== 'enabled') router.replace({ name: 'dashboard' }) }, { immediate: true })
 
 // Gespeichert oder Konto gewechselt: zurück zum Dashboard. Der Start des Timers (Großansicht) und der Link „Meine Workouts“ lassen die Seite stehen bzw. wechseln selbst.
+// Ausnahme: Ein Free-Konto hat gerade das freie Workout gespeichert – dann erst der Pro-Hinweis, danach Dashboard.
+const showAfterFree = ref(false)
+const showUpgrade = ref(false)
+let leaving = false
+function leave() {
+  if (leaving) return
+  leaving = true
+  router.replace({ name: 'dashboard' })
+}
 function onDismiss(reason) {
-  if (reason === 'saved' || reason === 'account') router.replace({ name: 'dashboard' })
+  if (reason === 'saved' && !fullAccess.value && wod.value && isFreeWod(wod.value.id)) { showAfterFree.value = true; return }
+  if (reason === 'saved' || reason === 'account') leave()
+}
+// Hinweis geschlossen („Später“, ✕, Tippen daneben): weiter zum Dashboard – außer die Kaufseite übernimmt
+watch(showAfterFree, (open) => { if (!open && !showUpgrade.value) leave() })
+function goPro() {
+  if (PRO_PURCHASE_ENABLED) showUpgrade.value = true
 }
 </script>
 

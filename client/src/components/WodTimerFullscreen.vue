@@ -85,7 +85,7 @@ import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { canUseWod, wodAccessState } from '@/utils/wodAccess'
 import { formatClock, ringShare } from '@/utils/wodTimerPlan'
-import { wodAmountText, wodExerciseLabel } from '@/utils/wodDisplay'
+import { wodAmountText, wodDisplayName, wodExerciseLabel } from '@/utils/wodDisplay'
 
 const { t } = useI18n()
 const timer = useWodTimerStore()
@@ -112,7 +112,7 @@ const wod = computed(() => timer.wod)
 const view = computed(() => timer.view)
 const visible = computed(() => enabled.value && timer.expanded && timer.status !== 'idle' && !!wod.value)
 const seg = computed(() => view.value.segment)
-const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+const name = computed(() => (wod.value ? wodDisplayName(wod.value, t) : ''))
 const amount = (mv) => wodAmountText(mv, t)
 const exLabel = (mv) => wodExerciseLabel(mv.exercise)
 const slotMovements = computed(() => (wod.value?.format === 'emom' && seg.value ? wod.value.minutes?.[seg.value.slot] || [] : []))

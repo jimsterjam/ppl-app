@@ -40,10 +40,10 @@ describe('wodDisplay', () => {
 
   it('Beispiele: AMRAP, Leiter, Runden, Gerätelisten', () => {
     const t = tFor('de')
-    expect(wodMetaLine(WODS.find((w) => w.id === 'wod-01'), t)).toBe('AMRAP · 12 Min · Kein Gerät')
+    expect(wodMetaLine(WODS.find((w) => w.id === 'wod-01'), t)).toBe('AMRAP · 12 Min · Ohne Equipment')
     expect(wodMetaLine(WODS.find((w) => w.id === 'wod-06'), t)).toBe('For time · Leiter 10-8-6-4-2 · Kettlebell')
     expect(wodMetaLine(WODS.find((w) => w.id === 'wod-10'), t)).toBe('For time · 4 Runden · Kettlebell + Klimmzugstange')
-    expect(wodChips(WODS.find((w) => w.id === 'wod-03'), t).map((c) => c.text)).toEqual(['For time · 4 Runden', 'Zeitlimit 15 Min', 'Kein Gerät'])
+    expect(wodChips(WODS.find((w) => w.id === 'wod-03'), t).map((c) => c.text)).toEqual(['For time · 4 Runden', 'Zeitlimit 15 Min', 'Ohne Equipment'])
   })
 
   it('Ergebnistext je Ergebnisart', () => {

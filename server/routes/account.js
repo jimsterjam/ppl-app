@@ -13,6 +13,7 @@ import FeedbackRating from '../models/FeedbackRating.js';
 import UserExerciseNote from '../models/UserExerciseNote.js';
 import MonthlyReport from '../models/MonthlyReport.js';
 import WodLog from '../models/WodLog.js';
+import WodCustom from '../models/WodCustom.js';
 import AppFeedback from '../models/AppFeedback.js';
 import UserProfile from '../models/UserProfile.js';
 import { firebaseAuthMiddleware } from '../middleware/firebaseAuth.js';
@@ -64,7 +65,7 @@ async function getOrCreateProfile(uid) {
 // - maschinenlesbar, deckt Art. 20 direkt mit ab. Umfasst bewusst genau die Collections, die
 // tatsächlich eine userId/uid-Bindung an diesen Nutzer haben:
 //   UserProfile (uid), Workout, Exercise (eigene Übungen), CustomExercise, FavoriteWorkout, TrainingPlan,
-//   FeedbackRating, UserExerciseNote, AppFeedback, MonthlyReport, WodLog.
+//   FeedbackRating, UserExerciseNote, AppFeedback, MonthlyReport, WodLog, WodCustom.
 // Bewusst NICHT enthalten: FeedbackQualitySignal (laut eigenem Modell-Kommentar absichtlich
 // nicht mit einer userId verknüpfbar/anonymisiert) und PromptImprovementProposal (aggregierter
 // Admin-Vorschlag ohne userId-Feld - kein personenbezogenes Datum dieses Nutzers).
@@ -86,7 +87,8 @@ router.get('/export', firebaseAuthMiddleware, async (req, res) => {
       exerciseNotes,
       appFeedback,
       monthlyReports,
-      wodLogs
+      wodLogs,
+      wodCustom
     ] = await Promise.all([
       UserProfile.findOne({ uid: tokenUid }).lean(),
       Workout.find({ userId: tokenUid }).lean(),
@@ -98,7 +100,8 @@ router.get('/export', firebaseAuthMiddleware, async (req, res) => {
       UserExerciseNote.find({ userId: tokenUid }).lean(),
       AppFeedback.find({ userId: tokenUid }).lean(),
       MonthlyReport.find({ userId: tokenUid }).lean(),
-      WodLog.find({ userId: tokenUid }).lean()
+      WodLog.find({ userId: tokenUid }).lean(),
+      WodCustom.find({ userId: tokenUid }).lean()
     ]);
 
     const exportPayload = {
@@ -113,7 +116,8 @@ router.get('/export', firebaseAuthMiddleware, async (req, res) => {
       exerciseNotes,
       appFeedback,
       monthlyReports,
-      wodLogs
+      wodLogs,
+      wodCustom
     };
 
     console.info(`[account/export] Datenexport erstellt (uid=${tokenUid}, workouts=${workouts.length})`);
@@ -202,7 +206,8 @@ router.post('/delete', firebaseAuthMiddleware, async (req, res) => {
         exerciseNotes: 0,
         appFeedback: 0,
         monthlyReports: 0,
-        wodLogs: 0
+        wodLogs: 0,
+        wodCustom: 0
       },
       deletedAuth: false,
       errors: []
@@ -336,6 +341,13 @@ router.post('/delete', firebaseAuthMiddleware, async (req, res) => {
       report.dbDeleted.wodLogs = wodLogDeleteResult.deletedCount || 0;
     } catch (e) {
       report.errors.push(`WodLog delete failed: ${e?.message || e}`);
+    }
+
+    try {
+      const wodCustomDeleteResult = await WodCustom.deleteMany({ userId: tokenUid });
+      report.dbDeleted.wodCustom = wodCustomDeleteResult.deletedCount || 0;
+    } catch (e) {
+      report.errors.push(`WodCustom delete failed: ${e?.message || e}`);
     }
 
     // --- Step 5: Delete Firebase Auth account (best effort) ---

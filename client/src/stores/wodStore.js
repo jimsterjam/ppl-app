@@ -232,6 +232,15 @@ export const useWodStore = defineStore('wod', {
     dropOp(op) {
       this.pending = this.pending.filter((p) => p !== op)
     },
+    /** Ein eigenes Workout wurde gelöscht (der Server löscht seine Ergebnisse mit): Einträge und offene Änderungen dazu lokal entfernen. */
+    dropWod(wodId) {
+      this.hydrate()
+      this.serverLogs = this.serverLogs.filter((l) => l.wodId !== wodId)
+      this.pending = this.pending.filter((op) => (op.op === 'save' ? op.log?.wodId !== wodId : true))
+      this.serverVersion += 1
+      this.recompute()
+      this.persist()
+    },
     /** Kontowechsel/Abmelden: Arbeitsspeicher leeren (die Daten des Kontos bleiben unter seiner UID im Gerätespeicher). */
     reset() {
       epoch += 1

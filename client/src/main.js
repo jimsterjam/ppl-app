@@ -9,6 +9,7 @@ import { useThemeStore } from './stores/themeStore'
 import { useSubscriptionStore } from './stores/subscriptionStore'
 import { useMonthlyReportStore } from './stores/monthlyReportStore'
 import { useWodStore } from './stores/wodStore'
+import { useWodCustomStore } from './stores/wodCustomStore'
 import { useWodTimerStore } from './stores/wodTimerStore'
 import { useWodTodayStore } from './stores/wodTodayStore'
 import { installWodRetry } from './utils/wodRetry'
@@ -276,6 +277,7 @@ async function bootstrapAuth() {
   const accountWodStore = useWodStore(pinia)
   const accountWodTimerStore = useWodTimerStore(pinia)
   const accountWodTodayStore = useWodTodayStore(pinia)
+  const accountWodCustomStore = useWodCustomStore(pinia)
   // Offene Tages-Workout-Änderungen nachsenden, sobald wieder Netz da ist oder die App zurück im Vordergrund ist
   installWodRetry(accountWodStore)
   let lastUid = authStore.uid || null
@@ -318,7 +320,7 @@ async function bootstrapAuth() {
       // Bei jeder Anmeldung mit geänderter Nutzer-ID, auch beim ersten Rückruf nach einem Kaltstart ohne gemerktes Konto:
       // die lokalen Zwischenspeicher (Plan, Nutzung, Token) können zu einem früheren Konto gehören.
       if (accountChanged) {
-        resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, wodTimer: accountWodTimerStore, wodToday: accountWodTodayStore, clearAuthToken: dropAccountTokens })
+        resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, wodTimer: accountWodTimerStore, wodToday: accountWodTodayStore, wodCustom: accountWodCustomStore, clearAuthToken: dropAccountTokens })
       }
       lastUid = user.uid
       applyAccountPreferences(user.uid)
@@ -461,7 +463,7 @@ async function bootstrapAuth() {
       aiConsentStore.switchUser(null)
       authStore.clearUser()
       userStore.$reset()
-      resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, wodTimer: accountWodTimerStore, wodToday: accountWodTodayStore, clearAuthToken: dropAccountTokens })
+      resetUserBoundStores({ subscription: accountSubscriptionStore, monthlyReports: accountMonthlyReportStore, wod: accountWodStore, wodTimer: accountWodTimerStore, wodToday: accountWodTodayStore, wodCustom: accountWodCustomStore, clearAuthToken: dropAccountTokens })
       clearResumeSnapshot()
     }
   })
