@@ -23,14 +23,16 @@ import { useRouter } from 'vue-router'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { useTodayWod } from '@/composables/useTodayWod'
 import { useWodStore } from '@/stores/wodStore'
+import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { formatClock } from '@/utils/wodTimerPlan'
 
 const { t } = useI18n()
 const router = useRouter()
-const { access } = useWodAccess()
+const { access, fullAccess } = useWodAccess()
 const store = useWodStore()
+const customStore = useWodCustomStore()
 const timer = useWodTimerStore()
 const todayStore = useWodTodayStore()
 
@@ -57,6 +59,8 @@ const timerLine = computed(() => {
 watch(access, (state) => {
   if (state !== 'enabled') return
   store.refresh().catch(() => {})
+  // Eigene Workouts (Pro) laden; aus dem Gerätespeicher stehen sie sofort bereit (Registry), der Server bringt Änderungen von anderen Geräten
+  if (fullAccess.value) customStore.refresh().catch(() => {})
   timer.setAlarmTexts({ title: t('wod.timer.alarmTitle'), body: t('wod.timer.alarmBody'), stopLabel: t('wod.timer.alarmStop') })
   timer.hydrate()
   todayStore.hydrate()

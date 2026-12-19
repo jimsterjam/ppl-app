@@ -33,7 +33,7 @@
 
         <button v-for="row in rows" :key="row.wod.id" type="button" class="card row" :data-testid="`wods-row-${row.wod.id}`" @click="openWod(row.wod)">
           <span class="row-main">
-            <span class="row-name">{{ t(`wod.items.${row.wod.key}.name`) }}</span>
+            <span class="row-name">{{ wodDisplayName(row.wod, t) }}</span>
             <span class="muted">{{ t(`wod.formats.${row.wod.format}.name`) }} · {{ t('wod.timesDone', { n: row.count }) }}</span>
           </span>
           <span v-if="row.series.length > 1" class="mini" aria-hidden="true">
@@ -54,13 +54,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { WODS } from '@/data/wods'
+import { allWods } from '@/utils/customWodRegistry'
+import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodStore } from '@/stores/wodStore'
-import { wodAccessState } from '@/utils/wodAccess'
+import { wodAccessState, wodFullAccess } from '@/utils/wodAccess'
 import { barHeights, formatWodDate, formatWodTime, localDateString, overallStats, summarizeByWod } from '@/utils/wodLogs'
-import { wodResultText } from '@/utils/wodDisplay'
+import { wodDisplayName, wodResultText } from '@/utils/wodDisplay'
 
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -75,14 +76,18 @@ const access = computed(() => wodAccessState({ uid: authStore.uid || '', isPremi
 // Ohne Zugang (anderes Konto, später Free) gibt es diese Seite nicht: zurück zum Start-Tab.
 watch(access, (state) => { if (state !== 'enabled') router.replace({ name: 'dashboard' }) }, { immediate: true })
 
-onMounted(() => { if (access.value === 'enabled') store.refresh().catch(() => {}) })
+onMounted(() => {
+  if (access.value !== 'enabled') return
+  store.refresh().catch(() => {})
+  if (wodFullAccess({ uid: authStore.uid || '', isPremium: subscription.isPremium })) useWodCustomStore().refresh().catch(() => {})
+})
 
 const stats = computed(() => overallStats(store.logs))
 const lastText = computed(() => {
   if (!stats.value.lastDate) return '–'
   return stats.value.lastDate === localDateString() ? t('wod.today') : formatWodDate(stats.value.lastDate, locale.value)
 })
-const summaries = computed(() => summarizeByWod(store.logs, WODS))
+const summaries = computed(() => summarizeByWod(store.logs, allWods()))
 const rows = computed(() => summaries.value.filter((r) => filter.value === 'all' || r.wod.format === filter.value))
 
 const heights = (row) => barHeights(row.series, row.wod.resultType)

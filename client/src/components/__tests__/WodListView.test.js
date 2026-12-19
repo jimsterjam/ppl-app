@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 
 const api = vi.hoisted(() => ({ listWodLogs: vi.fn(), saveWodLog: vi.fn(), deleteWodLog: vi.fn() }))
+const customApi = vi.hoisted(() => ({ listWodCustom: vi.fn(), saveWodCustom: vi.fn(), deleteWodCustom: vi.fn() }))
+vi.mock('@/api/wodCustom', () => customApi)
 vi.mock('@/api/wodLogs', () => api)
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token-1') }))
 vi.mock('@/components/HeaderBar.vue', () => ({ default: { props: ['title'], template: '<header class="header-stub">{{ title }}</header>' } }))
@@ -14,6 +16,7 @@ import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { setActiveUid, __resetUserScopedStorageForTests } from '@/utils/userScopedStorage'
+import { resetCustomWodRegistry, setCustomWodDefinitions } from '@/utils/customWodRegistry'
 
 describe('Liste der Workouts des Tages (Free: 1 frei, Rest nur mit Namen)', () => {
   beforeEach(() => {
@@ -22,6 +25,9 @@ describe('Liste der Workouts des Tages (Free: 1 frei, Rest nur mit Namen)', () =
     setActiveUid('irgendein-konto')
     api.listWodLogs.mockReset().mockResolvedValue({ status: 'ok', data: [] })
     api.saveWodLog.mockReset()
+    resetCustomWodRegistry()
+    customApi.listWodCustom.mockReset().mockResolvedValue({ status: 'ok', data: [] })
+    customApi.deleteWodCustom.mockReset().mockResolvedValue({ status: 'ok', data: { success: true } })
   })
 
   it('Free: 1 offene Zeile mit Kurzinhalt, 29 gesperrte nur mit Namen', async () => {
@@ -158,5 +164,90 @@ describe('Liste der Workouts des Tages (Free: 1 frei, Rest nur mit Namen)', () =
     await w.find('[data-testid="wod-filter-all"]').trigger('click')
     await w.find('[data-testid="wod-filter-no-equipment"]').trigger('click')
     expect(w.findAll('[data-testid^="wod-list-open-"]')).toHaveLength(WODS.length)
+  })
+
+  const OWN = { wodId: 'cwod_abcdefghij12', name: 'Mein Burner', format: 'amrap', resultType: 'rounds', durationMin: 10, movements: [{ exerciseId: '1160', exercise: 'burpee', reps: 8 }] }
+  async function proList(defs = [OWN]) {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    useSubscriptionStore().subscription.plan = 'pro'
+    setCustomWodDefinitions(defs)
+    customApi.listWodCustom.mockResolvedValue({ status: 'ok', data: defs })
+    const w = mount(WodListView, mountOptions(env))
+    await flushPromises()
+    return { env, w }
+  }
+
+  it('Pro: „Eigenes Workout erstellen“ führt in den Baukasten', async () => {
+    const { env, w } = await proList([])
+    expect(w.find('[data-testid="wod-list-create"]').text()).not.toContain('PRO')
+    await w.find('[data-testid="wod-list-create"]').trigger('click')
+    await flushPromises()
+    expect(env.router.currentRoute.value.name).toBe('wod-builder')
+  })
+
+  it('Gegenfall: Free sieht den Knopf mit PRO-Etikett, es öffnet sich der Pro-Hinweis und nicht der Baukasten', async () => {
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    const w = mount(WodListView, mountOptions(env))
+    await flushPromises()
+    const btn = w.find('[data-testid="wod-list-create"]')
+    expect(btn.text()).toContain('PRO')
+    await btn.trigger('click')
+    await flushPromises()
+    expect(w.find('.wod-pro-modal').exists()).toBe(true)
+    expect(env.router.currentRoute.value.name).toBe('dashboard')
+    expect(w.find('[data-testid^="wod-list-own-"]').exists()).toBe(false)
+  })
+
+  it('Gegenfall: Free sieht eigene Workouts aus früherer Pro-Zeit nicht in der Liste', async () => {
+    setCustomWodDefinitions([OWN])
+    const env = makeEnv({ uid: 'irgendein-konto' })
+    const w = mount(WodListView, mountOptions(env))
+    await flushPromises()
+    expect(w.text()).not.toContain('Mein Burner')
+  })
+
+  it('Pro: „Meine Workouts“ mit Name, Kurzinhalt; Antippen wählt es für heute, Stift öffnet die Bearbeitung', async () => {
+    const { env, w } = await proList()
+    const row = w.find('[data-testid="wod-list-own-cwod_abcdefghij12"]')
+    expect(row.text()).toContain('Mein Burner')
+    expect(row.text()).toContain('8× Burpee')
+    await w.find('[data-testid="wod-list-edit-cwod_abcdefghij12"]').trigger('click')
+    await flushPromises()
+    expect(env.router.currentRoute.value.name).toBe('wod-builder-edit')
+    expect(env.router.currentRoute.value.params.id).toBe('cwod_abcdefghij12')
+    await env.router.replace('/dashboard')
+    await w.find('[data-testid="wod-list-open-cwod_abcdefghij12"]').trigger('click')
+    await flushPromises()
+    expect(useWodTodayStore().pickedFor(new Date())).toBe('cwod_abcdefghij12')
+    expect(env.router.currentRoute.value.name).toBe('wod-today')
+  })
+
+  it('Löschen: erst Rückfrage mit Hinweis auf die Ergebnisse; „Abbrechen“ löscht nichts, „Löschen“ ruft den Server und entfernt es', async () => {
+    const { w } = await proList()
+    await w.find('[data-testid="wod-list-delete-cwod_abcdefghij12"]').trigger('click')
+    await flushPromises()
+    const modal = w.find('.wod-delete-modal')
+    expect(modal.text()).toContain('alle Ergebnisse dazu')
+    await modal.find('.btn.secondary').trigger('click')
+    await flushPromises()
+    expect(customApi.deleteWodCustom).not.toHaveBeenCalled()
+    expect(w.text()).toContain('Mein Burner')
+    await w.find('[data-testid="wod-list-delete-cwod_abcdefghij12"]').trigger('click')
+    await flushPromises()
+    await w.find('.wod-delete-modal .btn.primary').trigger('click')
+    await flushPromises()
+    expect(customApi.deleteWodCustom).toHaveBeenCalledTimes(1)
+    expect(customApi.deleteWodCustom.mock.calls[0][1]).toBe('cwod_abcdefghij12')
+    expect(w.find('[data-testid="wod-list-own-cwod_abcdefghij12"]').exists()).toBe(false)
+  })
+
+  it('Gegenfall: Löschen schlägt fehl (Netz) → das Workout bleibt in der Liste', async () => {
+    const { w } = await proList()
+    customApi.deleteWodCustom.mockResolvedValueOnce({ status: 'error' })
+    await w.find('[data-testid="wod-list-delete-cwod_abcdefghij12"]').trigger('click')
+    await flushPromises()
+    await w.find('.wod-delete-modal .btn.primary').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid="wod-list-own-cwod_abcdefghij12"]').exists()).toBe(true)
   })
 })

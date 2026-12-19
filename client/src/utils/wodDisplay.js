@@ -10,6 +10,12 @@ export function wodExerciseLabel(name) {
     .join(' ')
 }
 
+/** Name eines Workouts: fertige aus den Texten, eigene (Baukasten) so, wie der Nutzer sie genannt hat. */
+export function wodDisplayName(wod, t) {
+  if (!wod) return ''
+  return wod.custom ? String(wod.name || '') : t(`wod.items.${wod.key}.name`)
+}
+
 /** Menge einer Übung: "8×", "40 s", "40 m"; leer, wenn keine Menge angegeben ist (Leiter, Tabata). */
 export function wodAmountText(movement, t) {
   if (movement?.reps != null) return t('wod.amountReps', { n: movement.reps })
