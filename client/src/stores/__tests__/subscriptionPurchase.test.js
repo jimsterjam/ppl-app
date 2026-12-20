@@ -7,7 +7,7 @@ vi.mock('@/api/subscription', () => ({ fetchSubscriptionStatus: fetchStatus }))
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token') }))
 vi.mock('@/utils/purchases', () => ({ purchases: purchasesMock }))
 vi.mock('@/utils/userScopedStorage', () => ({ getActiveUid: () => 'uid-1' }))
-vi.mock('@/config/features', () => ({ PRO_PURCHASE_ENABLED: true }))
+vi.mock('@/config/features', () => ({ proPurchaseVisibleFor: () => true }))
 
 import { useSubscriptionStore } from '../subscriptionStore.js'
 

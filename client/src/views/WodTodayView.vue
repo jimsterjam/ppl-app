@@ -33,14 +33,14 @@
       v-model="showAfterFree"
       :title="t('wod.afterFree.title', { total: WODS.length })"
       :message="t('wod.list.proPitch', { n: WODS.length - FREE_WODS.length })"
-      :confirm-text="PRO_PURCHASE_ENABLED ? t('wod.list.proCardButton') : t('wod.list.proSoon')"
-      :confirm-disabled="!PRO_PURCHASE_ENABLED"
+      :confirm-text="proPurchaseEnabled ? t('wod.list.proCardButton') : t('wod.list.proSoon')"
+      :confirm-disabled="!proPurchaseEnabled"
       :cancel-text="t('wod.afterFree.later')"
       type="info"
       modal-class="wod-after-free-modal"
       @confirm="goPro"
     />
-    <UpgradeModal v-if="PRO_PURCHASE_ENABLED" :show="showUpgrade" @close="leave" @upgraded="leave" />
+    <UpgradeModal v-if="proPurchaseEnabled" :show="showUpgrade" @close="leave" @upgraded="leave" />
   </div>
 </template>
 
@@ -52,7 +52,7 @@ import { ChevronRight, Lock } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import UpgradeModal from '@/components/UpgradeModal.vue'
-import { PRO_PURCHASE_ENABLED } from '@/config/features'
+import { usePurchaseEnabled } from '@/composables/usePurchaseEnabled'
 import WodWorkoutPanel from '@/components/WodWorkoutPanel.vue'
 import { useTodayWod } from '@/composables/useTodayWod'
 import { useWodAccess } from '@/composables/useWodAccess'
@@ -60,6 +60,8 @@ import { WODS, FREE_WODS, isFreeWod } from '@/data/wods'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { wodDisplayName } from '@/utils/wodDisplay'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
+
+const proPurchaseEnabled = usePurchaseEnabled()
 
 const { t } = useI18n()
 const router = useRouter()
@@ -94,7 +96,7 @@ function onDismiss(reason) {
 // Hinweis geschlossen („Später“, ✕, Tippen daneben): weiter zum Dashboard – außer die Kaufseite übernimmt
 watch(showAfterFree, (open) => { if (!open && !showUpgrade.value) leave() })
 function goPro() {
-  if (PRO_PURCHASE_ENABLED) showUpgrade.value = true
+  if (proPurchaseEnabled.value) showUpgrade.value = true
 }
 </script>
 
