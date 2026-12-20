@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { textSetter, TEXT_LIMITS } from '../utils/textLimits.js';
-import { WOD_IDS } from '../utils/wodCatalog.js';
+import { WOD_IDS, isCustomWodId } from '../utils/wodCatalog.js';
 
 // Ergebnis eines Tages-Workouts ("Your Workout of the Day"). Bewusst NICHT im Workout-Modell: Diese Einträge
 // haben keine Sätze/Wiederholungen/Gewichte, laufen nicht durch Offline-Sync, Statistik, Fortschritts-Engine
@@ -11,7 +11,8 @@ import { WOD_IDS } from '../utils/wodCatalog.js';
 const wodLogSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   clientId: { type: String, required: true },
-  wodId: { type: String, required: true, enum: WOD_IDS },
+  // Fertiges Workout (feste Liste) oder eigenes aus dem Baukasten ("cwod_…", Routen prüfen, dass es dem Konto gehört)
+  wodId: { type: String, required: true, validate: { validator: (v) => WOD_IDS.includes(v) || isCustomWodId(v), message: 'invalid wodId' } },
   // Kalendertag (lokal auf dem Gerät), Format YYYY-MM-DD
   date: { type: String, required: true },
   // AMRAP: geschaffte Runden (null = nicht eingetragen)

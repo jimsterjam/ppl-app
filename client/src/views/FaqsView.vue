@@ -58,6 +58,7 @@ import HeaderBar from '@/components/HeaderBar.vue'
 import { useScrollLock } from '@/composables/useScrollLock'
 import { usePlanUserId } from '@/composables/usePlanUserId'
 import { planImportAvailable } from '@/utils/planImportAccess'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import pkg from '../../package.json'
 
 const version = computed(() => pkg?.version || '0.0.0')
@@ -86,7 +87,8 @@ function openFaq(faqKey) {
 // akzeptiert, kein beliebiger Wert aus der URL wird ungeprüft als selectedFaqKey übernommen.
 const route = useRoute()
 const planUserId = usePlanUserId()
-const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
+const subscriptionStore = useSubscriptionStore()
+const importAvailable = computed(() => planImportAvailable({ uid: planUserId.value, isPremium: subscriptionStore.isPremium }))
 const requestedOpenKey = route.query?.open
 if (typeof requestedOpenKey === 'string' && baseKeys.includes(requestedOpenKey)) {
   selectedFaqKey.value = requestedOpenKey

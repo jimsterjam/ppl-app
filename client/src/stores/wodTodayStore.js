@@ -3,6 +3,7 @@
 // Gehört zum Konto (readPref/writePref, Schlüssel wod-today-v1:<UID>) und liegt nur auf dem Gerät, der Server ist nicht beteiligt.
 import { defineStore } from 'pinia'
 import { getWodById } from '@/data/wods'
+import { isCustomWodId } from '@/utils/wodCustomBuild'
 import { wodDayKey } from '@/utils/wodDaily'
 import { getActiveUid, readPref, removePref, writePref } from '@/utils/userScopedStorage'
 
@@ -16,7 +17,7 @@ export const useWodTodayStore = defineStore('wodToday', {
       let saved = null
       try { saved = JSON.parse(readPref(KEY) || 'null') } catch { saved = null }
       this.uid = getActiveUid()
-      if (saved && saved.day === wodDayKey(date) && typeof saved.wodId === 'string' && getWodById(saved.wodId)) {
+      if (saved && saved.day === wodDayKey(date) && typeof saved.wodId === 'string' && (getWodById(saved.wodId) || isCustomWodId(saved.wodId))) {
         this.day = saved.day
         this.wodId = saved.wodId
       } else {

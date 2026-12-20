@@ -19,6 +19,7 @@ import adminVerifierAuditRoutes from "./routes/adminVerifierAudit.js";
 import coachRoutes from "./routes/coach.js";
 import monthlyReportRoutes from "./routes/monthlyReports.js";
 import wodLogRoutes from "./routes/wodLogs.js";
+import wodCustomRoutes from "./routes/wodCustom.js";
 import planImportRoutes from "./routes/planImport.js";
 import { logger } from './utils/logger.js';
 import UserProfile from './models/UserProfile.js';
@@ -157,6 +158,7 @@ app.use("/api/admin/verifier-audit", adminVerifierAuditRoutes);
 app.use("/api/coach", coachRoutes);
 app.use("/api/reports", monthlyReportRoutes);
 app.use("/api/wod-logs", wodLogRoutes);
+app.use("/api/wod-custom", wodCustomRoutes);
 app.use("/api/plan-import", planImportRoutes);
 
 // Healthcheck

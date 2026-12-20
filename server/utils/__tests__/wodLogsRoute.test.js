@@ -33,7 +33,10 @@ function memoryStore() {
       const doc = rows.get(key) || null
       rows.delete(key)
       return doc
-    }
+    },
+    // eigene Workouts (Baukasten): `${userId}:${wodId}` -> Ergebnisart
+    customTypes: new Map(),
+    async customResultType(userId, wodId) { return this.customTypes.get(`${userId}:${wodId}`) || null }
   }
 }
 
@@ -228,6 +231,43 @@ describe('/api/wod-logs', () => {
     assert.equal(touched, 0, 'bei gesperrtem Konto darf nichts aus der Datenbank gelesen oder geschrieben werden')
     assert.equal(store.rows.size, 1)
   })
+  describe('eigene Workouts (Baukasten)', () => {
+    const CUSTOM = 'cwod_abcdefghij12'
+    beforeEach(() => { store.customTypes.clear(); store.customTypes.set(`u1:${CUSTOM}`, 'rounds') })
+
+    test('Konto mit vollem Zugang: Ergebnis zu eigenem AMRAP wird gespeichert, Runden bleiben erhalten', async () => {
+      const res = await call('POST', base, { body: entry({ wodId: CUSTOM, rounds: 5 }) })
+      assert.equal(res.status, 201)
+      assert.equal((await res.json()).rounds, 5)
+      assert.equal((await call('GET', `${base}?wodId=${CUSTOM}`)).status, 200)
+    })
+
+    test('Ergebnisart kommt vom eigenen Workout: Zeit bei einem AMRAP wird verworfen', async () => {
+      const res = await call('POST', base, { body: entry({ wodId: CUSTOM, rounds: 4, timeSeconds: 300 }) })
+      const json = await res.json()
+      assert.equal(json.rounds, 4)
+      assert.equal(json.timeSeconds, null)
+    })
+
+    test('Gegenfall: unbekanntes eigenes Workout und das eines anderen Kontos werden abgelehnt (400, nichts gespeichert)', async () => {
+      assert.equal((await call('POST', base, { body: entry({ wodId: 'cwod_zzzzzzzzzz99' }) })).status, 400)
+      assert.equal((await call('POST', base, { user: 'u2', body: entry({ wodId: CUSTOM }) })).status, 400)
+      assert.equal(store.rows.size, 0)
+    })
+
+    test('Gegenfall: Free-Konto bekommt für ein eigenes Workout 403, auch wenn es das Workout hätte', async () => {
+      store.customTypes.set(`free1:${CUSTOM}`, 'rounds')
+      const res = await call('POST', base, { user: 'free1', body: entry({ wodId: CUSTOM }) })
+      assert.equal(res.status, 403)
+      assert.equal((await call('GET', `${base}?wodId=${CUSTOM}`, { user: 'free1' })).status, 403)
+      assert.equal(store.rows.size, 0)
+    })
+
+    test('Gegenfall: eine eigene ID, die einem festen Workout ähnelt, ist keine gültige wodId', async () => {
+      assert.equal((await call('POST', base, { body: entry({ wodId: 'cwod_' }) })).status, 400)
+      assert.equal((await call('POST', base, { body: entry({ wodId: 'wod-99' }) })).status, 400)
+    })
+  })
 })
 
 // Datenschutz: Konto-Export und Konto-Löschung müssen den neuen Speicher mit abdecken (account.js hängt an der Datenbank,
@@ -236,13 +276,17 @@ describe('Konto-Export und -Löschung kennen WodLog', () => {
   const src = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../routes/account.js'), 'utf8')
   test('Export liest WodLog des Nutzers und liefert wodLogs', () => {
     assert.match(src, /WodLog\.find\(\{ userId: tokenUid \}\)/)
-    assert.match(src, /monthlyReports,\s*\n\s*wodLogs\s*\n\s*\};/)
+    assert.match(src, /monthlyReports,\s*\n\s*wodLogs,\s*\n\s*wodCustom\s*\n\s*\};/)
   })
   test('Löschung entfernt WodLog des Nutzers', () => {
     assert.match(src, /WodLog\.deleteMany\(\{ userId: tokenUid \}\)/)
   })
+  test('Export und Löschung kennen auch eigene Workouts (WodCustom)', () => {
+    assert.match(src, /WodCustom\.find\(\{ userId: tokenUid \}\)/)
+    assert.match(src, /WodCustom\.deleteMany\(\{ userId: tokenUid \}\)/)
+  })
   test('Löschbericht enthält wodLogs von Anfang an (auch wenn das Löschen fehlschlägt)', () => {
-    assert.match(src, /monthlyReports: 0,\s*\n\s*wodLogs: 0\s*\n\s*\}/)
+    assert.match(src, /monthlyReports: 0,\s*\n\s*wodLogs: 0,\s*\n\s*wodCustom: 0\s*\n\s*\}/)
   })
 })
 

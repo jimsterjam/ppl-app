@@ -23,8 +23,8 @@ describe('wodAccessState', () => {
 })
 
 describe('Umfang: frei oder alles', () => {
-  it('genau drei feste, kostenlose Workouts', () => {
-    expect(FREE_WODS).toHaveLength(3)
+  it('genau ein festes, kostenloses Workout ohne Equipment', () => {
+    expect(FREE_WODS).toHaveLength(1)
     expect(FREE_WODS.every((w) => w && w.equipment.length === 1 && w.equipment[0] === 'none')).toBe(true)
   })
   it('Free-Konto: nur die freien, Vorschlagsliste = die freien', () => {

@@ -25,7 +25,7 @@
  * }
  * 
  * // Upgrade to Pro
- * await subscription.upgradeSubscription('pro', paymentMethod)
+ * await subscription.purchasePro(describedPackage)
  * ```
  * 
  * @version 1.0.0
@@ -35,7 +35,9 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { logger } from '@/utils/logger'
 import { getAuthToken } from '@/utils/authToken'
-import { fetchSubscriptionStatus, upgradeSubscriptionRequest } from '@/api/subscription'
+import { fetchSubscriptionStatus } from '@/api/subscription'
+import { purchases } from '@/utils/purchases'
+import { getActiveUid } from '@/utils/userScopedStorage'
 import { PRO_PURCHASE_ENABLED } from '@/config/features'
 import { readPlanOverrideConfig } from '@/utils/planOverrideConfig'
 // Avoid calling useClerk/useAuth here: Pinia stores run outside a component setup
@@ -43,6 +45,7 @@ import { readPlanOverrideConfig } from '@/utils/planOverrideConfig'
 // which falls back to window.Clerk or cached tokens.
 
 const TRANSIENT_REQUEST_COOLDOWN_MS = 15000
+let serverConfirmations = 0 // zählt erfolgreiche Serverantworten; die Aktivierung nach dem Kauf zählt nur mit einer neuen
 let subscriptionCheckPromise = null
 let subscriptionCooldownUntil = 0
 
@@ -70,6 +73,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     planSource: 'db',
     status: 'active',
     billingCycle: null,
+    trial: false,
     expiresAt: null,
     features: []
   })
@@ -181,6 +185,8 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     subscription.value = buildPlanSnapshot('free')
     usage.value = createDefaultUsage()
     subscriptionCooldownUntil = 0
+    // Kauf-Zuordnung der App lösen: ein zweites Konto auf dem Gerät darf nichts vom ersten erben.
+    void purchases.signOut()
     subscriptionCheckPromise = null
   }
 
@@ -241,10 +247,12 @@ export const useSubscriptionStore = defineStore('subscription', () => {
               planSource: remoteSub.planSource || 'db',
               status: remoteSub.status || 'active',
               billingCycle: remoteSub.billingCycle || null,
+              trial: remoteSub.trial === true,
               expiresAt: remoteSub.expiresAt || null,
               features: Array.isArray(remoteSub.features) ? remoteSub.features : []
             }
             localStorage.setItem('bro_split_subscription', JSON.stringify(subscription.value))
+            serverConfirmations += 1 // echter Serverstatus angekommen (nicht nur der gespeicherte Stand)
           }
 
           if (remoteUsage) {
@@ -302,37 +310,48 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     logger.debug('🧪 Demo Mode: Reset to free plan')
   }
   
-  // Upgrade zu Pro/Elite
-  const upgradeSubscription = async (planType, paymentMethod) => {
-    if (!PRO_PURCHASE_ENABLED) {
-      throw new Error('Pro purchase is disabled')
-    }
-    const cycle = paymentMethod?.cycle === 'yearly' ? 'yearly' : 'monthly'
-    const token = await getAuthToken()
-
-    if (!token) {
-      const snapshot = applyPlan(planType, { persist: true, reason: 'upgrade-offline-fallback' })
-      return { subscription: snapshot, success: true, demo: true }
-    }
-
-    const result = await upgradeSubscriptionRequest(token, { plan: planType, cycle })
-    const remoteSub = result?.subscription
-    if (remoteSub?.plan) {
-      subscription.value = {
-        plan: remoteSub.plan,
-        persistedPlan: remoteSub.persistedPlan || remoteSub.plan,
-        planSource: remoteSub.planSource || 'db',
-        status: remoteSub.status || 'active',
-        billingCycle: remoteSub.billingCycle || cycle,
-        expiresAt: remoteSub.expiresAt || null,
-        features: Array.isArray(remoteSub.features) ? remoteSub.features : []
+  // Pro kaufen: Apple bezahlt, den Zugang setzt der SERVER per Webhook (server/routes/revenueCatWebhook.js). Darum fragen
+  // wir den Status nach dem Kauf mehrmals ab (der Webhook braucht meist 5 bis 60 Sekunden). Nie den Plan lokal setzen.
+  const ACTIVATION_POLL_MS = 2000
+  const ACTIVATION_POLL_TRIES = 15
+  // `maxTries` begrenzt das Warten (Wiederherstellen ohne Kauf prüft nur einmal). Wirft nie: ein Netzfehler während des
+  // Wartens heißt nicht, dass der Kauf gescheitert ist (Apple hat dann schon bezahlt) -> der Aufrufer meldet "pending".
+  const waitForActivation = async (epoch, maxTries = ACTIVATION_POLL_TRIES) => {
+    for (let attempt = 0; attempt < maxTries; attempt += 1) {
+      if (epoch !== userEpoch) return false
+      const confirmedBefore = serverConfirmations
+      try {
+        await checkSubscription(null, { force: true })
+      } catch (error) {
+        logger.warn('[subscription] Status nach dem Kauf nicht abrufbar', error?.message)
       }
-      localStorage.setItem('bro_split_subscription', JSON.stringify(subscription.value))
-      return { ...result, success: true }
+      if (epoch !== userEpoch) return false
+      // Nur ein wirklich vom Server bestätigter Stand zählt: ein gespeichertes "pro" (z. B. abgelaufen, offline) darf keinen Kauf bestätigen.
+      if (serverConfirmations > confirmedBefore && isPremium.value) return true
+      if (attempt < maxTries - 1) await new Promise((resolve) => setTimeout(resolve, ACTIVATION_POLL_MS))
     }
+    return false
+  }
 
-    const snapshot = applyPlan(planType, { persist: true, reason: 'upgrade-response-fallback' })
-    return { subscription: snapshot, success: true, demo: true }
+  /** @returns {Promise<{ status: 'active'|'pending'|'cancelled' }>} 'pending' = bezahlt, Freischaltung folgt gleich */
+  const purchasePro = async (described) => {
+    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    const epoch = userEpoch
+    const result = await purchases.purchase(getActiveUid(), described)
+    if (result === 'cancelled') return { status: 'cancelled' }
+    const active = await waitForActivation(epoch)
+    return { status: active ? 'active' : 'pending' }
+  }
+
+  /** Käufe dieses Apple-Kontos wiederherstellen; Pro gilt danach, sobald der Server es meldet. */
+  const restorePro = async () => {
+    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    const epoch = userEpoch
+    const hasPro = await purchases.restore(getActiveUid())
+    // RevenueCat meldet nichts zu holen: nur noch einmal den Server fragen, nicht 30 Sekunden warten.
+    const active = await waitForActivation(epoch, hasPro === false ? 1 : ACTIVATION_POLL_TRIES)
+    // RevenueCat kennt das Abo, der Server noch nicht (Webhook unterwegs): "pending", nicht "nichts gefunden".
+    return { status: active ? 'active' : hasPro === true ? 'pending' : 'none' }
   }
 
   const setDevPlanOverride = (planType) => {
@@ -482,7 +501,8 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     
     // Actions
     checkSubscription,
-    upgradeSubscription,
+    purchasePro,
+    restorePro,
     trackWorkoutCreated,
     trackQuickGeneration,
     applyAiUsageSnapshot,

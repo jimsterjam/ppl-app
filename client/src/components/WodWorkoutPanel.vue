@@ -36,8 +36,11 @@
       </template>
     </section>
 
-    <p class="wod-scale"><strong>{{ t('wod.easierLabel') }}:</strong> {{ t(`wod.items.${wod.key}.easier`) }}</p>
-    <p class="wod-scale"><strong>{{ t('wod.harderLabel') }}:</strong> {{ t(`wod.items.${wod.key}.harder`) }}</p>
+    <!-- Leichter/Schwerer gibt es nur bei den fertigen Workouts; ein eigenes baut der Nutzer selbst -->
+    <template v-if="!wod.custom">
+      <p class="wod-scale"><strong>{{ t('wod.easierLabel') }}:</strong> {{ t(`wod.items.${wod.key}.easier`) }}</p>
+      <p class="wod-scale"><strong>{{ t('wod.harderLabel') }}:</strong> {{ t(`wod.items.${wod.key}.harder`) }}</p>
+    </template>
 
     <p v-if="lastLine" class="wod-last" data-testid="wod-last">{{ lastLine }}<template v-if="last?.note"><br>„{{ last.note }}“</template></p>
 
@@ -85,7 +88,7 @@ import { useWodAccess } from '@/composables/useWodAccess'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { defaultDurationSec } from '@/utils/wodTimerPlan'
 import { formatWodDate, formatWodTime, minSecFromSeconds, secondsFromMinSec } from '@/utils/wodLogs'
-import { wodAmountText, wodChips, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
+import { wodAmountText, wodChips, wodDisplayName, wodExerciseLabel, wodResultText } from '@/utils/wodDisplay'
 
 const props = defineProps({
   // true, solange der Inhalt sichtbar ist (Fenster offen bzw. Seite aktiv): dann werden die Felder gefüllt
@@ -112,7 +115,7 @@ const ownerUid = ref('')
 const wodAccess = useWodAccess()
 // Gesperrte Workouts (Pro) zeigen nie Übungen, Ablauf oder Timer – auch nicht über alte Links oder den Verlauf (Absprache 10.12.)
 const wod = computed(() => (wodAccess.canUse(props.wodId) ? getWodById(props.wodId) : null))
-const name = computed(() => (wod.value ? t(`wod.items.${wod.value.key}.name`) : ''))
+const name = computed(() => (wod.value ? wodDisplayName(wod.value, t) : ''))
 const chips = computed(() => (wod.value ? wodChips(wod.value, t) : []))
 const amount = (mv) => wodAmountText(mv, t)
 const label = (mv) => wodExerciseLabel(mv.exercise)

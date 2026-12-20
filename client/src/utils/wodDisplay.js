@@ -10,6 +10,12 @@ export function wodExerciseLabel(name) {
     .join(' ')
 }
 
+/** Name eines Workouts: fertige aus den Texten, eigene (Baukasten) so, wie der Nutzer sie genannt hat. */
+export function wodDisplayName(wod, t) {
+  if (!wod) return ''
+  return wod.custom ? String(wod.name || '') : t(`wod.items.${wod.key}.name`)
+}
+
 /** Menge einer Übung: "8×", "40 s", "40 m"; leer, wenn keine Menge angegeben ist (Leiter, Tabata). */
 export function wodAmountText(movement, t) {
   if (movement?.reps != null) return t('wod.amountReps', { n: movement.reps })
@@ -30,7 +36,7 @@ export function wodEquipmentText(wod, t) {
   return (wod.equipment || []).map((e) => t(`wod.equipment.${e}`)).join(' + ')
 }
 
-/** Kurzzeile für die Dashboard-Zeile: "AMRAP · 12 Min · Kein Gerät". */
+/** Kurzzeile für die Dashboard-Zeile: "AMRAP · 12 Min · Ohne Equipment". */
 export function wodMetaLine(wod, t) {
   return [t(`wod.formats.${wod.format}.name`), wodScopeText(wod, t), wodEquipmentText(wod, t)].filter(Boolean).join(' · ')
 }

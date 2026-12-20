@@ -28,6 +28,11 @@
         <AiQuotaCard />
       </SettingsSectionCard>
 
+      <!-- Abo: erst sichtbar, wenn Pro kaufbar ist (config/features.js). -->
+      <SettingsSectionCard v-if="PRO_PURCHASE_ENABLED" class="card" :title="$t('subscriptionSettings.title')">
+        <SubscriptionSettings />
+      </SettingsSectionCard>
+
       <SettingsSectionCard class="card" :title="$t('aiConsent.settingsTitle')">
         <p class="hint">{{ $t('aiConsent.settingsHint') }}</p>
         <ToggleSwitch :model-value="aiConsent.granted" @update:model-value="toggleAiConsent">
@@ -443,6 +448,8 @@ import { isOnline, db } from '@/utils/offlineStorage'
 import { exportAccountData } from '@/api/account'
 import { isAdminUid } from '@/config/admin'
 import SettingsSectionCard from '../components/SettingsSectionCard.vue'
+import SubscriptionSettings from '../components/SubscriptionSettings.vue'
+import { PRO_PURCHASE_ENABLED } from '@/config/features'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import TrainingReminderSettings from '../components/TrainingReminderSettings.vue'
 import { getTrainingReminderDiagnostics } from '@/utils/trainingReminder'

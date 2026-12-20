@@ -44,12 +44,3 @@ export async function fetchSubscriptionStatus(token) {
     throw handleAPIError(error, 'Subscription laden', { showToast: false })
   }
 }
-
-export async function upgradeSubscriptionRequest(token, payload) {
-  try {
-    const res = await api.post('/upgrade', payload, authConfig(token))
-    return res.data || {}
-  } catch (error) {
-    throw handleAPIError(error, 'Upgrade durchführen')
-  }
-}

@@ -122,7 +122,7 @@
             <button class="quick-mode-btn" type="button" @click="chooseStartPath('generate')">
               {{ $t('dashboard.startModeGenerate') }}
             </button>
-            <!-- Workout aus Text (Absprache Jimmy 15.12.): zunächst nur für freigeschaltete Konten wie der Plan-Import -->
+            <!-- Workout aus Text (Absprache Jimmy 15.12., Pro 18.12.): Admin und Pro wie der Plan-Import -->
             <button v-if="workoutFromTextAvailable" class="quick-mode-btn" type="button" data-testid="start-from-text" @click="openWorkoutFromText">
               {{ $t('dashboard.startModeFromText') }}
             </button>
@@ -328,6 +328,7 @@ import NameEditModal from '@/components/NameEditModal.vue'
 import WorkoutGoalPicker from '@/components/WorkoutGoalPicker.vue'
 import { getTrainingPlans, updateTrainingPlan, deleteTrainingPlan } from '@/utils/trainingPlanStorage'
 import { useToastStore } from '@/stores/toastStore'
+import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { getTodayPlanInfo, getPlanDayInfo, getDayMuscleGroups, buildDayStartFavorite, planDayTitle as planDayTitleOf } from '@/utils/planProgress'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
 import { useExerciseTranslation } from '@/utils/exerciseTranslation'
@@ -992,7 +993,9 @@ function startFavoriteWithNewGoal(favorite, goal, planRef = null) {
 const todayPlan = ref(null)
 const hasAnyPlan = ref(false)
 const planEntry = computed(() => planEntryTarget(hasAnyPlan.value))
-const workoutFromTextAvailable = computed(() => planImportAvailable({ uid: planUserId.value }))
+// Workout aus Text: Admin und Pro (Jimmy 18.12.); der Server prüft den Zugang zusätzlich.
+const subscriptionStore = useSubscriptionStore()
+const workoutFromTextAvailable = computed(() => planImportAvailable({ uid: planUserId.value, isPremium: subscriptionStore.isPremium }))
 function openWorkoutFromText() {
   if (wodTimerStore.noteBlockedWorkoutStart()) return
   const type = normalizeBuilderWorkoutType(pendingWorkoutType.value)

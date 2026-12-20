@@ -6,7 +6,8 @@ import { resolvePlan, storedPlanOf } from '../utils/entitlements.js';
 import { logger } from '../utils/logger.js';
 import { createUserRateLimiter } from '../utils/userRateLimit.js';
 import { validateWodLogInput, WOD_LOG_LIMITS } from '../utils/wodLog.js';
-import { WOD_IDS, isFreeWodId } from '../utils/wodCatalog.js';
+import WodCustom from '../models/WodCustom.js';
+import { WOD_IDS, isCustomWodId, isFreeWodId } from '../utils/wodCatalog.js';
 
 // "Your Workout of the Day": Ergebnisse speichern und laden (kein KI-Aufruf, kein Einfluss auf Workouts/Statistik).
 //
@@ -76,6 +77,11 @@ const defaultStore = {
   },
   async remove(userId, clientId) {
     return WodLog.findOneAndDelete({ userId, clientId });
+  },
+  // Ergebnisart eines eigenen Workouts des Kontos (null, wenn es nicht existiert)
+  async customResultType(userId, wodId) {
+    const doc = await WodCustom.findOne({ userId, wodId }).select('resultType').lean();
+    return doc?.resultType || null;
   }
 };
 
@@ -105,7 +111,7 @@ export function createWodLogsRouter(overrides = {}) {
     try {
       const { userId } = req.auth;
       const wodId = typeof req.query.wodId === 'string' ? req.query.wodId : '';
-      if (wodId && !WOD_IDS.includes(wodId)) return res.status(400).json({ error: 'invalid wodId' });
+      if (wodId && !WOD_IDS.includes(wodId) && !isCustomWodId(wodId)) return res.status(400).json({ error: 'invalid wodId' });
       if (wodId && !(await mayUse(userId, wodId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
       const logs = await store.list(userId, { wodId: wodId || undefined });
       res.json(logs.map(publicShape));
@@ -120,7 +126,9 @@ export function createWodLogsRouter(overrides = {}) {
     try {
       const { userId } = req.auth;
 
-      const checked = validateWodLogInput(req.body, { now });
+      const bodyWodId = typeof req.body?.wodId === 'string' ? req.body.wodId : '';
+      const customResultType = isCustomWodId(bodyWodId) ? await store.customResultType(userId, bodyWodId) : null;
+      const checked = validateWodLogInput(req.body, { now, customResultType });
       if (checked.error) return res.status(400).json({ error: checked.error });
       if (!(await mayUse(userId, checked.value.wodId))) return res.status(403).json({ error: 'Pro required', code: 'PRO_REQUIRED' });
 

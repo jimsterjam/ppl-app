@@ -1,8 +1,8 @@
-// Wer sieht den Plan-Import? (Absprache Jimmy 11.12.): zunächst nur das Admin-Konto. Der Server prüft den Zugang
-// zusätzlich (routes/planImport.js, ADMIN_UIDS); dies ist nur die Anzeige. Später kommen bezahlte Konten dazu - dann hier
-// `isPremium` auswerten (wie utils/wodAccess.js wodFullAccess).
+// Wer sieht den Plan-Import? Das Admin-Konto und Konten mit Pro (Jimmy 14.12.). Der Server prüft den Zugang zusätzlich
+// (routes/planImport.js: ADMIN_UIDS oder bezahlter Plan); dies ist nur die Anzeige. Ein Gast bekommt nie Zugang.
 import { isAdminUid } from '@/config/admin'
 
-export function planImportAvailable({ uid = '' } = {}) {
-  return isAdminUid(uid)
+export function planImportAvailable({ uid = '', isPremium = false } = {}) {
+  if (isAdminUid(uid)) return true
+  return isPremium === true && Boolean(uid) && uid !== 'guest'
 }
