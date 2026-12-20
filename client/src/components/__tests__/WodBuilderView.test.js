@@ -6,6 +6,13 @@ const api = vi.hoisted(() => ({ listWodCustom: vi.fn(), saveWodCustom: vi.fn(), 
 vi.mock('@/api/wodCustom', () => api)
 vi.mock('@/api/wodLogs', () => ({ listWodLogs: vi.fn().mockResolvedValue({ status: 'ok', data: [] }), saveWodLog: vi.fn(), deleteWodLog: vi.fn() }))
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token-1') }))
+// Übungsliste der App: Stub mit ein paar Katalog-IDs (die echte Liste hat Filter und Bilder, die hier nichts prüfen)
+vi.mock('@/components/ExerciseList.vue', () => ({
+  default: {
+    emits: ['toggle'],
+    template: '<div><button v-for="id in [\'1160\', \'0662\', \'0549\', \'0514\', \'0002\', \'3297\', \'0007\']" :key="id" type="button" :data-testid="`builder-pick-${id}`" @click="$emit(\'toggle\', { _id: `ex_${id}`, id })">{{ id }}</button><button type="button" data-testid="builder-pick-unbekannt" @click="$emit(\'toggle\', { _id: \'ex_zzz\', id: \'zzz\' })">x</button></div>'
+  }
+}))
 vi.mock('@/components/HeaderBar.vue', () => ({ default: { props: ['title'], template: '<header class="header-stub">{{ title }}</header>' } }))
 
 import WodBuilderView from '../../views/WodBuilderView.vue'
@@ -111,6 +118,39 @@ describe('Baukasten „Eigenes Workout“', () => {
     await tid(w, 'builder-pick-0662').trigger('click')
     await flushPromises()
     expect(rows()).toHaveLength(4)
+  })
+
+  it('Ganze Übungsliste: eine Katalog-Übung außerhalb der fertigen Workouts lässt sich hinzufügen (Wdh.), eine Zeit-Übung bekommt Sekunden, Kabelzug zählt als weiteres Equipment', async () => {
+    const { w } = await open()
+    const rows = () => w.findAll('[data-testid="builder-row"]')
+    await tid(w, 'builder-add').trigger('click'); await flushPromises()
+    await tid(w, 'builder-pick-0002').trigger('click'); await flushPromises() // 45° side bend
+    expect(rows()).toHaveLength(4)
+    expect(rows()[3].text()).toContain('45° Side Bend')
+    expect(rows()[3].find('[data-testid="builder-amount"]').text()).toBe('10×')
+    await tid(w, 'builder-add').trigger('click'); await flushPromises()
+    await tid(w, 'builder-pick-3297').trigger('click'); await flushPromises() // back lever (Zeit)
+    expect(rows()[4].find('[data-testid="builder-amount"]').text()).toMatch(/30/)
+    await tid(w, 'builder-add').trigger('click'); await flushPromises()
+    await tid(w, 'builder-pick-0007').trigger('click'); await flushPromises() // Kabelzug
+    await tid(w, 'builder-name').setValue('Alles')
+    await tid(w, 'builder-next').trigger('click'); await flushPromises()
+    expect(tid(w, 'builder-hint-equipment').text()).toContain('Weiteres Equipment')
+  })
+
+  it('Gegenfall: eine Übung, die es im Katalog nicht gibt, wird nicht hinzugefügt', async () => {
+    const { w } = await open()
+    await tid(w, 'builder-add').trigger('click'); await flushPromises()
+    await tid(w, 'builder-pick-unbekannt').trigger('click'); await flushPromises()
+    expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(3)
+  })
+
+  it('Neuer Entwurf: Hinweis, dass die Vorgabe nur ein Beispiel ist; beim Bearbeiten nicht', async () => {
+    const fresh = await open()
+    expect(tid(fresh.w, 'builder-example-note').text()).toContain('nur ein Beispiel')
+    setCustomWodDefinitions([{ wodId: 'cwod_abcdefghij12', name: 'Alt', format: 'forTime', resultType: 'time', timeCapMin: 12, rounds: 4, movements: [{ exerciseId: '0662', exercise: 'push-up', reps: 10 }] }])
+    const edit = await open({ path: '/wods/builder/cwod_abcdefghij12' })
+    expect(edit.w.find('[data-testid="builder-example-note"]').exists()).toBe(false)
   })
 
   it('Austauschen bei EMOM mit zwei Aufgaben in einer Minute ersetzt nur diese Aufgabe', async () => {

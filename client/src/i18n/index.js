@@ -2101,6 +2101,8 @@ export const messages = {
         pickerTitle: 'Übung wählen',
         pickerSwapTitle: 'Übung austauschen',
         swapAria: '{name} austauschen',
+        swap: 'Tauschen',
+        exampleNote: 'Das ist nur ein Beispiel. Tausche die Übungen über „Tauschen“ gegen jede Übung der Übungsliste, ändere die Mengen oder lösche sie, ganz wie du willst.',
         pickerNoEquipment: 'ohne Equipment',
         next: 'Weiter',
         back: 'Zurück',
@@ -2312,6 +2314,7 @@ export const messages = {
         barbell: 'Langhantel',
         pullUpBar: 'Klimmzugstange',
         rope: 'Springseil',
+        other: 'Weiteres Equipment',
       },
       items: {
         wod01: { name: 'Twelve-Minute Circuit', easier: 'Burpees ohne Liegestütz, Squats nur bis zur halben Tiefe.', harder: 'Jump Squats statt Squats oder 2 Wiederholungen mehr pro Runde.' },
@@ -4411,6 +4414,8 @@ export const messages = {
         pickerTitle: 'Choose an exercise',
         pickerSwapTitle: 'Swap exercise',
         swapAria: 'Swap {name}',
+        swap: 'Swap',
+        exampleNote: 'This is just an example. Use “Swap” to replace any exercise with one from the full exercise list, change the amounts or remove them, however you like.',
         pickerNoEquipment: 'no equipment',
         next: 'Next',
         back: 'Back',
@@ -4622,6 +4627,7 @@ export const messages = {
         barbell: 'Barbell',
         pullUpBar: 'Pull-up bar',
         rope: 'Jump rope',
+        other: 'Other equipment',
       },
       items: {
         wod01: { name: 'Twelve-Minute Circuit', easier: 'Burpees without the push-up, squats only to half depth.', harder: 'Jump squats instead of squats, or 2 more reps per round.' },

@@ -13,6 +13,19 @@ describe('validateWodCustomInput', () => {
     assert.deepEqual(value.movements, [{ exerciseId: '1160', exercise: 'burpee', reps: 8 }])
   })
 
+  test('Ganze Übungsliste: Katalog-Übungen außerhalb der fertigen Workouts sind erlaubt, Name und Einheit kommen vom Server', () => {
+    // 0002 = 45° side bend (Wiederholungen), 3297 = back lever (measureMode time → Sekunden)
+    const ok = validateWodCustomInput(amrap({ movements: [{ exerciseId: '0002', exercise: 'ERFUNDEN', reps: 10 }, { exerciseId: '3297', seconds: 20 }] }))
+    assert.equal(ok.error, undefined)
+    assert.deepEqual(ok.value.movements, [{ exerciseId: '0002', exercise: '45° side bend', reps: 10 }, { exerciseId: '3297', exercise: 'back lever', seconds: 20 }])
+  })
+
+  test('Gegenfall: Katalog-Übung mit falscher Einheit (Zeit-Übung mit Wdh., Wdh.-Übung mit Sekunden) oder eigene/erfundene ID wird abgelehnt', () => {
+    for (const bad of [[m('3297', { reps: 10 })], [m('0002', { seconds: 30 })], [m('ex_abc', { reps: 5 })], [m('__proto__', { reps: 5 })], [m('x'.repeat(50), { reps: 5 })]]) {
+      assert.equal(validateWodCustomInput(amrap({ movements: bad })).error, 'invalid movements')
+    }
+  })
+
   test('Name: Steuerzeichen raus, auf 40 Zeichen gekürzt statt abgelehnt; leer = abgelehnt', () => {
     const long = 'x'.repeat(60)
     assert.equal(validateWodCustomInput(amrap({ name: long })).value.name.length, 40)

@@ -58,6 +58,7 @@
         <!-- Übungen -->
         <div class="field">
           <span class="label">{{ t('wod.builder.exercisesLabel') }}</span>
+          <p v-if="!isEdit" class="example-note" data-testid="builder-example-note">{{ t('wod.builder.exampleNote') }}</p>
           <ul class="rows">
             <li v-for="(row, index) in rows" :key="`${row.slot}-${row.index}-${row.mv.exerciseId}`" class="row card" data-testid="builder-row">
               <div class="row-top">
@@ -68,7 +69,7 @@
                 <span class="row-tools">
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveUpAria', { name: label(row.mv) })" :disabled="index === 0" data-testid="builder-up" @click="move(index, -1)"><ArrowUp :size="16" aria-hidden="true" /></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveDownAria', { name: label(row.mv) })" :disabled="index === rows.length - 1" data-testid="builder-down" @click="move(index, 1)"><ArrowDown :size="16" aria-hidden="true" /></button>
-                  <button type="button" class="tool" :aria-label="t('wod.builder.swapAria', { name: label(row.mv) })" data-testid="builder-swap" @click="openSwap(index)"><ArrowLeftRight :size="16" aria-hidden="true" /></button>
+                  <button type="button" class="swap-btn" :aria-label="t('wod.builder.swapAria', { name: label(row.mv) })" data-testid="builder-swap" @click="openSwap(index)"><ArrowLeftRight :size="16" aria-hidden="true" /><span>{{ t('wod.builder.swap') }}</span></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.removeAria', { name: label(row.mv) })" data-testid="builder-remove" @click="removeRow(index)"><Trash2 :size="16" aria-hidden="true" /></button>
                 </span>
               </div>
@@ -107,16 +108,11 @@
       </template>
     </div>
 
-    <!-- Übungsauswahl: nur die Übungen der fertigen Workouts (Bild, Text und Warm-up sind dort schon da) -->
+    <!-- Übungsauswahl: die ganze Übungsliste der App (mit Suche und Filtern wie im Workout-Builder) -->
     <AppModal v-model="showPicker" :title="swapIndex === null ? t('wod.builder.pickerTitle') : t('wod.builder.pickerSwapTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
-      <ul class="picker" data-testid="builder-picker">
-        <li v-for="ex in WOD_BUILDER_EXERCISES" :key="ex.exerciseId">
-          <button type="button" class="picker-item" :data-testid="`builder-pick-${ex.exerciseId}`" @click="chooseExercise(ex.exerciseId)">
-            <span>{{ wodExerciseLabel(ex.exercise) }}</span>
-            <small class="muted">{{ ex.equipment === 'none' ? t('wod.builder.pickerNoEquipment') : t(`wod.equipment.${ex.equipment}`) }}</small>
-          </button>
-        </li>
-      </ul>
+      <div class="picker" data-testid="builder-picker">
+        <ExerciseList :show-title="false" :show-controls="true" :selectable="true" @toggle="onPickExercise" />
+      </div>
     </AppModal>
   </div>
 </template>
@@ -129,7 +125,10 @@ import { ArrowDown, ArrowUp, ArrowLeftRight, Trash2 } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { useWodAccess } from '@/composables/useWodAccess'
-import { WOD_AMOUNT_LIMITS, WOD_BUILDER_EXERCISES, builderExerciseById } from '@/data/wodBuilderExercises'
+import { WOD_AMOUNT_LIMITS, builderExerciseById } from '@/data/wodBuilderExercises'
+import '@/utils/wodBuilderCatalog'
+import ExerciseList from '@/components/ExerciseList.vue'
+import { normalizeCatalogId } from '@/utils/wodExerciseInfo'
 import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
@@ -219,6 +218,11 @@ function openAdd() {
 function openSwap(index) {
   swapIndex.value = index
   showPicker.value = true
+}
+function onPickExercise(exercise) {
+  const id = normalizeCatalogId(exercise?.id ?? exercise?.exerciseId ?? exercise?._id)
+  if (!builderExerciseById(id)) return
+  chooseExercise(id)
 }
 function chooseExercise(exerciseId) {
   if (swapIndex.value === null) addExercise(exerciseId)
@@ -337,6 +341,8 @@ async function save(startToday) {
 .row-name { display: grid; gap: 2px; font-weight: 700; overflow-wrap: anywhere; }
 .row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; }
 .tool { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); cursor: pointer; }
+.swap-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.example-note { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--accent); color: var(--fg); font-size: 0.85rem; line-height: 1.4; }
 .tool:disabled { opacity: 0.35; cursor: default; }
 .add-btn, .secondary-btn { min-height: 48px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; cursor: pointer; }
 .add-btn:disabled, .secondary-btn:disabled, .primary-btn:disabled { opacity: 0.45; cursor: default; }
@@ -347,6 +353,6 @@ async function save(startToday) {
 .hints { display: grid; gap: 8px; }
 .hint { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.4; border: 1px solid var(--card-border); }
 .hint--warn { border-color: var(--warning, #d9a21f); }
-.picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 55vh; overflow-y: auto; }
+.picker { max-height: 60vh; overflow-y: auto; }
 .picker-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
 </style>
