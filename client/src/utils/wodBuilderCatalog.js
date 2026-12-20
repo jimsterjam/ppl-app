@@ -4,6 +4,8 @@
 //   Einheit    = Sekunden bei measureMode 'time', sonst Wiederholungen
 //   Equipment  = Körpergewicht → 'none', Kettlebell/Kurzhantel/Langhantel/Seil wie bei den fertigen Workouts, alles
 //                andere (Kabel, Geräte, Bänder …) → 'other'
+// Hinweis: Client (Picker) und Server filtern den Katalog mit eigenen Schaltern (VITE_EXERCISE_CURATION_*, EXERCISE_CURATION_*);
+// stehen sie unterschiedlich, kann der Picker Übungen zeigen, die der Server ablehnt (400). Standard: beide gleich (Test).
 // Die 26 Übungen der fertigen Workouts behalten ihre festen Werte (data/wodBuilderExercises.js, haben Vorrang).
 import rawCatalog from '@/data/default-exercises.json'
 import { setBuilderCatalogResolver } from '@/data/wodBuilderExercises'

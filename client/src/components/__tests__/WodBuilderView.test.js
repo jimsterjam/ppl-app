@@ -153,6 +153,14 @@ describe('Baukasten „Eigenes Workout“', () => {
     expect(edit.w.find('[data-testid="builder-example-note"]').exists()).toBe(false)
   })
 
+  it('Der Beispiel-Hinweis verschwindet, sobald etwas an der Vorgabe geändert wird (Tauschen, Menge, Format)', async () => {
+    const { w } = await open()
+    expect(tid(w, 'builder-example-note').exists()).toBe(true)
+    await w.findAll('[data-testid="builder-swap"]')[0].trigger('click'); await flushPromises()
+    await tid(w, 'builder-pick-0662').trigger('click'); await flushPromises()
+    expect(w.find('[data-testid="builder-example-note"]').exists()).toBe(false)
+  })
+
   it('Austauschen bei EMOM mit zwei Aufgaben in einer Minute ersetzt nur diese Aufgabe', async () => {
     setCustomWodDefinitions([{ wodId: 'cwod_emomswap0001', name: 'E', format: 'emom', resultType: 'none', durationMin: 6, minutes: [[{ exerciseId: '1160', exercise: 'burpee', reps: 5 }, { exerciseId: '0514', exercise: 'kettlebell swing', reps: 8 }], [{ exerciseId: '0662', exercise: 'push-up', reps: 10 }]] }])
     const { w } = await open({ path: '/wods/builder/cwod_emomswap0001' })

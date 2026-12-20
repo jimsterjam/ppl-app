@@ -5,6 +5,14 @@ import { validateWodCustomInput, tabataDurationMin, WOD_CUSTOM_LIMITS } from '..
 const m = (exerciseId, amount) => ({ exerciseId, ...amount })
 const amrap = (over = {}) => ({ name: 'Mein Workout', format: 'amrap', durationMin: 10, movements: [m('1160', { reps: 8 }), m('9019', { seconds: 30 })], ...over })
 
+import catalog from '../../data/exercises.js'
+
+describe('Übungskatalog des Servers', () => {
+  test('ist geladen (sonst wären nur die 26 festen Übungen im Baukasten speicherbar)', () => {
+    assert.ok(Array.isArray(catalog) && catalog.length > 500)
+  })
+})
+
 describe('validateWodCustomInput', () => {
   test('AMRAP: gültiger Aufbau, Übungsname kommt vom Server, Ergebnisart Runden', () => {
     const { value, error } = validateWodCustomInput(amrap({ movements: [{ exerciseId: '1160', exercise: 'ERFUNDEN', reps: 8 }] }))

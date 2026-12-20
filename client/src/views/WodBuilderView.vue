@@ -58,7 +58,7 @@
         <!-- Übungen -->
         <div class="field">
           <span class="label">{{ t('wod.builder.exercisesLabel') }}</span>
-          <p v-if="!isEdit" class="example-note" data-testid="builder-example-note">{{ t('wod.builder.exampleNote') }}</p>
+          <p v-if="showExampleNote" class="example-note" data-testid="builder-example-note">{{ t('wod.builder.exampleNote') }}</p>
           <ul class="rows">
             <li v-for="(row, index) in rows" :key="`${row.slot}-${row.index}-${row.mv.exerciseId}`" class="row card" data-testid="builder-row">
               <div class="row-top">
@@ -111,7 +111,7 @@
     <!-- Übungsauswahl: die ganze Übungsliste der App (mit Suche und Filtern wie im Workout-Builder) -->
     <AppModal v-model="showPicker" :title="swapIndex === null ? t('wod.builder.pickerTitle') : t('wod.builder.pickerSwapTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
       <div class="picker" data-testid="builder-picker">
-        <ExerciseList :show-title="false" :show-controls="true" :selectable="true" @toggle="onPickExercise" />
+        <ExerciseList :show-title="false" :show-controls="true" :show-custom-filter="false" :selectable="true" @toggle="onPickExercise" />
       </div>
     </AppModal>
   </div>
@@ -171,6 +171,10 @@ if (isEdit) {
 } else {
   draft.value = emptyDraft('amrap')
 }
+// Hinweis „nur ein Beispiel“: solange die Vorgabe-Übungen und das Format unverändert sind
+const exampleKey = () => JSON.stringify([draft.value?.format, draft.value?.movements, draft.value?.minutes])
+const initialExampleKey = isEdit ? '' : exampleKey()
+const showExampleNote = computed(() => !isEdit && exampleKey() === initialExampleKey)
 
 const label = (mv) => wodExerciseLabel(mv.exercise)
 const unitOf = (mv) => builderExerciseById(mv.exerciseId)?.unit || ''
@@ -337,9 +341,9 @@ async function save(startToday) {
 .stepper-value { margin: 0; min-width: 72px; text-align: center; font-weight: 700; }
 .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { display: grid; gap: 8px; padding: 10px 12px; }
-.row-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.row-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
 .row-name { display: grid; gap: 2px; font-weight: 700; overflow-wrap: anywhere; }
-.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; flex-wrap: wrap; }
 .tool { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); cursor: pointer; }
 .swap-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
 .example-note { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--accent); color: var(--fg); font-size: 0.85rem; line-height: 1.4; }
@@ -354,5 +358,4 @@ async function save(startToday) {
 .hint { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.4; border: 1px solid var(--card-border); }
 .hint--warn { border-color: var(--warning, #d9a21f); }
 .picker { max-height: 60vh; overflow-y: auto; }
-.picker-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
 </style>
