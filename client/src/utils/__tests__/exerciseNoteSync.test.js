@@ -60,4 +60,10 @@ describe('carryNotesByIdentity', () => {
     const current = [{ exerciseId: 'e3', name: 'Row', note: 'Row neu' }, { exerciseId: 'e1', name: 'Squat', note: 'Squat neu' }]
     expect(carryNotesByIdentity(restored, current).map((ex) => ex.note)).toEqual(['Squat neu', 'Curl alt', 'Row neu'])
   })
+
+  it('dieselbe Übung doppelt: Notizen bleiben je Vorkommen getrennt', () => {
+    const restored = [{ exerciseId: 'b', name: 'Bench Press', note: '' }, { exerciseId: 'b', name: 'Bench Press', note: '' }]
+    const current = [{ exerciseId: 'b', name: 'Bench Press', note: 'warm-up' }, { exerciseId: 'b', name: 'Bench Press', note: 'heavy' }]
+    expect(carryNotesByIdentity(restored, current).map((ex) => ex.note)).toEqual(['warm-up', 'heavy'])
+  })
 })

@@ -1679,6 +1679,14 @@ router.patch("/:id/deload", firebaseAuthMiddleware, async (req, res) => {
     await Workout.updateOne({ _id: req.params.id, userId }, { $set: { deload: parsed.deload } });
 
     try {
+      // Auch das eigene gespeicherte KI-Feedback ist veraltet: es wurde mit der anderen Einstufung (normal/Deload) erzeugt.
+      await Workout.updateOne(
+        { _id: existing._id, userId },
+        {
+          $unset: { ai_feedback: '', ai_generated_at: '', ai_metadata: '', ai_analysis_snapshot: '' },
+          $set: { ai_feedback_status: 'none' }
+        }
+      );
       const laterCandidates = await Workout.find({
         userId,
         _id: { $ne: existing._id },

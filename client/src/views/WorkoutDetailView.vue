@@ -104,7 +104,7 @@
         </div>
 
         <!-- Deload-Workout (Absprache Jimmy 18.12.): bewusst leichte Einheit. Beim Einschalten rechnet die App Sätze und
-             Gewichte um (utils/deloadWorkout.js); der Schalter lässt sich bis zum ersten abgehakten Satz zurücknehmen. -->
+             Gewichte um (utils/deloadWorkout.js); der Schalter bleibt jederzeit nutzbar (nach dem ersten abgehakten Satz und bei gespeicherten Workouts nur als Markierung, ohne Umrechnung). -->
         <div v-if="showDeloadSwitch" class="deload-card" :class="{ 'deload-card--on': isDeload }" data-testid="deload-card">
           <label class="deload-row">
             <span class="deload-title">{{ t('deload.title') }}</span>
@@ -2211,6 +2211,7 @@ const favoriteAdjustGoal = computed({
   set: (value) => {
     const goal = sanitizeWorkoutGoal(value)
     if (!workout.value || !goal || !isFavoriteAdjustMode.value) return
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, goal }
   }
 })
@@ -2449,6 +2450,7 @@ const warmupSpecific = computed(() => {
 function onWarmupUpdate(next) {
   const clean = sanitizeWarmup(next)
   if (!clean || !workout.value) return
+  flushNotesIntoExercises()
   workout.value = { ...workout.value, warmup: clean }
   try { triggerAutoSave() } catch {}
 }
@@ -2457,6 +2459,7 @@ function onWarmupUpdate(next) {
 // (= übersprungen) lässt sich so von Workouts ohne Karte (null, ältere Daten) unterscheiden.
 watch([setTrackingActive, () => workout.value?._id, () => !!workout.value], () => {
   if (!setTrackingActive.value || !workout.value || workout.value.warmup) return
+  flushNotesIntoExercises()
   workout.value = { ...workout.value, warmup: emptyWarmup() }
   try { triggerAutoSave() } catch {}
 }, { immediate: true })
@@ -4446,6 +4449,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
     // workout.value.completed wurde vor dem ersten await auf true gesetzt.
     // Bei Fehler zurücksetzen, damit persistInProgressDraft() den Draft noch retten kann.
     if (workout.value) {
+      flushNotesIntoExercises()
       workout.value = { ...workout.value, completed: false, _isDraft: true, isDraft: true }
     }
     suppressDraftPersistence.value = false
@@ -4807,6 +4811,7 @@ watch(() => String(route.params.id || ''), (newId, oldId) => {
     !newId.startsWith('offline_') &&
     wasTempId
   ) {
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, _id: newId }
 
     // Sofort-Migration des Active-Drafts, um die Race Condition oben zu schließen.

@@ -40,12 +40,16 @@ function identityOf(exercise) {
  * Kennung bzw. Name, nie über die Position. Übungen ohne Gegenstück behalten ihre Notiz.
  */
 export function carryNotesByIdentity(target, source) {
+  // Je Kennung eine Liste in Reihenfolge: kommt dieselbe Übung mehrfach vor, passt die n-te zur n-ten.
   const bySource = new Map()
   for (const exercise of Array.isArray(source) ? source : []) {
-    if (exercise && typeof exercise.note === 'string') bySource.set(identityOf(exercise), exercise.note)
+    if (!exercise || typeof exercise.note !== 'string') continue
+    const key = identityOf(exercise)
+    if (!bySource.has(key)) bySource.set(key, [])
+    bySource.get(key).push(exercise.note)
   }
   return (Array.isArray(target) ? target : []).map((exercise) => {
-    const key = identityOf(exercise)
-    return exercise && bySource.has(key) ? { ...exercise, note: bySource.get(key) } : exercise
+    const list = exercise ? bySource.get(identityOf(exercise)) : null
+    return list && list.length > 0 ? { ...exercise, note: list.shift() } : exercise
   })
 }
