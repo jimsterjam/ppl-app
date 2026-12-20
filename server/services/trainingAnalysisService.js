@@ -678,6 +678,8 @@ export function buildVolumeHistory(exerciseName, currentWorkout, allWorkouts, ma
     .filter(w => w._id.toString() !== currentWorkout._id.toString())
     .filter(isFinishedWorkout)
     .filter(isStrictlyBeforeCurrent)
+    // Deload-Einheiten (bewusst leichter) sind keine Datenpunkte des Volumenverlaufs.
+    .filter(w => w.deload !== true)
     .filter(w => (w.exercises || []).some(e => (e.name || '').toLowerCase() === exerciseName.toLowerCase()))
     .slice(0, Math.max(0, maxPoints - 1));
 

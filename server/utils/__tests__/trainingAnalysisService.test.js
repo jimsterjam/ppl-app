@@ -632,6 +632,14 @@ describe('Vergleich nur mit abgeschlossenen Workouts (A7)', () => {
     assert.deepEqual(history, [300, 325])
   })
 
+  test('buildVolumeHistory: Deload-Einheiten zählen nicht als Datenpunkt, die Gegenprobe (deload:false) schon', () => {
+    const base = all.find((w) => w !== current && w.completed !== false && !w.isDraft)
+    assert.ok(base, 'Testdaten enthalten eine frühere Einheit')
+    const asDeload = all.map((w) => (w === base ? { ...w, deload: true } : w))
+    const asNormal = all.map((w) => (w === base ? { ...w, deload: false } : w))
+    assert.ok(buildVolumeHistory('Weighted Pull-Up', current, asNormal).length > buildVolumeHistory('Weighted Pull-Up', current, asDeload).length)
+  })
+
   test('Körpergewicht-Vergleich: Entwurf mit Körpergewicht wird übersprungen', () => {
     const withBw = (w, kg) => ({ ...w, athleteBodyweightKg: kg })
     const cur = withBw(current, 80)
