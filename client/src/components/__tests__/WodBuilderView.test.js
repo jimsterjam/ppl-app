@@ -93,6 +93,40 @@ describe('Baukasten „Eigenes Workout“', () => {
     expect(tid(w, 'builder-add').attributes('disabled')).toBeDefined()
   })
 
+  it('Austauschen: die gewählte Zeile bekommt die neue Übung an derselben Stelle, Anzahl bleibt; „Hinzufügen“ danach hängt wieder an', async () => {
+    const { w } = await open()
+    const rows = () => w.findAll('[data-testid="builder-row"]')
+    const before = rows().map((r) => r.text())
+    await w.findAll('[data-testid="builder-swap"]')[1].trigger('click')
+    await flushPromises()
+    await tid(w, 'builder-pick-0662').trigger('click') // Push-up
+    await flushPromises()
+    expect(rows()).toHaveLength(3)
+    expect(rows()[1].text()).toContain('Push-up')
+    expect(rows()[1].text()).not.toBe(before[1])
+    expect(rows()[0].text()).toBe(before[0])
+    expect(rows()[2].text()).toBe(before[2])
+    await tid(w, 'builder-add').trigger('click')
+    await flushPromises()
+    await tid(w, 'builder-pick-0662').trigger('click')
+    await flushPromises()
+    expect(rows()).toHaveLength(4)
+  })
+
+  it('Austauschen bei EMOM mit zwei Aufgaben in einer Minute ersetzt nur diese Aufgabe', async () => {
+    setCustomWodDefinitions([{ wodId: 'cwod_emomswap0001', name: 'E', format: 'emom', resultType: 'none', durationMin: 6, minutes: [[{ exerciseId: '1160', exercise: 'burpee', reps: 5 }, { exerciseId: '0514', exercise: 'kettlebell swing', reps: 8 }], [{ exerciseId: '0662', exercise: 'push-up', reps: 10 }]] }])
+    const { w } = await open({ path: '/wods/builder/cwod_emomswap0001' })
+    await w.findAll('[data-testid="builder-swap"]')[1].trigger('click')
+    await flushPromises()
+    await tid(w, 'builder-pick-0662').trigger('click')
+    await flushPromises()
+    const rows = w.findAll('[data-testid="builder-row"]')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].text()).toContain('Burpee')
+    expect(rows[1].text()).toContain('Push-up')
+    expect(rows[1].text()).not.toMatch(/Kettlebell/i)
+  })
+
   it('Formatwechsel nimmt die Übungen mit: EMOM = eine Aufgabe je Minute, Tabata = ohne Menge', async () => {
     const { w } = await open()
     await tid(w, 'builder-format-emom').trigger('click')

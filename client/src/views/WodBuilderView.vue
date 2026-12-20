@@ -68,6 +68,7 @@
                 <span class="row-tools">
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveUpAria', { name: label(row.mv) })" :disabled="index === 0" data-testid="builder-up" @click="move(index, -1)"><ArrowUp :size="16" aria-hidden="true" /></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveDownAria', { name: label(row.mv) })" :disabled="index === rows.length - 1" data-testid="builder-down" @click="move(index, 1)"><ArrowDown :size="16" aria-hidden="true" /></button>
+                  <button type="button" class="tool" :aria-label="t('wod.builder.swapAria', { name: label(row.mv) })" data-testid="builder-swap" @click="openSwap(index)"><ArrowLeftRight :size="16" aria-hidden="true" /></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.removeAria', { name: label(row.mv) })" data-testid="builder-remove" @click="removeRow(index)"><Trash2 :size="16" aria-hidden="true" /></button>
                 </span>
               </div>
@@ -79,7 +80,7 @@
             </li>
           </ul>
           <p v-if="draft.format === 'emom'" class="muted">{{ t('wod.builder.emomRepeat') }}</p>
-          <button type="button" class="add-btn" :disabled="!canAdd" data-testid="builder-add" @click="showPicker = true">＋ {{ draft.format === 'emom' ? t('wod.builder.addMinute') : t('wod.builder.addExercise') }}</button>
+          <button type="button" class="add-btn" :disabled="!canAdd" data-testid="builder-add" @click="openAdd">＋ {{ draft.format === 'emom' ? t('wod.builder.addMinute') : t('wod.builder.addExercise') }}</button>
         </div>
 
         <p v-for="problem in problems" :key="problem" class="problem" role="alert" data-testid="builder-problem">{{ t(`wod.builder.problems.${problem}`) }}</p>
@@ -107,10 +108,10 @@
     </div>
 
     <!-- Übungsauswahl: nur die Übungen der fertigen Workouts (Bild, Text und Warm-up sind dort schon da) -->
-    <AppModal v-model="showPicker" :title="t('wod.builder.pickerTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
+    <AppModal v-model="showPicker" :title="swapIndex === null ? t('wod.builder.pickerTitle') : t('wod.builder.pickerSwapTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
       <ul class="picker" data-testid="builder-picker">
         <li v-for="ex in WOD_BUILDER_EXERCISES" :key="ex.exerciseId">
-          <button type="button" class="picker-item" :data-testid="`builder-pick-${ex.exerciseId}`" @click="addExercise(ex.exerciseId)">
+          <button type="button" class="picker-item" :data-testid="`builder-pick-${ex.exerciseId}`" @click="chooseExercise(ex.exerciseId)">
             <span>{{ wodExerciseLabel(ex.exercise) }}</span>
             <small class="muted">{{ ex.equipment === 'none' ? t('wod.builder.pickerNoEquipment') : t(`wod.equipment.${ex.equipment}`) }}</small>
           </button>
@@ -124,7 +125,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ArrowLeftRight, Trash2 } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { useWodAccess } from '@/composables/useWodAccess'
@@ -153,6 +154,9 @@ const isEdit = isCustomWodId(editId)
 const draft = ref(null)
 const step = ref(1)
 const showPicker = ref(false)
+// Zeile, deren Übung gerade getauscht wird (null = neue Übung hinzufügen)
+const swapIndex = ref(null)
+watch(showPicker, (open) => { if (!open) swapIndex.value = null })
 const saving = ref(false)
 const saveError = ref('')
 
@@ -208,6 +212,28 @@ function withAmountOf(mv) {
   return unit && Number.isInteger(mv[unit]) ? { ...mv } : newMovement(mv.exerciseId)
 }
 
+function openAdd() {
+  swapIndex.value = null
+  showPicker.value = true
+}
+function openSwap(index) {
+  swapIndex.value = index
+  showPicker.value = true
+}
+function chooseExercise(exerciseId) {
+  if (swapIndex.value === null) addExercise(exerciseId)
+  else swapExercise(swapIndex.value, exerciseId)
+}
+// Übung einer Zeile austauschen: Platz und Minute bleiben, die Menge beginnt mit der Startmenge der neuen Übung
+function swapExercise(index, exerciseId) {
+  const row = rows.value[index]
+  const mv = newMovement(exerciseId, { withAmount: withAmount.value })
+  if (!row || !mv) return
+  const d = draft.value
+  if (d.format === 'emom') d.minutes[row.slot][row.index] = mv
+  else d.movements[index] = mv
+  showPicker.value = false
+}
 function addExercise(exerciseId) {
   const mv = newMovement(exerciseId, { withAmount: withAmount.value })
   if (!mv || !canAdd.value) return
