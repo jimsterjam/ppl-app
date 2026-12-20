@@ -82,6 +82,8 @@ export function normalizeWorkoutForSave({ workout, exerciseNotes, sessionStopwat
     // Ziel des Workouts (beim Erstellen abgefragt, siehe utils/workoutGoal.js) - null bei alten
     // Workouts ohne Ziel.
     goal: sanitizeWorkoutGoal(w.goal),
+    // Deload-Workout (vom Nutzer im Workout eingeschaltet, siehe utils/deloadWorkout.js) - nur ein echtes true zählt.
+    deload: w.deload === true,
     // Trainingsplan, aus dem das Workout gestartet wurde (nur beide zusammen) - null bei Workouts ohne Plan.
     planId: sanitizePlanRef(w.planId) && sanitizePlanRef(w.planDayId) ? sanitizePlanRef(w.planId) : null,
     planDayId: sanitizePlanRef(w.planId) && sanitizePlanRef(w.planDayId) ? sanitizePlanRef(w.planDayId) : null,

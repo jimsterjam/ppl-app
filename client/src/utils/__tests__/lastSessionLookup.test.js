@@ -113,3 +113,15 @@ describe('Antwort des Nutzers an der Übung der letzten Session', () => {
     expect(otherAccountsWorkout.athlete_answers).toHaveLength(1)
   })
 })
+
+describe('prepareHistoryCandidates: Deload', () => {
+  it('Deload-Einheiten sind keine Vergleichsbasis, normale bleiben', () => {
+    const history = [
+      { _id: 'normal', date: '2026-12-01', completed: true, exercises: [] },
+      { _id: 'deload', date: '2026-12-08', completed: true, deload: true, exercises: [] },
+      { _id: 'flagFalse', date: '2026-12-09', completed: true, deload: false, exercises: [] },
+      { _id: 'noFlag', date: '2026-12-10', completed: true, exercises: [] }
+    ]
+    expect(prepareHistoryCandidates(history, 'x').map((w) => w._id)).toEqual(['noFlag', 'flagFalse', 'normal'])
+  })
+})

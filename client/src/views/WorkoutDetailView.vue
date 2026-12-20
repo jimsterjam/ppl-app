@@ -103,6 +103,31 @@
           <small v-if="showBodyweightHint" class="bodyweight-hint">{{ t('workoutDetail.bodyweightHint') }}</small>
         </div>
 
+        <!-- Deload-Workout (Absprache Jimmy 18.12.): bewusst leichte Einheit. Beim Einschalten rechnet die App Sätze und
+             Gewichte um (utils/deloadWorkout.js); der Schalter lässt sich bis zum ersten abgehakten Satz zurücknehmen. -->
+        <div v-if="showDeloadSwitch" class="deload-card" :class="{ 'deload-card--on': isDeload }" data-testid="deload-card">
+          <label class="deload-row">
+            <span class="deload-title">{{ t('deload.title') }}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              class="deload-switch"
+              :checked="isDeload"
+              :disabled="deloadLocked"
+              :aria-label="t('deload.switchAria')"
+              @change="onDeloadToggle($event.target.checked)"
+            />
+          </label>
+          <p class="deload-hint">{{ isDeload ? t('deload.hintOn') : t('deload.hintOff') }}</p>
+          <OneTimeHint
+            v-if="!isDeload"
+            hint-id="deload-switch"
+            :title="t('onboarding.hintDeloadTitle')"
+            :text="t('onboarding.hintDeloadText')"
+          />
+          <p v-if="deloadLocked" class="deload-hint deload-hint--locked">{{ t('deload.locked') }}</p>
+        </div>
+
           <!-- Warm-up (Absprache Jimmy 11.10.): fest oben im laufenden Workout, nicht einklappbar. -->
           <WarmupCard
             v-if="setTrackingActive && workout && !isReordering"
@@ -290,7 +315,7 @@
               <!-- Hinweis vor dem Eintragen (UI-Überarbeitung): Steigern / Knapp dran / Halten /
                    Explosiv / Ziel als farbiger Kasten oben statt einer Zeile unter den Sätzen. -->
               <div
-                v-if="showProgressionHints && (repTargetsByIndex[i] || goalByIndex[i] === 'explosive' || goalByIndex[i] === 'technique')"
+                v-if="showProgressionHints && !isDeload && (repTargetsByIndex[i] || goalByIndex[i] === 'explosive' || goalByIndex[i] === 'technique')"
                 class="progression-callout"
                 :class="`progression-callout--${progressionStateFor(i)}`"
               >
@@ -1089,7 +1114,8 @@ import { getCurrentInstance } from 'vue'
 import NumberPicker from '@/components/NumberPicker.vue'
 import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
-import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets } from '@/utils/weightSuggestion'
+import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor } from '@/utils/weightSuggestion'
+import { buildDeloadExercises, deloadWeight, isAddedLoadExercise } from '@/utils/deloadWorkout'
 import { prepareHistoryCandidates, findRecentSessionExercises, COMPATIBLE_LOOKBACK_SESSIONS } from '@/utils/lastSessionLookup'
 import { sanitizeWorkoutGoal } from '@/utils/workoutGoal'
 import { findPendingWarmup } from '@/utils/focusWarmup'
@@ -1255,7 +1281,10 @@ const isFavoriteAdjustMode = computed(() => String(route.query?.favoriteAdjust |
 // Favoriten-Template bearbeitet wird). In diesem Fall bietet der Abschluss-Dialog zwei
 // Optionen an: nur speichern, oder zusätzlich den verknüpften Favoriten mit den Werten
 // dieser Session aktualisieren (siehe performSaveWorkout(updateFavorite)).
-const showFavoriteUpdateOption = computed(() => isFavoriteSourceRoute() && !isFavoriteAdjustMode.value)
+// Ein Deload darf einen normalen Favoriten nicht überschreiben: "Favorit aktualisieren" nur, wenn der Favorit selbst ein Deload ist.
+const showFavoriteUpdateOption = computed(() =>
+  isFavoriteSourceRoute() && !isFavoriteAdjustMode.value && (workout.value?.deload !== true || sourceFavoriteIsDeload())
+)
 // Client-seitiger Näherungswert für das nachträgliche Bearbeitungsfenster abgeschlossener
 // Workouts (siehe loadWorkout()). Rein für UX/Vorabschätzung - maßgeblich ist immer der
 // Server (WORKOUT_EDIT_WINDOW_HOURS Env-Var in server/routes/workouts.js), der bei
@@ -1527,9 +1556,28 @@ function applyFavoritePrefillFromHistory(targetExercise = {}, historyExercise = 
   }
 }
 
+// Ist der Favorit, aus dem dieses Workout gestartet wurde, ein Deload-Favorit? (Nur dann darf ein Deload ihn aktualisieren.)
+function sourceFavoriteIsDeload() {
+  const id = String(route.query?.favoriteId || '').trim()
+  if (!id) return false
+  try {
+    const type = normalizeWorkoutType(workout.value?.type || route.query.type || 'push')
+    const favorite = (getFavoritesByType(getFavoriteUserId(), type) || []).find((entry) => String(entry?.id || '') === id)
+    return favorite?.workout?.deload === true
+  } catch {
+    return false
+  }
+}
+
 async function maybePrefillFromLastFavoritePerformance() {
   if (!workout.value || favoritePrefillApplied.value) return
   if (!isFavoriteSourceRoute()) return
+  // Deload-Favorit: Sätze und Gewichte sind im Favoriten schon umgerechnet. Das Vorausfüllen aus der letzten (normalen)
+  // Einheit würde die vollen Werte zurückholen, also gilt der gespeicherte Stand.
+  if (workout.value.deload === true) {
+    favoritePrefillApplied.value = true
+    return
+  }
   // Beim Anpassen eines Favoriten (nur Template bearbeiten, kein echtes Workout starten)
   // darf kein History-Prefill laufen: der User will den gespeicherten Favorit-Stand sehen,
   // nicht die letzte gelebte Performance. Da favoriteAdjust-Saves kein Workout in die
@@ -1599,6 +1647,8 @@ async function maybePrefillFromLastFavoritePerformance() {
     .filter((w) => w && String(w?._id || '').trim() !== currentWorkoutId)
     .filter((w) => w?._isDraft !== true && w?.isDraft !== true)
     .filter((w) => w?.completed === true || w?.completed === undefined)
+    // Deload-Einheiten sind keine Basis für das Vorausfüllen (es zählt die letzte normale Einheit).
+    .filter((w) => w?.deload !== true)
     .sort((a, b) => new Date(b?.updatedAt || b?.date || b?.createdAt || 0) - new Date(a?.updatedAt || a?.date || a?.createdAt || 0))
 
   if (!candidates.length || !Array.isArray(workout.value?.exercises)) return
@@ -2022,7 +2072,8 @@ function computeSaveReview() {
     lastSessions: lastSessionByIndex.value,
     repTargets: repTargetsByIndex.value,
     // Technik-Übungen: keine Gewichts-/Wiederholungsprüfung (der Nutzer entscheidet selbst)
-    noLoad: progressionInfoByIndex.value.map((info, index) => isNoLoadExercise(info) || goalByIndex.value[index] === 'technique')
+    // Deload: bewusst viel leichter als zuletzt, also keine Gewichts-Auffälligkeiten melden.
+    noLoad: progressionInfoByIndex.value.map((info, index) => isDeload.value || isNoLoadExercise(info) || goalByIndex.value[index] === 'technique')
   })
 }
 
@@ -2142,6 +2193,48 @@ const favoriteAdjustGoal = computed({
 const showProgressionHints = computed(() =>
   !!workout.value && workout.value.completed !== true && !isFavoriteAdjustMode.value
 )
+
+// --- Deload-Workout (utils/deloadWorkout.js) ---------------------------------------------------
+const isDeload = computed(() => workout.value?.deload === true)
+// Originalstand vor dem Umrechnen, damit "Ausschalten" ihn zurückgibt (nur für diese Ansicht, nicht gespeichert).
+const deloadSnapshot = ref(null)
+// Sichtbar nur im laufenden Workout (nicht beim Bearbeiten eines abgeschlossenen und nicht beim Anpassen eines Favoriten).
+const showDeloadSwitch = computed(() =>
+  !!workout.value && workout.value.completed !== true && !isFavoriteAdjustMode.value && !isReordering.value
+)
+// Nach dem ersten abgehakten Arbeitssatz ist der Wechsel gesperrt (sonst würden erledigte Sätze umgerechnet).
+const deloadLocked = computed(() =>
+  (workout.value?.exercises || []).some((ex) => (ex?.setDetails || []).some((row) => row && !row.isWarmup && row.done === true))
+)
+
+function onDeloadToggle(on) {
+  if (!workout.value || deloadLocked.value) return
+  if (on === isDeload.value) return
+  if (on) {
+    const original = JSON.parse(JSON.stringify(workout.value.exercises || []))
+    const infoFor = (ex) => progressionInfo({
+      name: ex?.name, exerciseId: ex?.exerciseId, _id: ex?._id, category: ex?.category,
+      equipment: ex?.equipment, equipment_en: ex?.equipment_en, aiMetadata: ex?.aiMetadata, measureMode: ex?.measureMode
+    })
+    const result = buildDeloadExercises(original, infoFor)
+    deloadSnapshot.value = original
+    workout.value = { ...workout.value, deload: true, exercises: result.exercises }
+    toast.show(
+      result.removed.length
+        ? t('deload.toastOnRemoved', { names: result.removed.join(', ') })
+        : t('deload.toastOn'),
+      { type: 'success', duration: 3500 }
+    )
+  } else {
+    const snapshot = deloadSnapshot.value
+    workout.value = snapshot
+      ? { ...workout.value, deload: false, exercises: snapshot }
+      : { ...workout.value, deload: false }
+    toast.show(t(snapshot ? 'deload.toastOff' : 'deload.toastOffKept'), { type: 'success', duration: 3000 })
+    deloadSnapshot.value = null
+  }
+  try { triggerAutoSave() } catch {}
+}
 
 // --- Sätze abhaken ------------------------------------------------------------------------
 // Nur im laufenden Workout (gleiche Bedingung wie die Progressions-Hinweise). Beim Bearbeiten
@@ -2328,7 +2421,10 @@ function prefillEmptyExercisesFromHistory() {
     rows.forEach((row, k) => {
       const source = split.main[Math.min(k, split.main.length - 1)]
       row.reps = source.reps
-      row.weight = source.weight
+      // Deload: das Gewicht der letzten normalen Einheit, umgerechnet (utils/deloadWorkout.js).
+      row.weight = isDeload.value && Number(source.weight) > 0
+        ? deloadWeight(source.weight, { addedLoad: isAddedLoadExercise(info), smallStep: incrementFor(info) === 2 ? 2 : 0 })
+        : source.weight
     })
   })
 }
@@ -4334,6 +4430,7 @@ function buildFavoriteSourceWorkout() {
     name: source.name,
     type: source.type,
     goal: source.goal,
+    deload: source.deload === true,
     notes: buildWorkoutNotesSummary(source.exercises || []),
     exercises: (source.exercises || []).map((exercise, idx) => ({
       _id: exercise._id || exercise.exerciseId || null,
@@ -5065,6 +5162,42 @@ onBeforeUnmount(() => {
   border-radius: 12px;
   border: 1px solid var(--line-soft);
   background: var(--bg-elevated, transparent);
+}
+.deload-card {
+  margin: 0 6px 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  background: var(--bg-elevated, transparent);
+}
+.deload-card--on {
+  border-color: var(--accent);
+}
+.deload-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+.deload-title {
+  font-weight: 700;
+  color: var(--fg-strong);
+}
+.deload-switch {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.deload-hint {
+  margin: 6px 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.deload-hint--locked {
+  color: var(--fg);
 }
 .bodyweight-row {
   display: flex;

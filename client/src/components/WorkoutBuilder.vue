@@ -464,6 +464,8 @@ async function createWorkout() {
 			completed: false,
 			// Ziel des Workouts (im Dashboard abgefragt, siehe utils/workoutGoal.js) - danach fest.
 			goal: readWorkoutBuilderRouteState(route.query).goal,
+			// Deload-Favorit gestartet: Markierung mitgeben (nur true, sonst fehlt das Feld).
+			...(readWorkoutBuilderRouteState(route.query).deload ? { deload: true } : {}),
 			// Aus einem Trainingsplan gestartet: Plan und Tag mitspeichern (nur beide zusammen).
 			...planRefFromRoute(),
 			origin: originForNewWorkout()

@@ -586,6 +586,8 @@ function buildFavoriteDetailDraft(favorite) {
     type,
     // Favorit anpassen: Ziel des Favoriten beibehalten (sonst ginge es beim Speichern verloren).
     goal: sanitizeWorkoutGoal(fav.goal),
+    // Deload-Favorit anpassen: Markierung beibehalten (sonst ginge sie beim Speichern verloren).
+    deload: fav.deload === true,
     date: new Date().toISOString(),
     completed: false,
     _isDraft: true,
@@ -894,6 +896,7 @@ function closeAllFavoritesPanel() {
 }
 
 function openFavoriteInBuilder(favorite, { autoStart = false, goal = null, planRef = null } = {}) {
+  const deload = autoStart && favorite?.workout?.deload === true
   const fav = favorite?.workout || {}
   const type = normalizeBuilderWorkoutType(favorite?.type || pendingWorkoutType.value)
   const exercises = Array.isArray(fav.exercises) ? fav.exercises : []
@@ -914,6 +917,7 @@ function openFavoriteInBuilder(favorite, { autoStart = false, goal = null, planR
     favoriteStart: autoStart,
     favoriteAdjust: !autoStart,
     goal,
+    deload,
     planId: planRef?.planId,
     planDayId: planRef?.planDayId
   }))
@@ -958,7 +962,7 @@ function favoriteGoalLabel(favorite) {
 }
 
 function favoriteMetaLine(favorite) {
-  return [favoriteGoalLabel(favorite), formatFavoriteDate(favorite?.updatedAt || favorite?.createdAt)]
+  return [favoriteGoalLabel(favorite), favorite?.workout?.deload === true ? $t('deload.badge') : '', formatFavoriteDate(favorite?.updatedAt || favorite?.createdAt)]
     .filter(Boolean)
     .join(' · ')
 }

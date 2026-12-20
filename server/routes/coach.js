@@ -69,7 +69,8 @@ const defaultDeps = {
   },
   async loadWorkouts(userId, now) {
     const since = new Date(now.getTime() - WINDOW_DAYS * MS_PER_DAY);
-    return Workout.find({ userId, completed: true, date: { $gte: since, $lte: now } })
+    // Deload-Einheiten (bewusst leichter) zählen nicht als Rückschritt oder Stillstand.
+    return Workout.find({ userId, completed: true, deload: { $ne: true }, date: { $gte: since, $lte: now } })
       .select(WORKOUT_FIELDS)
       .sort({ date: -1 })
       .limit(MAX_WORKOUTS)

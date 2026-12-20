@@ -23,6 +23,8 @@ export function planQuestions({
   fallbackGoal = '', offerTurnOff = false, introSeen = false
 } = {}) {
   if (!enabled || !consentGranted || quotaExhausted || edited || !workout) return null
+  // Deload-Workout: Die Absicht steht fest (bewusst leichter) - keine Fragen "War das Absicht?" dazu.
+  if (workout.deload === true) return null
   const topics = detectQuestionTopics(buildQuestionInput({ workout, history, catalog, currentIds, fallbackGoal }))
   if (!topics.length) return null
   return { topics, phase: offerTurnOff ? 'offer' : introSeen ? 'ask' : 'intro' }
