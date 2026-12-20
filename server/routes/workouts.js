@@ -58,6 +58,7 @@ import { answerNoteQuestions } from '../services/noteQuestionService.js';
 import { selectExercisesForTotalTime, resolveTimeSelectionOptions, BUFFER_SECONDS } from '../utils/workoutTimeModel.js';
 import { applyGeneratorRule } from '../utils/repTargets.js';
 import { applyGoalChangeLine } from '../utils/goalChange.js';
+import { parseDeloadFlag } from '../utils/deloadMark.js';
 import { buildNextSessionFocus, buildProgressionStates, applyNextSessionFocus } from '../utils/nextSessionFocus.js';
 import { FIRST_LOOK_COMPARISON_MIN, applyFirstLookOutlook } from '../utils/firstLookOutlook.js';
 import { applyRestLine } from '../utils/restLine.js';
@@ -1647,6 +1648,67 @@ router.put("/:id", firebaseAuthMiddleware, async (req, res) => {
     res.json(workout);
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Deload-Markierung eines GESPEICHERTEN Workouts nachträglich setzen oder entfernen (Absprache Jimmy 20.12.).
+// Bewusst außerhalb des Bearbeitungsfensters erlaubt: es ändert nur diese Markierung, keine Sätze oder Gewichte. Spätere
+// Workouts, deren zwischengespeichertes KI-Feedback dieses Workout als Vergleich nutzte, werden wie beim Löschen
+// zurückgesetzt (die nächste Anzeige rechnet neu); das eigene Feedback dieses Workouts bleibt stehen.
+router.patch("/:id/deload", firebaseAuthMiddleware, async (req, res) => {
+  try {
+    const { userId } = req.auth;
+    if (!(await import('mongoose')).default.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Ungültige Workout-ID' });
+    }
+    const parsed = parseDeloadFlag(req.body);
+    if (!parsed.ok) {
+      return res.status(400).json({ error: 'deload muss true oder false sein', code: 'INVALID_DELOAD' });
+    }
+    const existing = await Workout.findOne({ _id: req.params.id, userId })
+      .select('completed deload date createdAt exercises').lean();
+    if (!existing) {
+      return res.status(404).json({ error: "Workout nicht gefunden" });
+    }
+    if (existing.completed !== true) {
+      return res.status(409).json({ error: 'Nur gespeicherte Workouts lassen sich nachträglich markieren', code: 'WORKOUT_NOT_COMPLETED' });
+    }
+    if ((existing.deload === true) === parsed.deload) {
+      return res.json({ _id: existing._id, deload: parsed.deload, unchanged: true });
+    }
+    await Workout.updateOne({ _id: req.params.id, userId }, { $set: { deload: parsed.deload } });
+
+    try {
+      const laterCandidates = await Workout.find({
+        userId,
+        _id: { $ne: existing._id },
+        ai_feedback: { $exists: true, $ne: null },
+        $or: [
+          { date: { $gt: existing.date } },
+          { date: existing.date, createdAt: { $gt: existing.createdAt || 0 } }
+        ]
+      }).select('_id exercises date createdAt').lean();
+      const affected = findWorkoutsAffectedByDeletion(existing, laterCandidates);
+      if (affected.length > 0) {
+        await Workout.updateMany(
+          { _id: { $in: affected.map((w) => w._id) } },
+          {
+            $unset: { ai_feedback: '', ai_generated_at: '', ai_metadata: '', ai_analysis_snapshot: '' },
+            $set: { ai_feedback_status: 'none' }
+          }
+        );
+        logger.info('♻️ Zwischengespeichertes KI-Feedback nach Deload-Markierung invalidiert', {
+          workoutId: String(existing._id), affectedCount: affected.length
+        });
+      }
+    } catch (cleanupErr) {
+      logger.warn('⚠️ Nachbereinigung nach Deload-Markierung teilweise fehlgeschlagen', {
+        workoutId: String(existing._id), message: cleanupErr.message
+      });
+    }
+    res.json({ _id: existing._id, deload: parsed.deload });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

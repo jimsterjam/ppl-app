@@ -17,10 +17,11 @@
  *
  * @param {import('vue').Ref} workoutRef - Ref auf das aktuell bearbeitete Workout-Objekt
  *   (workout.value.exercises wird direkt mutiert, exakt wie zuvor in WorkoutDetailView.vue).
+ * @param {{ onMove?: (from:number, to:number) => void }} [options] - wird nach dem Verschieben einer Übung gerufen
  */
 import { ref } from 'vue'
 
-export function useWorkoutExerciseOrdering(workoutRef) {
+export function useWorkoutExerciseOrdering(workoutRef, { onMove = null } = {}) {
   const isReordering = ref(false)
   const draggingIndex = ref(null)
   const dropTargetIndex = ref(null)
@@ -65,6 +66,8 @@ export function useWorkoutExerciseOrdering(workoutRef) {
     if (!Array.isArray(list)) return
     const [moved] = list.splice(from, 1)
     list.splice(to, 0, moved)
+    // Notizen u. a. liegen in der Ansicht als Listen nach Position: sie müssen mitwandern (utils/exerciseNoteSync.js).
+    if (typeof onMove === 'function') onMove(from, to)
     stopDrag()
   }
 

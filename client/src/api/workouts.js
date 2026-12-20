@@ -270,6 +270,19 @@ export async function requestAiAnalysis(workoutId, token = null, { timeoutMs } =
   }
 }
 
+// Deload-Markierung eines gespeicherten Workouts nachträglich setzen/entfernen (Absprache Jimmy 20.12.). Nur online: sie ändert
+// auch den Vergleich späterer Workouts auf dem Server, deshalb gibt es dafür keine Warteschlange.
+export async function setWorkoutDeload(workoutId, deload, token = null) {
+  try {
+    const config = token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+    const res = await api.patch(`/${encodeURIComponent(workoutId)}/deload`, { deload: deload === true }, config)
+    return res.data
+  } catch (error) {
+    logger.warn('⚠️ Workouts API - setWorkoutDeload failed:', error?.message)
+    throw handleAPIError(error, 'Deload markieren', { showToast: false })
+  }
+}
+
 // Coach-Check auf Wunsch (Absprache Jimmy 13.11.): Passen Auswahl, Reihenfolge, Sätze und Wiederholungen? Nur für selbst
 // zusammengestellte Workouts, verbraucht eine KI-Anfrage. Antwort: { coach_check: { text, language, generated_at } }.
 export async function requestCoachCheck(workoutId, token = null, { timeoutMs } = {}) {

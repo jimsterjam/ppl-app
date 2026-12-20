@@ -108,24 +108,26 @@
         <div v-if="showDeloadSwitch" class="deload-card" :class="{ 'deload-card--on': isDeload }" data-testid="deload-card">
           <label class="deload-row">
             <span class="deload-title">{{ t('deload.title') }}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="deload-switch"
-              :checked="isDeload"
-              :disabled="deloadLocked"
-              :aria-label="t('deload.switchAria')"
-              @change="onDeloadToggle($event.target.checked)"
-            />
+            <span class="switch" :class="{ 'switch--on': isDeload, 'switch--busy': deloadMarking }">
+              <input
+                type="checkbox"
+                role="switch"
+                class="switch-input"
+                :checked="isDeload"
+                :disabled="deloadMarking"
+                :aria-label="t('deload.switchAria')"
+                @change="onDeloadToggle($event.target.checked)"
+              />
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </span>
           </label>
-          <p class="deload-hint">{{ isDeload ? t('deload.hintOn') : t('deload.hintOff') }}</p>
+          <p class="deload-hint">{{ deloadHintText }}</p>
           <OneTimeHint
-            v-if="!isDeload"
+            v-if="!isDeload && workout?.completed !== true"
             hint-id="deload-switch"
             :title="t('onboarding.hintDeloadTitle')"
             :text="t('onboarding.hintDeloadText')"
           />
-          <p v-if="deloadLocked" class="deload-hint deload-hint--locked">{{ t('deload.locked') }}</p>
         </div>
 
           <!-- Warm-up (Absprache Jimmy 11.10.): fest oben im laufenden Workout, nicht einklappbar. -->
@@ -760,6 +762,20 @@
       @confirm="confirmLeave"
     />
 
+    <!-- Deload-Rückfrage vor dem Speichern (nur wenn markiert, Jim 20.12.) -->
+    <AppModal
+      v-model="showDeloadConfirmModal"
+      :title="t('deload.confirmTitle')"
+      :message="t('deload.confirmText')"
+      :confirm-text="t('deload.confirmYes')"
+      :cancel-text="t('deload.confirmNo')"
+      type="info"
+      dismiss-separately
+      @confirm="onDeloadConfirmYes"
+      @cancel="onDeloadConfirmNo"
+      @dismiss="onDeloadConfirmDismiss"
+    />
+
     <!-- Favorit-Frage beim ersten Speichern (Absprache Jimmy 13.11., utils/favoriteAsk.js) -->
     <AppModal
       v-model="showFavoriteAskModal"
@@ -1125,7 +1141,8 @@ import { resolveExerciseMedia, buildExerciseMediaUrl } from '@/utils/assetResolv
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getWorkoutOffline, getExerciseOffline, getAllExercisesOffline, getAllWorkoutsOffline, saveWorkoutOffline, db, deleteMetadata } from '@/utils/offlineStorage'
-import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi } from '@/api/workouts'
+import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi, setWorkoutDeload } from '@/api/workouts'
+import { moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
 import { isDefaultExerciseOneRepMaxEligible, isAddedWeightOneRepMaxExercise } from '@/utils/oneRepMaxExercises'
 // import { fetchExercise, fetchExercises } from '@/api/exercises'
 import { useUserStore } from '@/stores/userStore'
@@ -1308,6 +1325,8 @@ const athleteBodyweightKg = computed({
     if (!workout.value) return
     const num = Number(val)
     const clean = (val === null || val === '' || !Number.isFinite(num)) ? null : Math.max(0, Math.min(400, num))
+    // Neu zuweisen liest die Notizen aus den Übungen neu: vorher die getippten Notizen dort eintragen.
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, athleteBodyweightKg: clean }
     triggerAutoSave()
   }
@@ -1431,7 +1450,13 @@ const {
   onTouchStart,
   stopDrag,
   cleanupPointerDragListeners
-} = useWorkoutExerciseOrdering(workout)
+} = useWorkoutExerciseOrdering(workout, {
+  // Notizen und die übrigen Listen nach Position wandern mit der Übung (utils/exerciseNoteSync.js).
+  onMove: (from, to) => {
+    moveParallelLists([exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value], from, to)
+    try { triggerAutoSave() } catch {}
+  }
+})
 
 function shouldKeepAsDraft(workoutLike) {
   return shouldKeepAsDraftUtil({ route, workoutLike, isFavoriteSourceRoute })
@@ -2198,19 +2223,65 @@ const showProgressionHints = computed(() =>
 const isDeload = computed(() => workout.value?.deload === true)
 // Originalstand vor dem Umrechnen, damit "Ausschalten" ihn zurückgibt (nur für diese Ansicht, nicht gespeichert).
 const deloadSnapshot = ref(null)
-// Sichtbar nur im laufenden Workout (nicht beim Bearbeiten eines abgeschlossenen und nicht beim Anpassen eines Favoriten).
+// Nachträgliches Markieren eines gespeicherten Workouts läuft über den Server (eine Anfrage zur Zeit).
+const deloadMarking = ref(false)
+// Immer sichtbar außer beim Favoriten-Anpassen und beim Umsortieren (Jim 20.12.: jederzeit markierbar, auch nach dem Speichern).
 const showDeloadSwitch = computed(() =>
-  !!workout.value && workout.value.completed !== true && !isFavoriteAdjustMode.value && !isReordering.value
+  !!workout.value && !isFavoriteAdjustMode.value && !isReordering.value
 )
-// Nach dem ersten abgehakten Arbeitssatz ist der Wechsel gesperrt (sonst würden erledigte Sätze umgerechnet).
-const deloadLocked = computed(() =>
+const hasDoneWorkingSets = computed(() =>
   (workout.value?.exercises || []).some((ex) => (ex?.setDetails || []).some((row) => row && !row.isWarmup && row.done === true))
 )
+const deloadHintText = computed(() => {
+  if (workout.value?.completed === true) return t(isDeload.value ? 'deload.hintCompletedOn' : 'deload.hintCompletedOff')
+  return t(isDeload.value ? 'deload.hintOn' : 'deload.hintOff')
+})
+
+// Neu zuweisen von workout.value liest die Notizen aus den Übungen neu (watch(workout)): vorher die getippten dort eintragen.
+function flushNotesIntoExercises() {
+  if (workout.value) syncNotesIntoExercises(workout.value.exercises, exerciseNotes.value)
+}
+
+async function setCompletedDeload(on) {
+  if (deloadMarking.value || !workout.value) return
+  deloadMarking.value = true
+  try {
+    const id = String(workout.value._id || route.params.id || '').trim()
+    const token = await getIdToken().catch(() => null)
+    await setWorkoutDeload(id, on, token)
+    flushNotesIntoExercises()
+    workout.value = { ...workout.value, deload: on }
+    // Lokale Kopie angleichen (nur die Markierung, nie den Ansichtsstand), und die Listen im Speicher.
+    try {
+      const stored = await getWorkoutOffline(id)
+      if (stored) await saveWorkoutOffline({ ...stored, deload: on })
+    } catch {}
+    try {
+      const entry = (store.workouts || []).find((item) => String(item?._id) === id)
+      if (entry) entry.deload = on
+    } catch {}
+    toast.show(t(on ? 'deload.toastLaterOn' : 'deload.toastLaterOff'), { type: 'success', duration: 3000 })
+  } catch {
+    toast.show(t('deload.toastLaterFailed'), { type: 'error', duration: 3500 })
+  } finally {
+    deloadMarking.value = false
+  }
+}
 
 function onDeloadToggle(on) {
-  if (!workout.value || deloadLocked.value) return
-  if (on === isDeload.value) return
-  if (on) {
+  if (!workout.value || on === isDeload.value) return
+  if (workout.value.completed === true) {
+    setCompletedDeload(on)
+    return
+  }
+  flushNotesIntoExercises()
+  deloadConfirmDone = false
+  if (on && hasDoneWorkingSets.value) {
+    // Schon abgehakte Sätze bleiben unverändert: nur markieren, nichts umrechnen.
+    deloadSnapshot.value = null
+    workout.value = { ...workout.value, deload: true }
+    toast.show(t('deload.toastOnMarked'), { type: 'success', duration: 3500 })
+  } else if (on) {
     const original = JSON.parse(JSON.stringify(workout.value.exercises || []))
     const infoFor = (ex) => progressionInfo({
       name: ex?.name, exerciseId: ex?.exerciseId, _id: ex?._id, category: ex?.category,
@@ -2226,14 +2297,36 @@ function onDeloadToggle(on) {
       { type: 'success', duration: 3500 }
     )
   } else {
-    const snapshot = deloadSnapshot.value
+    // Ausschalten: den Originalstand zurückgeben, solange noch nichts abgehakt ist (sonst nur die Markierung).
+    const snapshot = hasDoneWorkingSets.value ? null : deloadSnapshot.value
     workout.value = snapshot
-      ? { ...workout.value, deload: false, exercises: snapshot }
+      ? { ...workout.value, deload: false, exercises: carryNotesByIdentity(snapshot, workout.value.exercises) }
       : { ...workout.value, deload: false }
     toast.show(t(snapshot ? 'deload.toastOff' : 'deload.toastOffKept'), { type: 'success', duration: 3000 })
     deloadSnapshot.value = null
   }
   try { triggerAutoSave() } catch {}
+}
+
+// Rückfrage vor dem Speichern - nur, wenn der Nutzer das laufende Workout als Deload markiert hat (Jim 20.12.).
+const showDeloadConfirmModal = ref(false)
+let deloadConfirmDone = false
+let pendingUpdateFavoriteAfterDeloadConfirm = false
+function onDeloadConfirmYes() {
+  deloadConfirmDone = true
+  saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+}
+function onDeloadConfirmNo() {
+  // "Nein, normal speichern": Markierung entfernen (Sätze und Gewichte bleiben, wie sie sind) und speichern.
+  flushNotesIntoExercises()
+  workout.value = { ...workout.value, deload: false }
+  deloadSnapshot.value = null
+  deloadConfirmDone = true
+  saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+}
+// Fenster geschlossen (✕, daneben tippen): nicht speichern, die Frage kommt beim nächsten Speichern wieder.
+function onDeloadConfirmDismiss() {
+  deloadConfirmDone = false
 }
 
 // --- Sätze abhaken ------------------------------------------------------------------------
@@ -2971,6 +3064,7 @@ function onSwapExercise({ entry, scope }) {
   if (!old || !entry) return
   workout.value.exercises.splice(index, 1, { ...buildSwappedExercise(old, entry), replacedScope: 'today' })
   if (Array.isArray(exerciseNotes.value)) exerciseNotes.value[index] = ''
+  if (Array.isArray(showNote.value)) showNote.value[index] = false
   ensureSetDetailsStructure()
   if (!isFavoriteAdjustMode.value) {
     try { triggerAutoSave() } catch {}
@@ -4372,6 +4466,12 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 // verknüpfte Favoriten-Template unangetastet, auch wenn diese Session ursprünglich aus einem
 // Favoriten gestartet wurde.
 async function saveWorkout(updateFavorite = false, { deferAiFeedback = false } = {}) {
+  // Deload-Rückfrage zuerst (nur bei einem laufenden Workout, das als Deload markiert ist).
+  if (workout.value?.deload === true && workout.value.completed !== true && !isFavoriteAdjustMode.value && !deloadConfirmDone) {
+    pendingUpdateFavoriteAfterDeloadConfirm = updateFavorite
+    showDeloadConfirmModal.value = true
+    return
+  }
   // Favorit-Frage zuerst (Absprache Jimmy 13.11., utils/favoriteAsk.js): einmal pro Workout, danach "Kurz prüfen".
   if (!favoriteAskDone) {
     const decision = decideFavoriteAsk({
@@ -5184,20 +5284,59 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--fg-strong);
 }
-.deload-switch {
-  width: 22px;
-  height: 22px;
+/* Schieberegler statt Kästchen (Jim 20.12.: ein Kästchen ist schwer zu erkennen). */
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+}
+.switch-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   margin: 0;
-  accent-color: var(--accent);
+  opacity: 0;
+  cursor: pointer;
+}
+.switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s ease;
+  pointer-events: none;
+}
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.switch--on .switch-track {
+  background: var(--accent);
+}
+.switch--on .switch-knob {
+  transform: translateX(22px);
+}
+.switch--busy {
+  opacity: 0.6;
+}
+.switch-input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .deload-hint {
   margin: 6px 0 0;
   font-size: 0.82rem;
   color: var(--muted);
-}
-.deload-hint--locked {
-  color: var(--fg);
 }
 .bodyweight-row {
   display: flex;
