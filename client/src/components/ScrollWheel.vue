@@ -48,29 +48,52 @@ const uid = `sw-${Math.random().toString(36).slice(2, 8)}`
 const ITEM_PX = 40
 let timer = null
 
+// Zeilenabstand aus dem DOM, gemittelt über die ganze Liste: bei Zoom/Schriftgröße (Zoom-Regler) ist eine Zeile nicht
+// genau 40 px hoch, und ein gerundeter Einzelwert (offsetHeight) würde sich bei Zeile 39 um etliche Pixel verschieben.
 function itemPx() {
-  const h = el.value?.querySelector('.sw-item')?.offsetHeight
+  const items = el.value?.querySelectorAll('.sw-item')
+  if (items && items.length > 1) {
+    const pitch = (items[items.length - 1].offsetTop - items[0].offsetTop) / (items.length - 1)
+    if (pitch > 0) return pitch
+  }
+  const h = items?.[0]?.offsetHeight
   return h > 0 ? h : ITEM_PX
 }
 function indexOfValue(v) {
   return Math.max(0, props.options.indexOf(v))
 }
-function scrollToValue(v, smooth = false) {
+// Eigene Scrolls (Nachziehen, Antippen) lösen Scroll-Ereignisse aus: für kurze Zeit ignorieren, sonst entsteht eine Schleife
+// aus Nachziehen -> Ereignis -> Nachziehen und ein Tipp wird mitten in der Animation abgebrochen.
+let ignoreUntil = 0
+function scrollRaw(top, smooth) {
   if (!el.value) return
-  el.value.scrollTo({ top: indexOfValue(v) * itemPx(), behavior: smooth ? 'smooth' : 'auto' })
+  ignoreUntil = Date.now() + (smooth ? 450 : 150)
+  el.value.scrollTo({ top, behavior: smooth ? 'smooth' : 'auto' })
+}
+function scrollToValue(v, smooth = false) {
+  scrollRaw(indexOfValue(v) * itemPx(), smooth)
 }
 function valueUnderBand() {
   if (!el.value) return props.modelValue
   const i = Math.min(props.options.length - 1, Math.max(0, Math.round(el.value.scrollTop / itemPx())))
   return props.options[i]
 }
+// Fund iPhone 21.12.: ein Rad blieb um einige Pixel neben der Zeile stehen (Wert stimmte, Einrasten nicht). Nach dem
+// Stillstand daher immer genau auf die Zeile des gewählten Werts nachziehen, auch wenn der Wert gleich bleibt.
+function alignToValue(v) {
+  if (!el.value) return
+  const target = indexOfValue(v) * itemPx()
+  if (Math.abs(el.value.scrollTop - target) > 1.5) scrollRaw(target, false)
+}
 function settle() {
   clearTimeout(timer)
   timer = null
   const v = valueUnderBand()
   if (v !== props.modelValue) emit('update:modelValue', v)
+  else alignToValue(v)
 }
 function onScroll() {
+  if (Date.now() < ignoreUntil) return
   clearTimeout(timer)
   timer = setTimeout(settle, 90)
 }
@@ -90,13 +113,17 @@ function onKey(event) {
 
 // Wert von außen geändert (anderer Satz, Vorbelegung): Rad nachführen, ohne den Nutzer mitten im Wischen zu stören.
 watch(() => props.modelValue, (v) => {
-  if (valueUnderBand() !== v && !timer) nextTick(() => scrollToValue(v))
+  if (timer || Date.now() < ignoreUntil) return
+  nextTick(() => (valueUnderBand() !== v ? scrollToValue(v) : alignToValue(v)))
 })
 watch(() => props.options, () => nextTick(() => scrollToValue(props.modelValue)))
 
 onMounted(async () => {
   await nextTick()
   scrollToValue(props.modelValue)
+  // Schrift/Layout können sich nach dem Einhängen noch ändern (Eintragshöhe): einmal nachziehen.
+  window.requestAnimationFrame?.(() => alignToValue(props.modelValue))
+  document.fonts?.ready?.then(() => alignToValue(props.modelValue)).catch(() => {})
 })
 onBeforeUnmount(() => clearTimeout(timer))
 </script>

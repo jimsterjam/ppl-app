@@ -26,7 +26,7 @@ function setup(cur, lang = 'de', open = true) {
 
 // Rad "scrollt" im Test: Scroll-Position setzen, Ereignis feuern, Entprellung abwarten (happy-dom rechnet kein Layout, 40 px = Rückfall).
 async function scrollWheel(wrapper, selector, index) {
-  await nextTick() // Rad hat sich nach dem Einhängen auf den Startwert gestellt
+  await new Promise((r) => setTimeout(r, 200)) // Rad hat sich nach dem Einhängen (inkl. Nachziehen) auf den Startwert gestellt
   await nextTick()
   const el = wrapper.find(selector).element
   el.scrollTop = index * 40
@@ -77,6 +77,28 @@ describe('Großansicht: Drehräder für Kraftsätze', () => {
     expect(w.emitted('adjust')).toContainEqual(['reps', 1])
     const filled = setup(current('weight', { reps: 8, weight: 20 }))
     expect(filled.emitted('adjust')).toBeUndefined()
+  })
+
+  it('Rad, das neben der Zeile stehen bleibt (gleicher Wert, falscher Versatz), wird auf die Zeile gezogen', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 39 }))
+    await new Promise((r) => setTimeout(r, 200))
+    const el = w.find('.fm-w-whole').element
+    el.scrollTop = 39 * 40 - 12 // Wert unter dem Band bleibt 39, sitzt aber 12 px zu hoch
+    el.dispatchEvent(new Event('scroll'))
+    await new Promise((r) => setTimeout(r, 140))
+    expect(el.scrollTop).toBe(39 * 40)
+    expect(w.emitted('set')).toBeUndefined() // Ausrichten ändert keinen gespeicherten Wert
+  })
+
+  it('Zeilen mit Bruchhöhe (Zoom): Ausrichten rechnet mit dem echten Zeilenabstand, nicht mit 40 px', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 39 }))
+    await new Promise((r) => setTimeout(r, 200))
+    const el = w.find('.fm-w-whole').element
+    el.querySelectorAll('.sw-item').forEach((item, i) => Object.defineProperty(item, 'offsetTop', { configurable: true, get: () => 80 + i * 40.5 }))
+    el.scrollTop = 39 * 40.5 - 12
+    el.dispatchEvent(new Event('scroll'))
+    await new Promise((r) => setTimeout(r, 200))
+    expect(el.scrollTop).toBeCloseTo(39 * 40.5, 1)
   })
 
   it('Gegenfall: bei geschlossener Großansicht wird nichts vorbelegt oder gespeichert', () => {
