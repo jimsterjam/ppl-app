@@ -765,10 +765,10 @@
     <!-- Deload-Rückfrage vor dem Speichern (nur wenn markiert, Jim 20.12.) -->
     <AppModal
       v-model="showDeloadConfirmModal"
-      :title="t('deload.confirmTitle')"
-      :message="t('deload.confirmText')"
-      :confirm-text="t('deload.confirmYes')"
-      :cancel-text="t('deload.confirmNo')"
+      :title="t(deloadSuggested ? 'deload.suggestTitle' : 'deload.confirmTitle')"
+      :message="t(deloadSuggested ? 'deload.suggestText' : 'deload.confirmText')"
+      :confirm-text="t(deloadSuggested ? 'deload.suggestYes' : 'deload.confirmYes')"
+      :cancel-text="t(deloadSuggested ? 'deload.suggestNo' : 'deload.confirmNo')"
       type="info"
       dismiss-separately
       @confirm="onDeloadConfirmYes"
@@ -1132,6 +1132,7 @@ import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exercise
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
 import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor } from '@/utils/weightSuggestion'
 import { buildDeloadExercises, deloadWeight, isAddedLoadExercise } from '@/utils/deloadWorkout'
+import { looksLikeDeload } from '@/utils/deloadDetection'
 import { prepareHistoryCandidates, findRecentSessionExercises, COMPATIBLE_LOOKBACK_SESSIONS } from '@/utils/lastSessionLookup'
 import { sanitizeWorkoutGoal } from '@/utils/workoutGoal'
 import { findPendingWarmup } from '@/utils/focusWarmup'
@@ -2313,11 +2314,30 @@ function onDeloadToggle(on) {
 const showDeloadConfirmModal = ref(false)
 let deloadConfirmDone = false
 let pendingUpdateFavoriteAfterDeloadConfirm = false
+// Automatische Erkennung (Jim 21.12.): sieht das Workout im Vergleich zur letzten normalen Einheit nach Deload aus, fragt die App
+// einmal VOR den Fragen am Ende. Markiert wird nur bei "Ja", Sätze und Gewichte bleiben dabei, wie sie sind.
+const deloadSuggested = ref(false)
+let deloadSuggestDone = false
 function onDeloadConfirmYes() {
+  if (deloadSuggested.value) {
+    deloadSuggested.value = false
+    deloadSuggestDone = true
+    flushNotesIntoExercises()
+    workout.value = { ...workout.value, deload: true }
+    deloadConfirmDone = true
+    saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+    return
+  }
   deloadConfirmDone = true
   saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
 }
 function onDeloadConfirmNo() {
+  if (deloadSuggested.value) {
+    deloadSuggested.value = false
+    deloadSuggestDone = true
+    saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+    return
+  }
   // "Nein, normal speichern": Markierung entfernen (Sätze und Gewichte bleiben, wie sie sind) und speichern.
   flushNotesIntoExercises()
   workout.value = { ...workout.value, deload: false }
@@ -2327,6 +2347,7 @@ function onDeloadConfirmNo() {
 }
 // Fenster geschlossen (✕, daneben tippen): nicht speichern, die Frage kommt beim nächsten Speichern wieder.
 function onDeloadConfirmDismiss() {
+  deloadSuggested.value = false
   deloadConfirmDone = false
 }
 
@@ -4473,6 +4494,14 @@ async function saveWorkout(updateFavorite = false, { deferAiFeedback = false } =
   // Deload-Rückfrage zuerst (nur bei einem laufenden Workout, das als Deload markiert ist).
   if (workout.value?.deload === true && workout.value.completed !== true && !isFavoriteAdjustMode.value && !deloadConfirmDone) {
     pendingUpdateFavoriteAfterDeloadConfirm = updateFavorite
+    showDeloadConfirmModal.value = true
+    return
+  }
+  // Erkennung: normales, laufendes Workout, das wie ein Deload aussieht (nur Nachfrage, einmal pro Workout).
+  if (!deloadSuggestDone && workout.value && workout.value.deload !== true && workout.value.completed !== true
+    && !isFavoriteAdjustMode.value && looksLikeDeload(workout.value, progressionHistory.value)) {
+    pendingUpdateFavoriteAfterDeloadConfirm = updateFavorite
+    deloadSuggested.value = true
     showDeloadConfirmModal.value = true
     return
   }
