@@ -80,7 +80,8 @@ describe('Baukasten „Eigenes Workout“', () => {
     expect(rows()[3].text()).toContain('Push-up')
     await rows()[3].find('[data-testid="builder-amount-plus"]').trigger('click')
     expect(rows()[3].find('[data-testid="builder-amount"]').text()).toBe('11×')
-    await rows()[3].find('[data-testid="builder-up"]').trigger('click')
+    await rows()[3].find('[data-testid="builder-grip"]').trigger('keydown', { key: 'ArrowUp' })
+    await flushPromises()
     expect(rows()[2].text()).toContain('Push-up')
     await rows()[2].find('[data-testid="builder-remove"]').trigger('click')
     expect(rows()).toHaveLength(3)
@@ -98,6 +99,86 @@ describe('Baukasten „Eigenes Workout“', () => {
     }
     expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(8)
     expect(tid(w, 'builder-add').attributes('disabled')).toBeDefined()
+  })
+
+  // Ziehen am Griff (Pointer Events). happy-dom rechnet kein Layout: jede Zeile bekommt ein festes Rechteck (100 px hoch).
+  describe('Reihenfolge per Ziehen', () => {
+    const labels = (w) => w.findAll('[data-testid="builder-row"]').map((r) => r.find('.row-name').text())
+    const grip = (w, i) => w.findAll('[data-testid="builder-grip"]')[i]
+    async function dragTo(w, from, y, { end = 'pointerup' } = {}) {
+      const g = grip(w, from)
+      await g.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0, clientY: from * 100 + 50 })
+      await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: y })
+      await g.trigger(end, { pointerId: 1, pointerType: 'touch', clientY: y })
+      await flushPromises()
+    }
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+        const i = this.dataset?.dragIndex
+        const top = i === undefined ? 0 : Number(i) * 100
+        return { top, bottom: top + 100, left: 0, right: 300, width: 300, height: 100, x: 0, y: top, toJSON() {} }
+      })
+    })
+
+    it('Es gibt keine Pfeil-Knöpfe mehr, dafür an jeder Zeile einen Griff und einen Hinweis', async () => {
+      const { w } = await open()
+      expect(w.find('[data-testid="builder-up"]').exists()).toBe(false)
+      expect(w.find('[data-testid="builder-down"]').exists()).toBe(false)
+      expect(w.findAll('[data-testid="builder-grip"]')).toHaveLength(3)
+      expect(tid(w, 'builder-drag-hint').text()).toContain('am Griff')
+    })
+
+    it('Erste Zeile nach unten auf die dritte ziehen: sie landet am Ende, die anderen rücken nach', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await dragTo(w, 0, 250)
+      expect(labels(w)).toEqual([before[1], before[2], before[0]])
+    })
+
+    it('Letzte Zeile nach oben ziehen (über die erste Zeile hinaus) setzt sie an den Anfang', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await dragTo(w, 2, -40)
+      expect(labels(w)).toEqual([before[2], before[0], before[1]])
+    })
+
+    it('Gegenfall: Loslassen auf der eigenen Zeile oder Abbruch (pointercancel) ändert nichts', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await dragTo(w, 1, 150)
+      expect(labels(w)).toEqual(before)
+      await dragTo(w, 0, 250, { end: 'pointercancel' })
+      expect(labels(w)).toEqual(before)
+    })
+
+    it('Gegenfall: Bewegungen eines anderen Fingers (andere pointerId) ziehen nichts', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      const g = grip(w, 0)
+      await g.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0, clientY: 50 })
+      await g.trigger('pointerup', { pointerId: 2, pointerType: 'touch', clientY: 250 })
+      expect(labels(w)).toEqual(before)
+      await g.trigger('pointercancel', { pointerId: 1 })
+    })
+
+    it('Tastatur: Pfeil runter verschiebt um eine Stelle, am Ende passiert nichts', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await grip(w, 0).trigger('keydown', { key: 'ArrowDown' })
+      await flushPromises()
+      expect(labels(w)).toEqual([before[1], before[0], before[2]])
+      await grip(w, 2).trigger('keydown', { key: 'ArrowDown' })
+      await flushPromises()
+      expect(labels(w)).toEqual([before[1], before[0], before[2]])
+    })
+
+    it('EMOM: die Aufgabe wandert, die Minuten-Aufteilung bleibt (Minute mit zwei Aufgaben bleibt eine Minute mit zwei)', async () => {
+      setCustomWodDefinitions([{ wodId: 'cwod_emomdrag0001', name: 'E', format: 'emom', resultType: 'none', durationMin: 6, minutes: [[{ exerciseId: '1160', exercise: 'burpee', reps: 5 }, { exerciseId: '0662', exercise: 'push-up', reps: 8 }], [{ exerciseId: '0549', exercise: 'kettlebell swing', reps: 10 }]] }])
+      const { w } = await open({ path: '/wods/builder/cwod_emomdrag0001' })
+      await dragTo(w, 0, 250)
+      const rows = w.findAll('[data-testid="builder-row"]')
+      expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Minute 1 Push-up', 'Minute 1 Kettlebell Swing', 'Minute 2 Burpee'])
+    })
   })
 
   it('Austauschen: die gewählte Zeile bekommt die neue Übung an derselben Stelle, Anzahl bleibt; „Hinzufügen“ danach hängt wieder an', async () => {
