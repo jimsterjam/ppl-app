@@ -177,7 +177,7 @@ describe('Baukasten „Eigenes Workout“', () => {
       const { w } = await open({ path: '/wods/builder/cwod_emomdrag0001' })
       await dragTo(w, 0, 250)
       const rows = w.findAll('[data-testid="builder-row"]')
-      expect(rows.map((r) => r.find('.row-name').text())).toEqual(['Minute 1 Push-up', 'Minute 1 Kettlebell Swing', 'Minute 2 Burpee'])
+      expect(rows.map((r) => `${r.find('.row-name small').text()} ${r.find('.row-name-text').text()}`)).toEqual(['Minute 1 Push-up', 'Minute 1 Kettlebell Swing', 'Minute 2 Burpee'])
     })
   })
 
