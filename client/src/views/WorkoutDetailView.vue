@@ -2704,14 +2704,14 @@ function onFocusAdjust(field, direction) {
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
 }
 
-// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht in
-// 0,25-kg-Schritten 0–1000 werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
+// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
+// 0–1000 (auf 2 Nachkommastellen, nie auf 0,25 gerundet) werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
 function onFocusSet(field, value) {
   const row = focusCurrent.value?.row
   const n = Number(value)
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
-  else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 4) / 4))
+  else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
   else return
   try { triggerAutoSave() } catch {}
 }

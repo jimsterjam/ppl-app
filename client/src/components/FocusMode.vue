@@ -181,7 +181,7 @@ const repsValue = computed(() => {
 // Listen nur neu bauen, wenn ein gespeicherter Wert über den Standardbereich hinausgeht (sonst bliebe das Rad bei jedem Schritt neu).
 const repsMax = computed(() => Math.max(100, repsValue.value))
 const repsOptions = computed(() => Array.from({ length: repsMax.value }, (_, i) => i + 1))
-// Gewicht auf 0,25 kg gerundet (wie die alten Plus/Minus-Schritte); ältere Werte dazwischen werden erst beim Wischen angepasst.
+// Nur die ANZEIGE rundet auf den nächsten 0,25-Schritt; der gespeicherte Wert bleibt, bis jemand ein Rad dreht.
 const weightQuarter = computed(() => {
   const v = Number(row.value?.weight)
   return Number.isFinite(v) && v > 0 ? Math.min(1000, Math.round(v * 4) / 4) : 0
@@ -194,17 +194,21 @@ function emitWeight(whole, dec) {
   emit('set', 'weight', Math.min(1000, Number((whole + dec).toFixed(2))))
 }
 const onRepsWheel = (v) => emit('set', 'reps', v)
-const onWholeWheel = (v) => emitWeight(v, weightDec.value)
+// Ganze kg drehen: den genauen Rest (z. B. 62,3 -> ,05 über der Anzeige 62,25) behalten statt ihn wegzurunden.
+const weightExact = computed(() => {
+  const v = Number(row.value?.weight)
+  return Number.isFinite(v) && v > 0 ? Math.min(1000, v) : 0
+})
+const onWholeWheel = (v) => emitWeight(v, weightDec.value + (weightExact.value - weightQuarter.value))
 const onDecWheel = (d) => emitWeight(weightWhole.value, d)
 
 // Nur bei geöffneter Großansicht (FocusMode ist im Workout immer eingehängt): Was die Räder zeigen, ist auch gespeichert.
-// Leeres Wdh.-Feld -> Ziel (wie das Plus bisher); Gewicht zwischen den 0,25-Schritten (z. B. 62,3) -> auf 0,25 gerundet.
+// Leeres Wdh.-Feld -> Ziel (wie das Plus bisher). Das Gewicht wird hier NIE angefasst: Nachkommawerte (z. B. 62,3) bleiben
+// exakt gespeichert, auch wenn das Rad den nächsten 0,25-Schritt anzeigt (Jim 21.12.).
 watch([() => props.current?.key, () => focus.visible], () => {
   const cur = props.current
   if (!focus.visible || !cur || cur.mode !== 'weight') return
   if (!(Number(cur.row?.reps) > 0)) emit('adjust', 'reps', 1)
-  const w = Number(cur.row?.weight)
-  if (Number.isFinite(w) && w > 0 && w !== Math.round(w * 4) / 4) emit('set', 'weight', Math.round(w * 4) / 4)
 }, { immediate: true })
 
 // Gedrückt halten wiederholt und beschleunigt (wie die Pfeile in der Übersicht); Tastatur: einzelner Schritt.

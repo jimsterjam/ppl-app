@@ -107,11 +107,19 @@ describe('Großansicht: Drehräder für Kraftsätze', () => {
     expect(w.emitted('set')).toBeUndefined()
   })
 
-  it('Gewicht zwischen den 0,25-Schritten wird beim Öffnen auf die gezeigte Zahl gerundet', () => {
+  it('Nachkommawerte zwischen den 0,25-Schritten werden beim Öffnen nie verändert', async () => {
     const w = setup(current('weight', { reps: 10, weight: 62.3 }))
-    expect(w.emitted('set')).toEqual([['weight', 62.25]])
-    const onGrid = setup(current('weight', { reps: 10, weight: 62.5 }))
-    expect(onGrid.emitted('set')).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 200))
+    expect(w.emitted('set')).toBeUndefined()
+    expect(w.find('.fm-w-dec .is-on').text()).toBe('25') // Anzeige: nächster Schritt, gespeichert bleibt 62,3
+  })
+
+  it('Nur Wdh. drehen lässt das Gewicht (62,3) unangetastet; ganze kg drehen behält den genauen Rest', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.3 }))
+    await scrollWheel(w, '.fm-w-reps', 11)
+    expect(w.emitted('set').every(([f]) => f === 'reps')).toBe(true)
+    await scrollWheel(w, '.fm-w-whole', 70)
+    expect(w.emitted('set')).toContainEqual(['weight', 70.3]) // Nachkomma ,3 bleibt exakt erhalten (nicht ,25)
   })
 
   it('Beschriftung Englisch: Punkt als Trenner', () => {
