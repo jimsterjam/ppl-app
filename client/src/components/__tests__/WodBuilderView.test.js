@@ -108,6 +108,9 @@ describe('Baukasten „Eigenes Workout“', () => {
     async function dragTo(w, from, y, { end = 'pointerup' } = {}) {
       const g = grip(w, from)
       await g.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0, clientY: from * 100 + 50 })
+      // Zwei Bewegungen mit Neuzeichnen dazwischen, wie im Browser: erst danach liegt die gezogene Zeile verschoben unter dem Finger
+      await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: from * 100 + 50 + (y - from * 100 - 50) / 2 })
+      await flushPromises()
       await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: y })
       await g.trigger(end, { pointerId: 1, pointerType: 'touch', clientY: y })
       await flushPromises()
@@ -115,7 +118,9 @@ describe('Baukasten „Eigenes Workout“', () => {
     beforeEach(() => {
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
         const i = this.dataset?.dragIndex
-        const top = i === undefined ? 0 : Number(i) * 100
+        // wie im Browser: ein gesetztes translateY (gezogene Zeile) verschiebt auch das Rechteck
+        const shift = Number(/translateY\((-?[\d.]+)px\)/.exec(this.style?.transform || '')?.[1] || 0)
+        const top = i === undefined ? 0 : Number(i) * 100 + shift
         return { top, bottom: top + 100, left: 0, right: 300, width: 300, height: 100, x: 0, y: top, toJSON() {} }
       })
     })
@@ -133,6 +138,55 @@ describe('Baukasten „Eigenes Workout“', () => {
       const before = labels(w)
       await dragTo(w, 0, 250)
       expect(labels(w)).toEqual([before[1], before[2], before[0]])
+    })
+
+    it('Nach unten auf eine MITTLERE Stelle ziehen: Zeile 1 auf Platz 2 (Fund aus dem Self-Review: die gezogene Zeile lag unter dem Finger)', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await dragTo(w, 0, 150)
+      expect(labels(w)).toEqual([before[1], before[0], before[2]])
+    })
+
+    it('Zug zurück auf den eigenen Platz (erst weg, dann wieder zurück) ändert nichts', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      const g = grip(w, 0)
+      await g.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0, clientY: 50 })
+      await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: 250 })
+      await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: 60 })
+      await g.trigger('pointerup', { pointerId: 1, pointerType: 'touch', clientY: 60 })
+      await flushPromises()
+      expect(labels(w)).toEqual(before)
+    })
+
+    it('Verlorene Erfassung bricht den Zug ab, ein neuer Zug geht danach wieder', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      const g = grip(w, 0)
+      await g.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0, clientY: 50 })
+      await g.trigger('pointermove', { pointerId: 1, pointerType: 'touch', clientY: 250 })
+      await g.trigger('lostpointercapture', { pointerId: 1 })
+      await flushPromises()
+      expect(labels(w)).toEqual(before)
+      await dragTo(w, 0, 250)
+      expect(labels(w)).toEqual([before[1], before[2], before[0]])
+    })
+
+    it('Ein hängender Zug (nie losgelassen) blockiert den nächsten nicht', async () => {
+      const { w } = await open()
+      const before = labels(w)
+      await grip(w, 1).trigger('pointerdown', { pointerId: 7, pointerType: 'touch', button: 0, clientY: 150 })
+      await dragTo(w, 0, 250)
+      expect(labels(w)).toEqual([before[1], before[2], before[0]])
+    })
+
+    it('Der Hinweis zum Ziehen erscheint nur, wenn es etwas zu verschieben gibt (mindestens 2 Übungen)', async () => {
+      const { w } = await open()
+      expect(w.find('[data-testid="builder-drag-hint"]').exists()).toBe(true)
+      await w.findAll('[data-testid="builder-remove"]')[0].trigger('click')
+      await w.findAll('[data-testid="builder-remove"]')[0].trigger('click')
+      expect(w.findAll('[data-testid="builder-row"]')).toHaveLength(1)
+      expect(w.find('[data-testid="builder-drag-hint"]').exists()).toBe(false)
     })
 
     it('Letzte Zeile nach oben ziehen (über die erste Zeile hinaus) setzt sie an den Anfang', async () => {

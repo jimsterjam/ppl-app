@@ -59,7 +59,7 @@
         <div class="field">
           <span class="label">{{ t('wod.builder.exercisesLabel') }}</span>
           <p v-if="showExampleNote" class="example-note" data-testid="builder-example-note">{{ t('wod.builder.exampleNote') }}</p>
-          <p class="muted" data-testid="builder-drag-hint">{{ t('wod.builder.dragHint') }}</p>
+          <p v-if="rows.length > 1" class="muted" data-testid="builder-drag-hint">{{ t('wod.builder.dragHint') }}</p>
           <ul ref="listRef" class="rows">
             <li
               v-for="(row, index) in rows"
@@ -81,6 +81,7 @@
                   @pointermove="drag.onPointerMove"
                   @pointerup="drag.onPointerUp"
                   @pointercancel="drag.onPointerCancel"
+                  @lostpointercapture="drag.onPointerCancel"
                   @keydown="drag.onKeydown($event, index, rows.length)"
                 ><GripVertical :size="24" aria-hidden="true" /></button>
                 <span class="row-name">
