@@ -1029,7 +1029,7 @@
       @adjust-next="onNextSetAdjust"
       @spin-next="onNextSetSpin"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -2702,6 +2702,18 @@ function adjustSetField(exIndex, rowIndex, field, direction) {
 function onFocusAdjust(field, direction) {
   const cur = focusCurrent.value
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
+}
+
+// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht in
+// 0,25-kg-Schritten 0–1000 werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
+function onFocusSet(field, value) {
+  const row = focusCurrent.value?.row
+  const n = Number(value)
+  if (!row || !Number.isFinite(n)) return
+  if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
+  else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 4) / 4))
+  else return
+  try { triggerAutoSave() } catch {}
 }
 
 // Wiederholungen/Gewicht in der Großansicht wie in der Übersicht (Absprache Jimmy 24.10.): Gewicht in 0,25-kg-Schritten,

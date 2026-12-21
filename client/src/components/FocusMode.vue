@@ -23,7 +23,7 @@
         <p v-if="current.isWarmup" class="fm-warm-note">{{ t('focus.warmupNote') }}</p>
 
         <!-- Wiederholungen (Kraft und Wiederholungen in fester Zeit) - bei fester Zeit VOR dem Ring, damit sie sichtbar und änderbar bleiben -->
-        <div v-if="current.mode !== 'time'" class="fm-step">
+        <div v-if="current.mode === 'repsTime'" class="fm-step">
           <p class="fm-step-label">{{ t('focus.reps') }}</p>
           <div class="fm-step-row">
             <button type="button" class="fm-step-btn" :aria-label="t('focus.repsMinusAria')" v-bind="spinBind('reps', -1)">−</button>
@@ -50,13 +50,18 @@
           </div>
         </template>
 
-        <!-- Gewicht (nur Messart Kraft) -->
-        <div v-if="current.mode === 'weight'" class="fm-step">
-          <p class="fm-step-label">{{ t('focus.weight') }}</p>
-          <div class="fm-step-row">
-            <button type="button" class="fm-step-btn" :aria-label="t('focus.weightMinusAria')" v-bind="spinBind('weight', -1)">−</button>
-            <span class="fm-step-value">{{ weightText }}<small>kg</small></span>
-            <button type="button" class="fm-step-btn" :aria-label="t('focus.weightPlusAria')" v-bind="spinBind('weight', 1)">+</button>
+        <!-- Kraftsatz: Wiederholungen und Gewicht als Drehräder (Absprache Jimmy 21.12.) - große Gewichtssprünge in einem Wisch -->
+        <div v-if="current.mode === 'weight'" class="fm-step fm-wheels">
+          <div class="fm-wheels-labels" aria-hidden="true">
+            <span class="fm-wl-reps">{{ t('focus.repsShort') }}</span>
+            <span class="fm-wl-weight">{{ t('focus.weightKg') }}</span>
+          </div>
+          <div class="fm-wheels-row">
+            <div class="fm-wband" aria-hidden="true"></div>
+            <ScrollWheel class="fm-w-reps" :model-value="repsValue" :options="repsOptions" :label="t('focus.reps')" @update:model-value="onRepsWheel" />
+            <ScrollWheel class="fm-w-whole" align="end" :model-value="weightWhole" :options="wholeOptions" :label="t('focus.weightWholeAria')" @update:model-value="onWholeWheel" />
+            <span class="fm-wsep" aria-hidden="true">{{ t('focus.decimalSep') }}</span>
+            <ScrollWheel class="fm-w-dec" align="start" :model-value="weightDec" :options="DEC_OPTIONS" :label="t('focus.weightDecimalAria')" :format="decLabel" @update:model-value="onDecWheel" />
           </div>
         </div>
       </div>
@@ -113,13 +118,14 @@ import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { Maximize2 } from 'lucide-vue-next'
 import { formatRest } from '@/utils/restTimerRules'
 import { useScrollLock } from '@/composables/useScrollLock'
+import ScrollWheel from '@/components/ScrollWheel.vue'
 
 // current: { key, exPos, exCount, name, setNumber, setTotal, mode, row, targetText, durationTarget, isWarmup } oder null
 // (isWarmup: Aufwärmsatz - Nummer/Anzahl zählen nur Aufwärmsätze, kein Timer)
 const props = defineProps({
   current: { type: Object, default: null }
 })
-const emit = defineEmits(['done', 'skip', 'adjust', 'spin', 'open'])
+const emit = defineEmits(['done', 'skip', 'adjust', 'spin', 'set', 'open'])
 const { t } = useI18n()
 const focus = useFocusModeStore()
 const rest = useRestTimerStore()
@@ -163,10 +169,37 @@ const repsText = computed(() => {
   const v = Number(row.value?.reps)
   return Number.isFinite(v) && v > 0 ? String(v) : '–'
 })
-const weightText = computed(() => {
-  const v = Number(row.value?.weight)
-  return Number.isFinite(v) && v > 0 ? String(v) : '–'
+
+// Drehräder (Kraftsatz): Wdh. 1–100 (mehr nur, wenn schon so gespeichert), Gewicht ganze kg + 0,25er-Schritte.
+const DEC_OPTIONS = [0, 0.25, 0.5, 0.75]
+const decLabel = (v) => String(Math.round(v * 100)).padStart(2, '0')
+function rangeTo(max) { return Array.from({ length: max + 1 }, (_, i) => i) }
+const repsValue = computed(() => {
+  const v = Math.round(Number(row.value?.reps))
+  return Number.isFinite(v) && v > 0 ? Math.min(500, v) : 1
 })
+const repsOptions = computed(() => Array.from({ length: Math.max(100, repsValue.value) }, (_, i) => i + 1))
+// Gewicht auf 0,25 kg gerundet (wie die alten Plus/Minus-Schritte); ältere Werte dazwischen werden erst beim Wischen angepasst.
+const weightQuarter = computed(() => {
+  const v = Number(row.value?.weight)
+  return Number.isFinite(v) && v > 0 ? Math.min(1000, Math.round(v * 4) / 4) : 0
+})
+const weightWhole = computed(() => Math.floor(weightQuarter.value))
+const weightDec = computed(() => weightQuarter.value - weightWhole.value)
+const wholeOptions = computed(() => rangeTo(Math.max(500, weightWhole.value)))
+function emitWeight(whole, dec) {
+  emit('set', 'weight', Math.min(1000, Number((whole + dec).toFixed(2))))
+}
+const onRepsWheel = (v) => emit('set', 'reps', v)
+const onWholeWheel = (v) => emitWeight(v, weightDec.value)
+const onDecWheel = (d) => emitWeight(weightWhole.value, d)
+
+// Ein leeres Wdh.-Feld zeigt das Rad auf der 1: stattdessen vorher auf das Ziel setzen (wie das Plus bisher), damit
+// die angezeigte Zahl auch gespeichert ist.
+watch(() => props.current?.key, () => {
+  const cur = props.current
+  if (cur && cur.mode === 'weight' && !(Number(cur.row?.reps) > 0)) emit('adjust', 'reps', 1)
+}, { immediate: true })
 
 // Gedrückt halten wiederholt und beschleunigt (wie die Pfeile in der Übersicht); Tastatur: einzelner Schritt.
 function spinBind(field, direction) {
@@ -279,7 +312,6 @@ onBeforeUnmount(unlock)
 .fm-step-label { margin: 0 0 6px; text-align: center; color: var(--muted); font-size: 0.9rem; }
 .fm-step-row { display: grid; grid-template-columns: 68px 1fr 68px; align-items: center; gap: 8px; }
 .fm-step-value { text-align: center; font-size: 3.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.fm-step-value small { margin-left: 6px; font-size: 1.2rem; font-weight: 600; color: var(--muted); }
 .fm-step-btn {
   min-width: 0;
   min-height: 68px;
@@ -296,6 +328,13 @@ onBeforeUnmount(unlock)
 }
 .fm-step-btn:active { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
 
+.fm-wheels { padding: 8px 12px 6px; }
+.fm-wheels-labels { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+.fm-wheels-row { position: relative; display: grid; grid-template-columns: 1fr 1.1fr auto 0.8fr; align-items: center; column-gap: 4px; }
+.fm-wheels-row > .fm-w-reps { margin-right: 10px; }
+.fm-wsep { font-size: 2.1rem; font-weight: 800; line-height: 1; position: relative; z-index: 1; margin: 0 -1px; }
+/* Band hinter den Rädern: markiert die gewählte Zeile (80 px Polster = 2 Einträge à 40 px). */
+.fm-wband { position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--fg) 8%, transparent); pointer-events: none; }
 .fm-ring { position: relative; width: min(64vw, 260px); aspect-ratio: 1; margin: 10px auto 8px; }
 .fm-ring--compact { width: min(44vw, 180px); margin-top: 6px; }
 .fm-ring--compact .fm-ring-time { font-size: 2.6rem; }

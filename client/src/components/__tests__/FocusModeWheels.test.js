@@ -1,0 +1,87 @@
+// @vitest-environment happy-dom
+import { describe, it, expect, beforeEach } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { nextTick } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { createI18nInstance } from '@/i18n'
+import FocusMode from '../FocusMode.vue'
+import { useFocusModeStore } from '@/stores/focusModeStore'
+
+function current(mode, row) {
+  return { key: '0:0', exIndex: 0, rowIndex: 0, exPos: 1, exCount: 3, name: 'Bench Press', setNumber: 1, setTotal: 3, mode, row, targetText: '8–12' }
+}
+
+function setup(cur, lang = 'de') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const i18n = createI18nInstance()
+  i18n.global.locale.value = lang
+  useFocusModeStore().open()
+  const wrapper = mount(FocusMode, {
+    props: { current: cur },
+    global: { plugins: [pinia, i18n], stubs: { teleport: true } }
+  })
+  return wrapper
+}
+
+// Rad "scrollt" im Test: Scroll-Position setzen, Ereignis feuern, Entprellung abwarten (happy-dom rechnet kein Layout, 40 px = Rückfall).
+async function scrollWheel(wrapper, selector, index) {
+  await nextTick() // Rad hat sich nach dem Einhängen auf den Startwert gestellt
+  await nextTick()
+  const el = wrapper.find(selector).element
+  el.scrollTop = index * 40
+  el.dispatchEvent(new Event('scroll'))
+  await new Promise((r) => setTimeout(r, 120))
+  await nextTick()
+}
+
+describe('Großansicht: Drehräder für Kraftsätze', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('Kraftsatz zeigt Räder statt Plus/Minus', () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.5 }))
+    expect(w.find('.fm-wheels').exists()).toBe(true)
+    expect(w.findAll('.fm-step-btn')).toHaveLength(0)
+    expect(w.find('.fm-w-whole .is-on').text()).toBe('62')
+    expect(w.find('.fm-w-dec .is-on').text()).toBe('50')
+    expect(w.find('.fm-w-reps .is-on').text()).toBe('10')
+  })
+
+  it('Gegenfall: Zeitübung (Zeit halten) und Wdh. in fester Zeit behalten ihre bisherige Bedienung', () => {
+    const time = setup(current('time', { durationSeconds: 60 }))
+    expect(time.find('.fm-wheels').exists()).toBe(false)
+    const repsTime = setup(current('repsTime', { reps: 12, durationSeconds: 60 }))
+    expect(repsTime.find('.fm-wheels').exists()).toBe(false)
+    expect(repsTime.findAll('.fm-step-btn')).toHaveLength(2)
+  })
+
+  it('Wischen sendet ganze kg, Nachkomma und Wdh. – mit dem jeweils anderen Wert unverändert', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.5 }))
+    await scrollWheel(w, '.fm-w-whole', 80)
+    await scrollWheel(w, '.fm-w-dec', 1)
+    await scrollWheel(w, '.fm-w-reps', 11) // Index 11 = 12 Wdh.
+    const sets = w.emitted('set')
+    expect(sets).toContainEqual(['weight', 80.5])
+    expect(sets).toContainEqual(['weight', 62.25])
+    expect(sets).toContainEqual(['reps', 12])
+  })
+
+  it('sendet nichts, solange niemand das Rad bewegt (Anzeige ändert den Wert nie)', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.3 }))
+    await new Promise((r) => setTimeout(r, 150))
+    expect(w.emitted('set')).toBeUndefined()
+  })
+
+  it('leeres Wdh.-Feld wird auf das Ziel gesetzt, damit die angezeigte Zahl gespeichert ist', () => {
+    const w = setup(current('weight', { reps: '', weight: 20 }))
+    expect(w.emitted('adjust')).toContainEqual(['reps', 1])
+    const filled = setup(current('weight', { reps: 8, weight: 20 }))
+    expect(filled.emitted('adjust')).toBeUndefined()
+  })
+
+  it('Beschriftung Englisch: Punkt als Trenner', () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.5 }), 'en')
+    expect(w.find('.fm-wsep').text()).toBe('.')
+    expect(w.find('.fm-wheels-labels').text()).toContain('Weight (kg)')
+  })
+})
