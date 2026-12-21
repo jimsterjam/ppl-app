@@ -2716,8 +2716,7 @@ function onFocusSet(field, value) {
   try { triggerAutoSave() } catch {}
 }
 
-// Wiederholungen/Gewicht in der Großansicht wie in der Übersicht (Absprache Jimmy 24.10.): Gewicht in 0,25-kg-Schritten,
-// gedrückt halten wiederholt und beschleunigt.
+// Wiederholungen in der Großansicht (Zeit-Übungen mit Wdh.) wie in der Übersicht (Absprache Jimmy 24.10.): gedrückt halten wiederholt und beschleunigt.
 function onFocusSpin(field, direction, active) {
   const cur = focusCurrent.value
   if (!cur) return
@@ -2729,8 +2728,6 @@ function onFocusSpin(field, direction, active) {
   if (field === 'reps') {
     if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
     else adjustSetField(cur.exIndex, cur.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
   }
 }
 

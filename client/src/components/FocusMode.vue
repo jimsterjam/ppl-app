@@ -178,7 +178,9 @@ const repsValue = computed(() => {
   const v = Math.round(Number(row.value?.reps))
   return Number.isFinite(v) && v > 0 ? Math.min(500, v) : 1
 })
-const repsOptions = computed(() => Array.from({ length: Math.max(100, repsValue.value) }, (_, i) => i + 1))
+// Listen nur neu bauen, wenn ein gespeicherter Wert über den Standardbereich hinausgeht (sonst bliebe das Rad bei jedem Schritt neu).
+const repsMax = computed(() => Math.max(100, repsValue.value))
+const repsOptions = computed(() => Array.from({ length: repsMax.value }, (_, i) => i + 1))
 // Gewicht auf 0,25 kg gerundet (wie die alten Plus/Minus-Schritte); ältere Werte dazwischen werden erst beim Wischen angepasst.
 const weightQuarter = computed(() => {
   const v = Number(row.value?.weight)
@@ -186,7 +188,8 @@ const weightQuarter = computed(() => {
 })
 const weightWhole = computed(() => Math.floor(weightQuarter.value))
 const weightDec = computed(() => weightQuarter.value - weightWhole.value)
-const wholeOptions = computed(() => rangeTo(Math.max(500, weightWhole.value)))
+const wholeMax = computed(() => Math.max(500, weightWhole.value))
+const wholeOptions = computed(() => rangeTo(wholeMax.value))
 function emitWeight(whole, dec) {
   emit('set', 'weight', Math.min(1000, Number((whole + dec).toFixed(2))))
 }
@@ -194,11 +197,14 @@ const onRepsWheel = (v) => emit('set', 'reps', v)
 const onWholeWheel = (v) => emitWeight(v, weightDec.value)
 const onDecWheel = (d) => emitWeight(weightWhole.value, d)
 
-// Ein leeres Wdh.-Feld zeigt das Rad auf der 1: stattdessen vorher auf das Ziel setzen (wie das Plus bisher), damit
-// die angezeigte Zahl auch gespeichert ist.
-watch(() => props.current?.key, () => {
+// Nur bei geöffneter Großansicht (FocusMode ist im Workout immer eingehängt): Was die Räder zeigen, ist auch gespeichert.
+// Leeres Wdh.-Feld -> Ziel (wie das Plus bisher); Gewicht zwischen den 0,25-Schritten (z. B. 62,3) -> auf 0,25 gerundet.
+watch([() => props.current?.key, () => focus.visible], () => {
   const cur = props.current
-  if (cur && cur.mode === 'weight' && !(Number(cur.row?.reps) > 0)) emit('adjust', 'reps', 1)
+  if (!focus.visible || !cur || cur.mode !== 'weight') return
+  if (!(Number(cur.row?.reps) > 0)) emit('adjust', 'reps', 1)
+  const w = Number(cur.row?.weight)
+  if (Number.isFinite(w) && w > 0 && w !== Math.round(w * 4) / 4) emit('set', 'weight', Math.round(w * 4) / 4)
 }, { immediate: true })
 
 // Gedrückt halten wiederholt und beschleunigt (wie die Pfeile in der Übersicht); Tastatur: einzelner Schritt.
@@ -214,7 +220,7 @@ function spinBind(field, direction) {
   }
 }
 function stopAllSpins() {
-  for (const field of ['reps', 'weight']) emit('spin', field, 1, false)
+  emit('spin', 'reps', 1, false)
 }
 onMounted(() => window.addEventListener('pointerup', stopAllSpins))
 onBeforeUnmount(() => { window.removeEventListener('pointerup', stopAllSpins); stopAllSpins() })

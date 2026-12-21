@@ -11,12 +11,12 @@ function current(mode, row) {
   return { key: '0:0', exIndex: 0, rowIndex: 0, exPos: 1, exCount: 3, name: 'Bench Press', setNumber: 1, setTotal: 3, mode, row, targetText: '8–12' }
 }
 
-function setup(cur, lang = 'de') {
+function setup(cur, lang = 'de', open = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const i18n = createI18nInstance()
   i18n.global.locale.value = lang
-  useFocusModeStore().open()
+  if (open) useFocusModeStore().open()
   const wrapper = mount(FocusMode, {
     props: { current: cur },
     global: { plugins: [pinia, i18n], stubs: { teleport: true } }
@@ -66,8 +66,8 @@ describe('Großansicht: Drehräder für Kraftsätze', () => {
     expect(sets).toContainEqual(['reps', 12])
   })
 
-  it('sendet nichts, solange niemand das Rad bewegt (Anzeige ändert den Wert nie)', async () => {
-    const w = setup(current('weight', { reps: 10, weight: 62.3 }))
+  it('sendet nichts, solange niemand das Rad bewegt (Gewicht auf dem Raster)', async () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.5 }))
     await new Promise((r) => setTimeout(r, 150))
     expect(w.emitted('set')).toBeUndefined()
   })
@@ -77,6 +77,19 @@ describe('Großansicht: Drehräder für Kraftsätze', () => {
     expect(w.emitted('adjust')).toContainEqual(['reps', 1])
     const filled = setup(current('weight', { reps: 8, weight: 20 }))
     expect(filled.emitted('adjust')).toBeUndefined()
+  })
+
+  it('Gegenfall: bei geschlossener Großansicht wird nichts vorbelegt oder gespeichert', () => {
+    const w = setup(current('weight', { reps: '', weight: 62.3 }), 'de', false)
+    expect(w.emitted('adjust')).toBeUndefined()
+    expect(w.emitted('set')).toBeUndefined()
+  })
+
+  it('Gewicht zwischen den 0,25-Schritten wird beim Öffnen auf die gezeigte Zahl gerundet', () => {
+    const w = setup(current('weight', { reps: 10, weight: 62.3 }))
+    expect(w.emitted('set')).toEqual([['weight', 62.25]])
+    const onGrid = setup(current('weight', { reps: 10, weight: 62.5 }))
+    expect(onGrid.emitted('set')).toBeUndefined()
   })
 
   it('Beschriftung Englisch: Punkt als Trenner', () => {
