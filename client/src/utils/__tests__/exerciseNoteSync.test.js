@@ -17,16 +17,22 @@ describe('Notizen wandern mit der Übung', () => {
     expect(moveListItem(null, 0, 1)).toBe(false)
   })
 
-  it('Drag&Drop im Composable: Übungen UND Notizen werden gemeinsam verschoben', () => {
+  it('Umsortieren im Composable (Ziehen und Tastatur laufen über moveExercise): Übungen UND Notizen werden gemeinsam verschoben', () => {
     const exercises = [{ name: 'Squat' }, { name: 'Bench' }, { name: 'Row' }]
     const notes = ['Knie vorsichtig', '', 'Rücken gerade']
     const workout = ref({ exercises })
     const ordering = useWorkoutExerciseOrdering(workout, { onMove: (from, to) => moveParallelLists([notes], from, to) })
     ordering.toggleReorder()
-    ordering.onDragStart(0)
-    ordering.onDrop(2)
+    ordering.moveExercise(0, 2)
     expect(workout.value.exercises.map((ex) => ex.name)).toEqual(['Bench', 'Row', 'Squat'])
     expect(notes).toEqual(['', 'Rücken gerade', 'Knie vorsichtig'])
+  })
+
+  it('Gegenprobe: außerhalb des Umordnen-Modus ändert nichts die Reihenfolge', () => {
+    const workout = ref({ exercises: [{ name: 'Squat' }, { name: 'Bench' }] })
+    const ordering = useWorkoutExerciseOrdering(workout)
+    ordering.moveExercise(0, 1)
+    expect(workout.value.exercises.map((ex) => ex.name)).toEqual(['Squat', 'Bench'])
   })
 
   it('Gegenprobe: ohne onMove (alter Stand) blieben die Notizen an ihrer Position', () => {
@@ -35,8 +41,7 @@ describe('Notizen wandern mit der Übung', () => {
     const workout = ref({ exercises })
     const ordering = useWorkoutExerciseOrdering(workout)
     ordering.toggleReorder()
-    ordering.onDragStart(0)
-    ordering.onDrop(1)
+    ordering.moveExercise(0, 1)
     expect(workout.value.exercises.map((ex) => ex.name)).toEqual(['Bench', 'Squat'])
     expect(notes).toEqual(['Knie vorsichtig', '']) // Notiz steht jetzt bei "Bench": genau der Fehler
   })

@@ -1,6 +1,8 @@
 <script setup>
 import { measureModeField } from '@/utils/measureMode'
 import ExerciseList from '@/components/ExerciseList.vue'
+import { GripVertical } from 'lucide-vue-next'
+import { useDragReorder } from '@/composables/useDragReorder'
 
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
@@ -62,7 +64,6 @@ const creating = ref(false)
 const errorMsg = ref('')
 const showTypePicker = ref(false)
 const showMobilePicker = ref(false)
-const draggingIndex = ref(null)
 const planRef = ref(null)
 // Equipment-Filter (dynamisch)
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
@@ -367,15 +368,17 @@ function toggleExercise(exercise) {
 function removeExercise(idx) {
 	selectedExercises.value.splice(idx, 1)
 }
-function onDragStart(idx) { draggingIndex.value = idx }
-function onDrop(idx) {
-	const from = draggingIndex.value
-	if (from === null || from === idx) return
+// Reihenfolge per Griff ziehen (wie im Baukasten der Tages-Workouts, composables/useDragReorder.js)
+function moveSelected(from, to) {
 	const list = selectedExercises.value
+	if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return
 	const [moved] = list.splice(from, 1)
-	list.splice(idx, 0, moved)
-	draggingIndex.value = null
+	list.splice(to, 0, moved)
 }
+const planListRef = ref(null)
+const drag = useDragReorder({ listRef: planListRef, onMove: moveSelected })
+const isDropBefore = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value > i
+const isDropAfter = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value < i
 
 // --- Create Workout ---
 // Gewählte Übungen im Speicherformat - für das Workout (createWorkout) und den Favoriten (saveAsFavorite) identisch.
@@ -679,8 +682,30 @@ watch(() => `${route.query.quick || ''}:${route.query.favoriteStart || ''}`, () 
 			</div>
 			<div v-if="selectedExercises.length > 0" id="workout-plan" ref="planRef" class="selected-exercises">
 				<h3>{{ t('builder.planTitle', { count: selectedExercises.length }) }}</h3>
-				<ul class="selected-exercise-list">
-					<li v-for="(exercise, index) in selectedExercises" :key="exercise._id" class="selected-exercise-item" draggable="true" @dragstart="onDragStart(index)" @dragover.prevent="onDrop(index)">
+				<p v-if="selectedExercises.length > 1" class="drag-hint" data-testid="builder-plan-drag-hint">{{ t('builder.dragHint') }}</p>
+				<ul ref="planListRef" class="selected-exercise-list">
+					<li
+						v-for="(exercise, index) in selectedExercises"
+						:key="exercise._id"
+						class="selected-exercise-item"
+						:class="{ 'selected-exercise-item--lift': drag.draggingIndex.value === index, 'selected-exercise-item--drop-before': isDropBefore(index), 'selected-exercise-item--drop-after': isDropAfter(index) }"
+						:style="drag.draggingIndex.value === index ? { transform: `translateY(${drag.offsetY.value}px)` } : null"
+						:data-drag-index="index"
+					>
+						<button
+							v-if="selectedExercises.length > 1"
+							type="button"
+							class="plan-grip"
+							:aria-label="t('builder.dragAria', { name: getTranslatedExerciseName(exercise.displayName || exercise.name) })"
+							:data-drag-handle="index"
+							data-testid="builder-plan-grip"
+							@pointerdown="drag.onPointerDown($event, index)"
+							@pointermove="drag.onPointerMove"
+							@pointerup="drag.onPointerUp"
+							@pointercancel="drag.onPointerCancel"
+							@lostpointercapture="drag.onPointerCancel"
+							@keydown="drag.onKeydown($event, index, selectedExercises.length)"
+						><GripVertical :size="22" aria-hidden="true" /></button>
 						<span class="exercise-name">{{ getTranslatedExerciseName(exercise.displayName || exercise.name) }}</span>
 						<button class="remove-btn" :aria-label="t('builder.removeExercise')" @click="removeExercise(index)">×</button>
 					</li>
@@ -735,9 +760,15 @@ watch(() => `${route.query.quick || ''}:${route.query.favoriteStart || ''}`, () 
 	border-radius: 12px;
 	border: 1px solid var(--card-border, #e5e7eb);
 	background: var(--surface, #f8fafc);
-	cursor: grab;
+	gap: 6px;
 }
-.selected-exercise-item:active { cursor: grabbing; }
+.selected-exercise-item .exercise-name { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.selected-exercise-item--lift { position: relative; z-index: 2; border-color: var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
+.selected-exercise-item--drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
+.selected-exercise-item--drop-after { box-shadow: 0 3px 0 0 var(--accent); }
+.plan-grip { flex: 0 0 auto; width: 36px; min-width: 36px; padding: 0; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--fg); opacity: 0.7; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plan-grip:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
+.drag-hint { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
 .exercise-name {
 	font-weight: 600;
 	color: var(--fg);
