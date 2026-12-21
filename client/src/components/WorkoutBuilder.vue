@@ -766,7 +766,7 @@ watch(() => `${route.query.quick || ''}:${route.query.favoriteStart || ''}`, () 
 .selected-exercise-item--lift { position: relative; z-index: 2; border-color: var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
 .selected-exercise-item--drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
 .selected-exercise-item--drop-after { box-shadow: 0 3px 0 0 var(--accent); }
-.plan-grip { flex: 0 0 auto; width: 36px; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--fg); opacity: 0.7; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plan-grip { flex: 0 0 auto; width: 36px; min-width: 36px; padding: 0; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--fg); opacity: 0.7; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .plan-grip:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
 .drag-hint { margin: 6px 0 0; color: var(--muted); font-size: 0.85rem; }
 .exercise-name {

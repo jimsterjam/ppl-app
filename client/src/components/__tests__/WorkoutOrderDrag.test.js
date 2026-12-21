@@ -7,6 +7,8 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { defineComponent, ref } from 'vue'
 import { useWorkoutExerciseOrdering } from '@/composables/useWorkoutExerciseOrdering'
 import { moveParallelLists } from '@/utils/exerciseNoteSync'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const Host = defineComponent({
   props: { names: { type: Array, required: true }, notes: { type: Array, required: true } },
@@ -62,7 +64,7 @@ describe('Workout: Reihenfolge per Griff', () => {
     expect(notes).toEqual(['', 'Knie vorsichtig', 'Rücken gerade'])
   })
 
-  it('Ziehen nach oben ans Ende der Liste und zurück-Abbruch', async () => {
+  it('Ziehen nach oben an den Anfang der Liste, danach Abbruch', async () => {
     const { w, notes } = await open()
     await dragTo(w, 2, -30)
     expect(names(w)).toEqual(['Row', 'Squat', 'Bench'])
@@ -88,5 +90,26 @@ describe('Workout: Reihenfolge per Griff', () => {
     await flushPromises()
     expect(names(w)).toEqual(['Squat', 'Bench', 'Row'])
     expect(notes).toEqual(['a', 'b', 'c'])
+  })
+  it('Modus beenden während eines Zugs setzt den Zug zurück', async () => {
+    const { w } = await open()
+    const handle = w.findAll('.handle')[1]
+    await handle.trigger('pointerdown', { pointerId: 1, clientY: 150, button: 0, isPrimary: true })
+    expect(w.vm.drag.draggingIndex.value).toBe(1)
+    await w.find('[data-testid="toggle"]').trigger('click')
+    expect(w.vm.drag.draggingIndex.value).toBe(null)
+  })
+
+  // Die Tests oben mounten nur einen Host. Diese Prüfung hält die echten Vorlagen fest: Fehlt ein Attribut,
+  // das Code oder Ziehen abfragt, fällt es hier auf (Fund Self-Review PR 270: data-ex-index war weggefallen).
+  it('echte Vorlagen tragen die Attribute, die abgefragt werden', () => {
+    const read = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8')
+    const detail = read('../../views/WorkoutDetailView.vue')
+    expect(detail).toContain(':data-ex-index="i"')
+    expect(detail).toContain(':data-drag-index="isReordering ? i : null"')
+    expect(detail).toContain('data-drag-handle')
+    const builder = read('../WorkoutBuilder.vue')
+    expect(builder).toContain(':data-drag-handle="index"')
+    expect(builder).toContain(':data-drag-index="index"')
   })
 })

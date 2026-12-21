@@ -20,6 +20,7 @@ export function useWorkoutExerciseOrdering(workoutRef, { onMove } = {}) {
 
   function toggleReorder() {
     isReordering.value = !isReordering.value
+    if (!isReordering.value) drag.reset() // ein laufender Zug endet mit dem Modus (zweiter Finger auf „Fertig“)
   }
 
   function moveExercise(from, to) {

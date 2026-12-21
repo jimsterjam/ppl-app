@@ -102,5 +102,5 @@ export function useDragReorder({ listRef, onMove }) {
     root?.querySelector(`[data-drag-handle="${to}"]`)?.focus()
   }
 
-  return { draggingIndex, dropIndex, offsetY, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeydown }
+  return { draggingIndex, dropIndex, offsetY, reset, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onKeydown }
 }

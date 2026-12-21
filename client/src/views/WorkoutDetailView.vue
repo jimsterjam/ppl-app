@@ -200,6 +200,7 @@
           <div
             v-for="(ex, i) in workout.exercises || []"
             :key="ex.exerciseId || i"
+            :data-ex-index="i"
             :data-drag-index="isReordering ? i : null"
             class="ex-item"
             :class="{ reordering: isReordering, 'ex-item--lift': isReordering && drag.draggingIndex.value === i, 'ex-item--drop-before': isReordering && isDropBefore(i), 'ex-item--drop-after': isReordering && isDropAfter(i) }"
