@@ -210,6 +210,15 @@ function roundKg(value) {
   return Math.round(value * 100) / 100
 }
 
+/** Kleinster Schritt, den Rad und Plus/Minus beim Gewicht speichern können (Jim 21.12.). */
+export const WEIGHT_GRID_KG = 0.25
+
+/** Vorschlags-Gewichte nur auf dem Raster ausgeben, damit der Nutzer sie genau so übernehmen kann (aus 62,3 + 2,5 wird 64,75). */
+export function toSaveableKg(value) {
+  const v = Number(value)
+  return Number.isFinite(v) ? Math.round(v / WEIGHT_GRID_KG) * WEIGHT_GRID_KG : v
+}
+
 /** Arbeitssätze (ohne Aufwärmsätze und ohne ausdrücklich nicht gemachte Sätze) mit echten Wiederholungen. */
 export function getWorkingSets(exercise = {}) {
   const sets = Array.isArray(exercise?.setDetails) ? exercise.setDetails : []
@@ -248,7 +257,7 @@ function buildSuggestion(info, split, target) {
     increment,
     baseWeight: split.weight,
     // Vorschlag je Hauptsatz (alle gleich, da Hauptsätze dasselbe Gewicht haben).
-    suggestedWeights: split.main.map((set) => roundKg(set.weight + increment)),
+    suggestedWeights: split.main.map((set) => toSaveableKg(roundKg(set.weight + increment))),
     // Anzahl Zusatzsätze letztes Mal - dort gibt es keinen Vorschlag (siehe getSuggestionForSet).
     backoffSets: split.backoff.length
   }

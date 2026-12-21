@@ -9,7 +9,8 @@ import {
   hasDeliberateNote,
   normalizeTrainingGoal,
   isExplosiveExercise,
-  resolveExerciseGoal
+  resolveExerciseGoal,
+  toSaveableKg
 } from '../weightSuggestion.js'
 
 const squat = { name: 'Kniebeugen mit der Langhantel', name_en: 'barbell high bar squat', category: 'Legs', equipment: 'Langhantel', aiMetadata: { exerciseType: 'compound' } }
@@ -24,6 +25,23 @@ const getWeightSuggestion = (info, last, goal, options = {}) =>
 function session(sets) {
   return { name: squat.name, setDetails: sets }
 }
+
+describe('Vorschlags-Gewichte liegen auf dem speicherbaren 0,25-kg-Raster', () => {
+  it('toSaveableKg rundet auf den nächsten 0,25-Schritt', () => {
+    expect(toSaveableKg(64.8)).toBe(64.75)
+    expect(toSaveableKg(62.5)).toBe(62.5)
+    expect(toSaveableKg(62.125)).toBe(62.25)
+  })
+  it('krummer Ausgangswert (62,3) + 2,5 ergibt keinen krummen Vorschlag; Gegenfall: Wert auf dem Raster bleibt exakt', () => {
+    const odd = session([{ reps: 12, weight: 62.3 }, { reps: 12, weight: 62.3 }])
+    const ok = session([{ reps: 12, weight: 60 }, { reps: 12, weight: 60 }])
+    const a = getWeightSuggestion(squat, odd, 'hypertrophy')?.suggestedWeights
+    const b = getWeightSuggestion(squat, ok, 'hypertrophy')?.suggestedWeights
+    expect(a?.length).toBeGreaterThan(0)
+    for (const w of [...a, ...b]) expect((w * 4) % 1).toBe(0)
+    expect(b).toEqual([62.5, 62.5])
+  })
+})
 
 describe('classifyExercise / getRepTarget', () => {
   it('Grundübung aus dem Katalog', () => {
