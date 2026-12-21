@@ -200,23 +200,25 @@
           <div
             v-for="(ex, i) in workout.exercises || []"
             :key="ex.exerciseId || i"
-            :data-ex-index="i"
+            :data-drag-index="isReordering ? i : null"
             class="ex-item"
-                  :class="{ reordering: isReordering, dragging: draggingIndex === i, 'drop-target': dropTargetIndex === i }"
-                  :draggable="isReordering && !isMobile"
-                    @pointerdown="onPointerDown($event, i)"
-                @dragstart="onDragStart(i)"
-                @dragover.prevent="onDragOver(i)"
-                @dragleave.prevent="onDragLeave(i)"
-                @drop.prevent="onDrop(i)"
-                @dragend="stopDrag()"
+            :class="{ reordering: isReordering, 'ex-item--lift': isReordering && drag.draggingIndex.value === i, 'ex-item--drop-before': isReordering && isDropBefore(i), 'ex-item--drop-after': isReordering && isDropAfter(i) }"
+            :style="isReordering && drag.draggingIndex.value === i ? { transform: `translateY(${drag.offsetY.value}px)` } : null"
           >
               <button
                 v-if="isReordering"
+                type="button"
                 class="drag-handle"
                 :title="t('workoutDetail.dragToReorder')"
-                @touchstart.prevent="onTouchStart($event, i)"
-                @pointerdown="onPointerDown($event, i)"
+                :aria-label="t('workoutDetail.dragAria', { name: getTranslatedExerciseName(ex.name) })"
+                :data-drag-handle="i"
+                data-testid="workout-drag-handle"
+                @pointerdown="drag.onPointerDown($event, i)"
+                @pointermove="drag.onPointerMove"
+                @pointerup="drag.onPointerUp"
+                @pointercancel="drag.onPointerCancel"
+                @lostpointercapture="drag.onPointerCancel"
+                @keydown="drag.onKeydown($event, i, (workout.exercises || []).length)"
               ><GripVertical class="btn-icon" aria-hidden="true" /></button>
             <div class="ex-info" :class="{ minimal: isReordering }">
               <template v-if="isReordering">
@@ -1439,18 +1441,9 @@ const {
 
 const {
   isReordering,
-  draggingIndex,
-  dropTargetIndex,
   exListRef,
   toggleReorder,
-  onDragStart,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-  onPointerDown,
-  onTouchStart,
-  stopDrag,
-  cleanupPointerDragListeners
+  drag
 } = useWorkoutExerciseOrdering(workout, {
   // Notizen und die übrigen Listen nach Position wandern mit der Übung (utils/exerciseNoteSync.js).
   onMove: (from, to) => {
@@ -1458,6 +1451,10 @@ const {
     try { triggerAutoSave() } catch {}
   }
 })
+
+// Linie an der Zielstelle: beim Nachuntenziehen unter der Zielzeile, beim Nachobenziehen darüber
+const isDropBefore = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value > i
+const isDropAfter = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value < i
 
 function shouldKeepAsDraft(workoutLike) {
   return shouldKeepAsDraftUtil({ route, workoutLike, isFavoriteSourceRoute })
@@ -4981,7 +4978,6 @@ onBeforeUnmount(() => {
   if (!suppressDraftPersistence.value) {
     persistActiveDraft('before-unmount').catch(() => {})
   }
-  cleanupPointerDragListeners()
 })
 </script>
 
@@ -5122,11 +5118,9 @@ onBeforeUnmount(() => {
 .reorder-hint { color: var(--muted); margin: 0 0 8px; font-size: 0.85rem; }
 .ex-item { padding: 10px 0; border-bottom: 1px solid var(--card-border); }
 .ex-item:last-child { border-bottom: none; }
-.ex-list.reordering { touch-action: pan-y; }
-.ex-item.reordering { cursor: move; }
-.ex-item.dragging { touch-action: none; }
-.ex-item.dragging { opacity: 0.6; transform: scale(0.98); background: color-mix(in oklab, var(--accent) 10%, transparent); border-radius: 8px; }
-.ex-item.drop-target { outline: 2px dashed color-mix(in oklab, var(--accent) 60%, transparent); outline-offset: 4px; background: color-mix(in oklab, var(--accent) 14%, transparent); border-radius: 8px; }
+.ex-item--lift { position: relative; z-index: 2; background: var(--card-bg, var(--surface)); border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); outline: 2px solid var(--accent); outline-offset: -2px; }
+.ex-item--drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
+.ex-item--drop-after { box-shadow: 0 3px 0 0 var(--accent); }
 .media-overlay {
   position: fixed;
   inset: 0;
@@ -5160,7 +5154,8 @@ onBeforeUnmount(() => {
   line-height: 1.35;
   text-align: center;
 }
-.drag-handle { background: transparent; border: none; color: var(--muted); cursor: grab; font-size: 16px; margin-right: 4px; padding: 0; }
+.drag-handle { background: transparent; border: none; color: var(--fg); opacity: 0.7; cursor: grab; font-size: 16px; margin-right: 4px; padding: 0; min-width: 40px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-handle:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
 /* Einheitliches Icon-Set (lucide) statt Emoji/ASCII-Mix (🗑️/📝/⋮⋮/▲▼/＋/−). Icons erben per
    currentColor die Textfarbe des jeweiligen Buttons, damit z.B. der "Entfernen"-Button weiter
    rot bleibt, ohne die Farbe an jeder Stelle neu zu definieren. */
