@@ -82,10 +82,10 @@
                   @pointerup="drag.onPointerUp"
                   @pointercancel="drag.onPointerCancel"
                   @keydown="drag.onKeydown($event, index, rows.length)"
-                ><GripVertical :size="20" aria-hidden="true" /></button>
+                ><GripVertical :size="24" aria-hidden="true" /></button>
                 <span class="row-name">
                   <small v-if="draft.format === 'emom'" class="muted">{{ t('wod.emomSlot', { n: row.slot + 1 }) }}</small>
-                  {{ label(row.mv) }}
+                  <span class="row-name-text" :title="label(row.mv)">{{ label(row.mv) }}</span>
                 </span>
                 <span class="row-tools">
                   <button type="button" class="swap-btn" :aria-label="t('wod.builder.swapAria', { name: label(row.mv) })" data-testid="builder-swap" @click="openSwap(index)"><ArrowLeftRight :size="16" aria-hidden="true" /><span>{{ t('wod.builder.swap') }}</span></button>
@@ -368,16 +368,18 @@ async function save(startToday) {
 .stepper-value { margin: 0; min-width: 72px; text-align: center; font-weight: 700; }
 .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { display: grid; gap: 8px; padding: 10px 12px; }
-.row-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
-.row-name { display: grid; gap: 2px; font-weight: 700; overflow-wrap: anywhere; }
-.grip { flex: 0 0 auto; width: 32px; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.row-top { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.row-name { flex: 1 1 0; min-width: 0; display: grid; gap: 2px; font-weight: 700; text-align: left; overflow-wrap: anywhere; line-height: 1.25; }
+/* Name höchstens zwei Zeilen: die Karte bleibt bei langen Namen so hoch wie bei kurzen */
+.row-name-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.grip { flex: 0 0 auto; width: 36px; min-height: 44px; display: grid; place-items: center; border: none; background: transparent; color: var(--fg); opacity: 0.7; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .grip:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
 .row--lift { position: relative; z-index: 2; border-color: var(--accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); opacity: 0.95; }
 .row--drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
 .row--drop-after { box-shadow: 0 3px 0 0 var(--accent); }
-.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; flex-wrap: wrap; }
+.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; flex-wrap: nowrap; }
 .tool { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); cursor: pointer; }
-.swap-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.swap-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
 .example-note { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--accent); color: var(--fg); font-size: 0.85rem; line-height: 1.4; }
 .tool:disabled { opacity: 0.35; cursor: default; }
 .add-btn, .secondary-btn { min-height: 48px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; cursor: pointer; }
