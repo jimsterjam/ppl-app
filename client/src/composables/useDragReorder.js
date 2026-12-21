@@ -3,7 +3,7 @@
 // Die Zielzeile wird aus den Rechtecken der Zeilen (data-drag-index) bestimmt, nicht per elementFromPoint, damit die
 // gezogene Zeile selbst nicht im Weg ist. Umsortiert wird beim Loslassen (onMove(von, nach)).
 // Tastatur/Screenreader: Pfeil hoch/runter am Griff verschiebt um eine Stelle (der Fokus bleibt am Griff).
-import { nextTick, ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref } from 'vue'
 
 /**
  * @param {{ listRef: import('vue').Ref<HTMLElement|null>, onMove: (from: number, to: number) => void }} options
@@ -14,6 +14,13 @@ export function useDragReorder({ listRef, onMove }) {
   const offsetY = ref(0)
   let pointerId = null
   let startY = 0
+  // Rechtecke der Zeilen VOR dem Ziehen (die gezogene Zeile wird per transform verschoben und läge sonst immer unter dem Finger)
+  let startRects = []
+  let startScroll = 0
+
+  const scrollY = () => (typeof window === 'undefined' ? 0 : window.scrollY || 0)
+  const EDGE_PX = 90
+  const EDGE_STEP = 14
 
   function rowRects() {
     const root = listRef.value
@@ -22,7 +29,9 @@ export function useDragReorder({ listRef, onMove }) {
   }
 
   function targetAt(clientY) {
-    const rects = rowRects()
+    // Ist die Seite beim Ziehen gescrollt, sind die gemerkten Rechtecke um den Scroll-Weg verschoben
+    const shift = scrollY() - startScroll
+    const rects = startRects.map((r) => ({ index: r.index, rect: { top: r.rect.top - shift, bottom: r.rect.bottom - shift } }))
     if (!rects.length) return null
     if (clientY <= rects[0].rect.top) return rects[0].index
     const last = rects[rects.length - 1]
@@ -36,13 +45,17 @@ export function useDragReorder({ listRef, onMove }) {
     dropIndex.value = null
     offsetY.value = 0
     pointerId = null
+    startRects = []
   }
+  onBeforeUnmount(reset)
 
   function onPointerDown(event, index) {
-    if (draggingIndex.value !== null) return
+    if (draggingIndex.value !== null) reset() // ein hängender alter Zug blockiert nie einen neuen
     if (event.pointerType === 'mouse' && event.button !== 0) return
     pointerId = event.pointerId
     startY = event.clientY
+    startRects = rowRects()
+    startScroll = scrollY()
     draggingIndex.value = index
     dropIndex.value = index
     offsetY.value = 0
@@ -53,7 +66,12 @@ export function useDragReorder({ listRef, onMove }) {
   function onPointerMove(event) {
     if (draggingIndex.value === null || event.pointerId !== pointerId) return
     event.preventDefault()
-    offsetY.value = event.clientY - startY
+    // Am oberen/unteren Rand der Seite mitscrollen (der Griff sperrt das normale Scrollen mit touch-action: none)
+    if (typeof window !== 'undefined' && typeof window.scrollBy === 'function') {
+      if (event.clientY < EDGE_PX) window.scrollBy(0, -EDGE_STEP)
+      else if (event.clientY > window.innerHeight - EDGE_PX) window.scrollBy(0, EDGE_STEP)
+    }
+    offsetY.value = event.clientY - startY + (scrollY() - startScroll)
     const target = targetAt(event.clientY)
     if (target !== null) dropIndex.value = target
   }
@@ -66,8 +84,9 @@ export function useDragReorder({ listRef, onMove }) {
     if (to !== null && to !== from) onMove(from, to)
   }
 
+  // Auch bei verlorener Erfassung (Fenster geht auf, App im Hintergrund): Zug abbrechen statt hängen zu bleiben
   function onPointerCancel(event) {
-    if (event.pointerId !== pointerId) return
+    if (pointerId === null || event.pointerId !== pointerId) return
     reset()
   }
 
