@@ -41,6 +41,7 @@
       </div>
       <!-- Nur die selbst angelegten Übungen zeigen (Absprache Jimmy 11.12.). Rein lokaler Filter. -->
       <button
+        v-if="showCustomFilter"
         type="button"
         class="card custom-only-toggle"
         :class="{ active: onlyCustom }"
@@ -249,6 +250,11 @@ const props = defineProps({
   userId: { 
     type: String, 
     default: '' 
+  },
+  // Filter „Nur eigene“: der Baukasten für Tages-Workouts kennt keine eigenen Übungen und blendet ihn aus
+  showCustomFilter: {
+    type: Boolean,
+    default: true
   }
 })
 const emit = defineEmits(['toggle', 'custom-added'])

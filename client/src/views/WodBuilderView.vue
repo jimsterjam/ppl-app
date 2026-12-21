@@ -58,6 +58,7 @@
         <!-- Übungen -->
         <div class="field">
           <span class="label">{{ t('wod.builder.exercisesLabel') }}</span>
+          <p v-if="showExampleNote" class="example-note" data-testid="builder-example-note">{{ t('wod.builder.exampleNote') }}</p>
           <ul class="rows">
             <li v-for="(row, index) in rows" :key="`${row.slot}-${row.index}-${row.mv.exerciseId}`" class="row card" data-testid="builder-row">
               <div class="row-top">
@@ -68,6 +69,7 @@
                 <span class="row-tools">
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveUpAria', { name: label(row.mv) })" :disabled="index === 0" data-testid="builder-up" @click="move(index, -1)"><ArrowUp :size="16" aria-hidden="true" /></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.moveDownAria', { name: label(row.mv) })" :disabled="index === rows.length - 1" data-testid="builder-down" @click="move(index, 1)"><ArrowDown :size="16" aria-hidden="true" /></button>
+                  <button type="button" class="swap-btn" :aria-label="t('wod.builder.swapAria', { name: label(row.mv) })" data-testid="builder-swap" @click="openSwap(index)"><ArrowLeftRight :size="16" aria-hidden="true" /><span>{{ t('wod.builder.swap') }}</span></button>
                   <button type="button" class="tool" :aria-label="t('wod.builder.removeAria', { name: label(row.mv) })" data-testid="builder-remove" @click="removeRow(index)"><Trash2 :size="16" aria-hidden="true" /></button>
                 </span>
               </div>
@@ -79,7 +81,7 @@
             </li>
           </ul>
           <p v-if="draft.format === 'emom'" class="muted">{{ t('wod.builder.emomRepeat') }}</p>
-          <button type="button" class="add-btn" :disabled="!canAdd" data-testid="builder-add" @click="showPicker = true">＋ {{ draft.format === 'emom' ? t('wod.builder.addMinute') : t('wod.builder.addExercise') }}</button>
+          <button type="button" class="add-btn" :disabled="!canAdd" data-testid="builder-add" @click="openAdd">＋ {{ draft.format === 'emom' ? t('wod.builder.addMinute') : t('wod.builder.addExercise') }}</button>
         </div>
 
         <p v-for="problem in problems" :key="problem" class="problem" role="alert" data-testid="builder-problem">{{ t(`wod.builder.problems.${problem}`) }}</p>
@@ -106,16 +108,11 @@
       </template>
     </div>
 
-    <!-- Übungsauswahl: nur die Übungen der fertigen Workouts (Bild, Text und Warm-up sind dort schon da) -->
-    <AppModal v-model="showPicker" :title="t('wod.builder.pickerTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
-      <ul class="picker" data-testid="builder-picker">
-        <li v-for="ex in WOD_BUILDER_EXERCISES" :key="ex.exerciseId">
-          <button type="button" class="picker-item" :data-testid="`builder-pick-${ex.exerciseId}`" @click="addExercise(ex.exerciseId)">
-            <span>{{ wodExerciseLabel(ex.exercise) }}</span>
-            <small class="muted">{{ ex.equipment === 'none' ? t('wod.builder.pickerNoEquipment') : t(`wod.equipment.${ex.equipment}`) }}</small>
-          </button>
-        </li>
-      </ul>
+    <!-- Übungsauswahl: die ganze Übungsliste der App (mit Suche und Filtern wie im Workout-Builder) -->
+    <AppModal v-model="showPicker" :title="swapIndex === null ? t('wod.builder.pickerTitle') : t('wod.builder.pickerSwapTitle')" :show-cancel="false" :confirm-text="t('common.close')" type="info" modal-class="wod-picker-modal">
+      <div class="picker" data-testid="builder-picker">
+        <ExerciseList :show-title="false" :show-controls="true" :show-custom-filter="false" :selectable="true" @toggle="onPickExercise" />
+      </div>
     </AppModal>
   </div>
 </template>
@@ -124,11 +121,14 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowDown, ArrowUp, Trash2 } from 'lucide-vue-next'
+import { ArrowDown, ArrowUp, ArrowLeftRight, Trash2 } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
 import { useWodAccess } from '@/composables/useWodAccess'
-import { WOD_AMOUNT_LIMITS, WOD_BUILDER_EXERCISES, builderExerciseById } from '@/data/wodBuilderExercises'
+import { WOD_AMOUNT_LIMITS, builderExerciseById } from '@/data/wodBuilderExercises'
+import '@/utils/wodBuilderCatalog'
+import ExerciseList from '@/components/ExerciseList.vue'
+import { normalizeCatalogId } from '@/utils/wodExerciseInfo'
 import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
@@ -153,6 +153,9 @@ const isEdit = isCustomWodId(editId)
 const draft = ref(null)
 const step = ref(1)
 const showPicker = ref(false)
+// Zeile, deren Übung gerade getauscht wird (null = neue Übung hinzufügen)
+const swapIndex = ref(null)
+watch(showPicker, (open) => { if (!open) swapIndex.value = null })
 const saving = ref(false)
 const saveError = ref('')
 
@@ -168,6 +171,10 @@ if (isEdit) {
 } else {
   draft.value = emptyDraft('amrap')
 }
+// Hinweis „nur ein Beispiel“: solange die Vorgabe-Übungen und das Format unverändert sind
+const exampleKey = () => JSON.stringify([draft.value?.format, draft.value?.movements, draft.value?.minutes])
+const initialExampleKey = isEdit ? '' : exampleKey()
+const showExampleNote = computed(() => !isEdit && exampleKey() === initialExampleKey)
 
 const label = (mv) => wodExerciseLabel(mv.exercise)
 const unitOf = (mv) => builderExerciseById(mv.exerciseId)?.unit || ''
@@ -208,6 +215,33 @@ function withAmountOf(mv) {
   return unit && Number.isInteger(mv[unit]) ? { ...mv } : newMovement(mv.exerciseId)
 }
 
+function openAdd() {
+  swapIndex.value = null
+  showPicker.value = true
+}
+function openSwap(index) {
+  swapIndex.value = index
+  showPicker.value = true
+}
+function onPickExercise(exercise) {
+  const id = normalizeCatalogId(exercise?.id ?? exercise?.exerciseId ?? exercise?._id)
+  if (!builderExerciseById(id)) return
+  chooseExercise(id)
+}
+function chooseExercise(exerciseId) {
+  if (swapIndex.value === null) addExercise(exerciseId)
+  else swapExercise(swapIndex.value, exerciseId)
+}
+// Übung einer Zeile austauschen: Platz und Minute bleiben, die Menge beginnt mit der Startmenge der neuen Übung
+function swapExercise(index, exerciseId) {
+  const row = rows.value[index]
+  const mv = newMovement(exerciseId, { withAmount: withAmount.value })
+  if (!row || !mv) return
+  const d = draft.value
+  if (d.format === 'emom') d.minutes[row.slot][row.index] = mv
+  else d.movements[index] = mv
+  showPicker.value = false
+}
 function addExercise(exerciseId) {
   const mv = newMovement(exerciseId, { withAmount: withAmount.value })
   if (!mv || !canAdd.value) return
@@ -307,10 +341,12 @@ async function save(startToday) {
 .stepper-value { margin: 0; min-width: 72px; text-align: center; font-weight: 700; }
 .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { display: grid; gap: 8px; padding: 10px 12px; }
-.row-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.row-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
 .row-name { display: grid; gap: 2px; font-weight: 700; overflow-wrap: anywhere; }
-.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.row-tools { display: inline-flex; gap: 4px; flex: 0 0 auto; flex-wrap: wrap; }
 .tool { min-width: 44px; min-height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); cursor: pointer; }
+.swap-btn { min-height: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.example-note { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--accent); color: var(--fg); font-size: 0.85rem; line-height: 1.4; }
 .tool:disabled { opacity: 0.35; cursor: default; }
 .add-btn, .secondary-btn { min-height: 48px; border-radius: 12px; border: 1px solid var(--accent); background: transparent; color: var(--accent-text, var(--accent)); font: inherit; font-weight: 700; cursor: pointer; }
 .add-btn:disabled, .secondary-btn:disabled, .primary-btn:disabled { opacity: 0.45; cursor: default; }
@@ -321,6 +357,5 @@ async function save(startToday) {
 .hints { display: grid; gap: 8px; }
 .hint { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; line-height: 1.4; border: 1px solid var(--card-border); }
 .hint--warn { border-color: var(--warning, #d9a21f); }
-.picker { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 55vh; overflow-y: auto; }
-.picker-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.picker { max-height: 60vh; overflow-y: auto; }
 </style>

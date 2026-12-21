@@ -5,12 +5,33 @@ import { validateWodCustomInput, tabataDurationMin, WOD_CUSTOM_LIMITS } from '..
 const m = (exerciseId, amount) => ({ exerciseId, ...amount })
 const amrap = (over = {}) => ({ name: 'Mein Workout', format: 'amrap', durationMin: 10, movements: [m('1160', { reps: 8 }), m('9019', { seconds: 30 })], ...over })
 
+import catalog from '../../data/exercises.js'
+
+describe('Übungskatalog des Servers', () => {
+  test('ist geladen (sonst wären nur die 26 festen Übungen im Baukasten speicherbar)', () => {
+    assert.ok(Array.isArray(catalog) && catalog.length > 500)
+  })
+})
+
 describe('validateWodCustomInput', () => {
   test('AMRAP: gültiger Aufbau, Übungsname kommt vom Server, Ergebnisart Runden', () => {
     const { value, error } = validateWodCustomInput(amrap({ movements: [{ exerciseId: '1160', exercise: 'ERFUNDEN', reps: 8 }] }))
     assert.equal(error, undefined)
     assert.equal(value.resultType, 'rounds')
     assert.deepEqual(value.movements, [{ exerciseId: '1160', exercise: 'burpee', reps: 8 }])
+  })
+
+  test('Ganze Übungsliste: Katalog-Übungen außerhalb der fertigen Workouts sind erlaubt, Name und Einheit kommen vom Server', () => {
+    // 0002 = 45° side bend (Wiederholungen), 3297 = back lever (measureMode time → Sekunden)
+    const ok = validateWodCustomInput(amrap({ movements: [{ exerciseId: '0002', exercise: 'ERFUNDEN', reps: 10 }, { exerciseId: '3297', seconds: 20 }] }))
+    assert.equal(ok.error, undefined)
+    assert.deepEqual(ok.value.movements, [{ exerciseId: '0002', exercise: '45° side bend', reps: 10 }, { exerciseId: '3297', exercise: 'back lever', seconds: 20 }])
+  })
+
+  test('Gegenfall: Katalog-Übung mit falscher Einheit (Zeit-Übung mit Wdh., Wdh.-Übung mit Sekunden) oder eigene/erfundene ID wird abgelehnt', () => {
+    for (const bad of [[m('3297', { reps: 10 })], [m('0002', { seconds: 30 })], [m('ex_abc', { reps: 5 })], [m('__proto__', { reps: 5 })], [m('x'.repeat(50), { reps: 5 })]]) {
+      assert.equal(validateWodCustomInput(amrap({ movements: bad })).error, 'invalid movements')
+    }
   })
 
   test('Name: Steuerzeichen raus, auf 40 Zeichen gekürzt statt abgelehnt; leer = abgelehnt', () => {

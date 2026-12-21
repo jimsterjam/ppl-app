@@ -2,10 +2,13 @@
 //
 // Regeln (CLAUDE.md, "Regeln für Texteingaben"):
 // - Der Name ist der einzige Freitext: Steuerzeichen raus, auf TEXT_LIMITS.wodCustomName kürzen statt ablehnen.
-// - Übungen nur aus WOD_BUILDER_EXERCISES (feste Liste); der Name der Übung kommt vom Server, nie vom Client.
+// - Übungen nur aus WOD_BUILDER_EXERCISES (feste Werte) oder dem Übungskatalog des Servers (Absprache 20.12.: ganze
+//   Übungsliste); der Name der Übung kommt vom Server, nie vom Client.
 // - Mengen müssen zur Einheit der Übung passen und werden auf feste Grenzen begrenzt; ungültiger Aufbau (falsches
 //   Format, unbekannte Übung, leere Liste) wird abgelehnt (400), weil der Client nur geprüfte Werte schickt.
 import { clampText, TEXT_LIMITS } from './textLimits.js';
+import catalog from '../data/exercises.js';
+import { logger } from './logger.js';
 import { CUSTOM_WOD_ID, RESULT_TYPE_BY_FORMAT, WOD_BUILDER_EXERCISES } from './wodCatalog.js';
 
 export const WOD_CUSTOM_LIMITS = Object.freeze({
@@ -29,9 +32,29 @@ const whole = (v) => {
 };
 const inRange = (n, min, max) => n !== null && n >= min && n <= max;
 
+let catalogById = null;
+const catalogCache = new Map();
+
+/** Übung zur ID: feste Werte der fertigen Workouts, sonst aus dem Katalog (Name = name_en, Sekunden bei measureMode 'time'). */
+export function resolveBuilderExercise(exerciseId) {
+  if (typeof exerciseId !== 'string' || !exerciseId || exerciseId.length > 40) return null;
+  if (Object.prototype.hasOwnProperty.call(WOD_BUILDER_EXERCISES, exerciseId)) return WOD_BUILDER_EXERCISES[exerciseId];
+  if (catalogCache.has(exerciseId)) return catalogCache.get(exerciseId);
+  if (!catalogById) {
+    catalogById = new Map((Array.isArray(catalog) ? catalog : []).map((e) => [String(e.id), e]));
+    // Ohne lesbaren Katalog bleiben nur die 26 festen Übungen speicherbar: das soll im Log stehen, nicht nur als 400 beim Nutzer
+    if (!catalogById.size) logger.error('[wod-custom] Übungskatalog leer oder nicht lesbar: nur die festen Übungen sind speicherbar');
+  }
+  const entry = catalogById.get(exerciseId);
+  const name = entry && typeof entry.name_en === 'string' ? entry.name_en.trim() : '';
+  const result = name ? Object.freeze({ name, unit: entry.measureMode === 'time' ? 'seconds' : 'reps' }) : null;
+  catalogCache.set(exerciseId, result);
+  return result;
+}
+
 function cleanMovement(raw, { withAmount }) {
   const exerciseId = typeof raw?.exerciseId === 'string' ? raw.exerciseId : '';
-  const known = Object.prototype.hasOwnProperty.call(WOD_BUILDER_EXERCISES, exerciseId) ? WOD_BUILDER_EXERCISES[exerciseId] : null;
+  const known = resolveBuilderExercise(exerciseId);
   if (!known) return null;
   const movement = { exerciseId, exercise: known.name };
   if (!withAmount) return movement;
