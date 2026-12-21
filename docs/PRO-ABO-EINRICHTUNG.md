@@ -6,7 +6,7 @@ Stand 17.12.2026. Alles, was im Repo möglich war, ist vorbereitet (Kaufseite, A
 - Server: Webhook `POST /api/revenuecat/webhook`, Produkte `fbe_pro_monthly` und `fbe_pro_yearly`, Ablauf wird auch ohne Webhook durchgesetzt (PR 250, gemergt).
 - App: Kaufseite mit allen Pflichtangaben, „Käufe wiederherstellen“, Abo-Karte in den Einstellungen, Plan-Import für Pro (PR 254).
 - Datenschutzerklärung (App und Website): RevenueCat als Empfänger, Satz zum Abo, Stand 17.12.2026.
-- Schalter `PRO_PURCHASE_ENABLED` steht auf `false`: bis zum Umlegen sieht niemand etwas.
+- Schalter `PRO_PURCHASE_ENABLED` steht seit 20.12. auf `true`, aber `PRO_PURCHASE_ADMIN_ONLY` ebenfalls: den Kauf sehen nur Admin-Konten. **Vor der Einreichung bei Apple `PRO_PURCHASE_ADMIN_ONLY = false` setzen** (eigener PR), sonst kann Apples Prüfung nicht kaufen und lehnt ab.
 
 ## 1. Render (`ppl-app-server`)
 - [ ] *Environment* → `REVENUECAT_WEBHOOK_AUTH` = langer Zufallswert (ca. 40 Zeichen, Buchstaben und Zahlen). Geheimnis: nicht in Chat oder Repo. Ohne die Variable antwortet der Webhook 503 und ändert nichts.
@@ -67,7 +67,7 @@ Für den Test lokal `PRO_PURCHASE_ENABLED = true` in `client/src/config/features
 (Sandbox-Abos laufen stark verkürzt ab; die Dauer zeigt RevenueCat im Dashboard.)
 
 ## 6. Freischalten und einreichen
-1. [ ] `PRO_PURCHASE_ENABLED = true` in einem eigenen PR (kommt von Claude), Server vorher deployt, `REVENUECAT_WEBHOOK_AUTH` gesetzt.
+1. [ ] `PRO_PURCHASE_ADMIN_ONLY = false` in einem eigenen PR (kommt von Claude) direkt vor der Einreichung, Server vorher deployt, `REVENUECAT_WEBHOOK_AUTH` gesetzt.
 2. [ ] App-Version in App Store Connect anlegen, „Was ist neu“ (Abschnitt 7) eintragen, Abos auswählen, zur Prüfung einreichen.
 
 ## 7. Texte
