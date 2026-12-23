@@ -210,6 +210,11 @@ function roundKg(value) {
   return Math.round(value * 100) / 100
 }
 
+/** Zustände des Hinweiskastens, in denen die App ein berechnetes Gewicht nennt (Steigern bzw. zurück zum letzten Gewicht). */
+export function progressionStateSuggestsWeight(state) {
+  return state === 'increase' || state === 'restore'
+}
+
 /** Kleinster Schritt, den Rad und Plus/Minus beim Gewicht speichern können (Jim 21.12.). */
 export const WEIGHT_GRID_KG = 0.25
 

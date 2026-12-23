@@ -10,7 +10,8 @@ import {
   normalizeTrainingGoal,
   isExplosiveExercise,
   resolveExerciseGoal,
-  toSaveableKg
+  toSaveableKg,
+  progressionStateSuggestsWeight
 } from '../weightSuggestion.js'
 
 const squat = { name: 'Kniebeugen mit der Langhantel', name_en: 'barbell high bar squat', category: 'Legs', equipment: 'Langhantel', aiMetadata: { exerciseType: 'compound' } }
@@ -25,6 +26,18 @@ const getWeightSuggestion = (info, last, goal, options = {}) =>
 function session(sets) {
   return { name: squat.name, setDetails: sets }
 }
+
+describe('Hinweis „Nur ein Vorschlag“ nur bei genannten Gewichten', () => {
+  it('Steigern und Zurück zum letzten Gewicht nennen ein Gewicht', () => {
+    expect(progressionStateSuggestsWeight('increase')).toBe(true)
+    expect(progressionStateSuggestsWeight('restore')).toBe(true)
+  })
+  it('Gegenfall: Halten, Knapp dran, Aufbauen, Bestätigen und kein Status zeigen keinen Zusatz', () => {
+    for (const state of ['hold', 'close', 'climb', 'confirm', 'rebuild', undefined, null]) {
+      expect(progressionStateSuggestsWeight(state)).toBe(false)
+    }
+  })
+})
 
 describe('Vorschlags-Gewichte liegen auf dem speicherbaren 0,25-kg-Raster', () => {
   it('toSaveableKg rundet auf den nächsten 0,25-Schritt', () => {

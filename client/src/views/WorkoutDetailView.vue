@@ -324,7 +324,7 @@
                 class="progression-callout"
                 :class="`progression-callout--${progressionStateFor(i)}`"
               >
-                <span>{{ progressionHintText(i) }}</span>
+                <span>{{ progressionHintText(i) }}<template v-if="hintSuggestsWeight(i)"> <b>{{ t('workoutDetail.suggestionOnlyHint') }}</b></template></span>
                 <!-- Erklärung (FAQ-Text) als Fenster direkt im Workout: kein Seitenwechsel, laufende
                      Stoppuhr/Timer bleiben unberührt. -->
                 <button
@@ -1133,7 +1133,7 @@ import { getCurrentInstance } from 'vue'
 import NumberPicker from '@/components/NumberPicker.vue'
 import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
-import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor } from '@/utils/weightSuggestion'
+import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor, progressionStateSuggestsWeight } from '@/utils/weightSuggestion'
 import { buildDeloadExercises, deloadWeight, isAddedLoadExercise } from '@/utils/deloadWorkout'
 import { looksLikeDeload } from '@/utils/deloadDetection'
 import { prepareHistoryCandidates, findRecentSessionExercises, COMPATIBLE_LOOKBACK_SESSIONS } from '@/utils/lastSessionLookup'
@@ -2234,7 +2234,7 @@ const hasDoneWorkingSets = computed(() =>
 )
 const deloadHintText = computed(() => {
   if (workout.value?.completed === true) return t(isDeload.value ? 'deload.hintCompletedOn' : 'deload.hintCompletedOff')
-  return t(isDeload.value ? 'deload.hintOn' : 'deload.hintOff')
+  return isDeload.value ? `${t('deload.hintOn')} ${t('deload.weightsHint')}` : t('deload.hintOff')
 })
 
 // Neu zuweisen von workout.value liest die Notizen aus den Übungen neu (watch(workout)): vorher die getippten dort eintragen.
@@ -3239,6 +3239,11 @@ function progressionHintText(index) {
     : t('workoutDetail.repTargetExplain', { reps: target?.target })
   // Übung ohne Verlauf (z. B. neu aus einer Plan-Vorlage): erklären, womit man startet.
   return lastSessionByIndex.value[index] ? base : `${base} ${t('workoutDetail.startWeightHint')}`
+}
+
+// Hinweise, in denen die App ein berechnetes Gewicht nennt (Steigern bzw. zurück zum letzten Gewicht): zusätzlich klar sagen, dass es nur ein Vorschlag ist.
+function hintSuggestsWeight(index) {
+  return progressionStateSuggestsWeight(progressionStatusByIndex.value[index]?.state)
 }
 
 function formatKg(value) {
