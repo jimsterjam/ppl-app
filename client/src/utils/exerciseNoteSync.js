@@ -11,6 +11,18 @@ export function moveListItem(list, from, to) {
   return true
 }
 
+/**
+ * Füllt parallele Listen auf die Länge der Übungsliste auf (neue Einträge = `fill`). Nötig nach „Übung hinzufügen“:
+ * Sind die Listen kürzer als die Übungen, wandert beim Umsortieren (moveListItem lehnt Positionen außerhalb ab)
+ * die Notiz nicht mit und steht danach bei einer anderen Übung.
+ */
+export function padParallelLists(lists, length, fills = []) {
+  (Array.isArray(lists) ? lists : []).forEach((list, i) => {
+    if (!Array.isArray(list)) return
+    while (list.length < length) list.push(Array.isArray(fills) ? fills[i] : undefined)
+  })
+}
+
 /** Wendet dieselbe Verschiebung auf mehrere parallele Listen an (Nicht-Listen werden übersprungen). */
 export function moveParallelLists(lists, from, to) {
   for (const list of Array.isArray(lists) ? lists : []) moveListItem(list, from, to)

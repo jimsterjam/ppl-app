@@ -1119,6 +1119,12 @@ function onAddExerciseConfirm() {
   }))
   showAddExerciseModal.value = false
   selectedExerciseToAdd.value = null
+  // Notiz-/1RM-Listen laufen nach Position parallel zu den Übungen: die neue Übung bekommt leere Einträge (keine Notiz).
+  padParallelLists(
+    [exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value],
+    workout.value.exercises.length,
+    ['', false, false, undefined, false]
+  )
   ensureSetDetailsStructure()
   try { triggerAutoSave() } catch {}
   // Lädt ein evtl. bereits für diese Übung hinterlegtes 1RM nach (z.B. wenn dieselbe Übung
@@ -1146,7 +1152,7 @@ import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getWorkoutOffline, getExerciseOffline, getAllExercisesOffline, getAllWorkoutsOffline, saveWorkoutOffline, db, deleteMetadata } from '@/utils/offlineStorage'
 import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi, setWorkoutDeload } from '@/api/workouts'
-import { moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
+import { moveParallelLists, padParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
 import { isDefaultExerciseOneRepMaxEligible, isAddedWeightOneRepMaxExercise } from '@/utils/oneRepMaxExercises'
 // import { fetchExercise, fetchExercises } from '@/api/exercises'
 import { useUserStore } from '@/stores/userStore'

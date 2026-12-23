@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { moveListItem, moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '../exerciseNoteSync.js'
+import { padParallelLists, moveListItem, moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '../exerciseNoteSync.js'
 import { useWorkoutExerciseOrdering } from '../../composables/useWorkoutExerciseOrdering.js'
 import { ref } from 'vue'
 
@@ -70,5 +70,39 @@ describe('carryNotesByIdentity', () => {
     const restored = [{ exerciseId: 'b', name: 'Bench Press', note: '' }, { exerciseId: 'b', name: 'Bench Press', note: '' }]
     const current = [{ exerciseId: 'b', name: 'Bench Press', note: 'warm-up' }, { exerciseId: 'b', name: 'Bench Press', note: 'heavy' }]
     expect(carryNotesByIdentity(restored, current).map((ex) => ex.note)).toEqual(['warm-up', 'heavy'])
+  })
+})
+
+describe('Übung hinzufügen: keine fremde Notiz', () => {
+  it('ohne Auffüllen wandert die Notiz beim Umsortieren NICHT mit (Fehlerbild)', () => {
+    const notes = ['Notiz A', '']
+    const workout = ref({ exercises: [{ name: 'A' }, { name: 'B' }, { name: 'Neu', note: '' }] })
+    const ordering = useWorkoutExerciseOrdering(workout, { onMove: (from, to) => moveParallelLists([notes], from, to) })
+    ordering.toggleReorder()
+    ordering.moveExercise(0, 2)
+    expect(notes).toEqual(['Notiz A', ''])
+  })
+
+  it('mit Auffüllen bleibt die Notiz bei ihrer Übung, die neue Übung hat keine', () => {
+    const notes = ['Notiz A', '']
+    const shown = [true, false]
+    const exercises = [{ name: 'A' }, { name: 'B' }]
+    const workout = ref({ exercises })
+    workout.value.exercises.push({ name: 'Neu', note: '' })
+    padParallelLists([notes, shown], 3, ['', false])
+    expect(notes).toEqual(['Notiz A', '', ''])
+    expect(shown).toEqual([true, false, false])
+    const ordering = useWorkoutExerciseOrdering(workout, { onMove: (from, to) => moveParallelLists([notes, shown], from, to) })
+    ordering.toggleReorder()
+    ordering.moveExercise(0, 2)
+    expect(workout.value.exercises.map((e) => e.name)).toEqual(['B', 'Neu', 'A'])
+    expect(notes).toEqual(['', '', 'Notiz A'])
+    expect(syncNotesIntoExercises(workout.value.exercises, notes).map((e) => e.note || '')).toEqual(['', '', 'Notiz A'])
+  })
+
+  it('füllt nie mit Werten anderer Übungen auf und kürzt nichts', () => {
+    const notes = ['x', 'y', 'z']
+    padParallelLists([notes, null], 2, [''])
+    expect(notes).toEqual(['x', 'y', 'z'])
   })
 })
