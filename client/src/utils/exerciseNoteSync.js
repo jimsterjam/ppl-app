@@ -65,3 +65,48 @@ export function carryNotesByIdentity(target, source) {
     return list && list.length > 0 ? { ...exercise, note: list.shift() } : exercise
   })
 }
+
+// --- Notizen vom letzten Workout ---------------------------------------------------------------------------
+// Startet man ein gespeichertes Workout erneut (oder einen Favoriten), stehen die alten Notizen zunächst in den Übungen.
+// Sie sind mit `noteFromPrevious: true` markiert und kommen nur ins neue Workout, wenn der Nutzer sie anfasst
+// (bearbeiten oder selbst löschen: dann fällt die Markierung weg). Unangetastete werden beim Speichern entfernt.
+
+/** Markiert alle Übungen mit nicht leerer Notiz als „Notiz vom letzten Workout“ (neue Liste, Original bleibt unverändert). */
+export function markInheritedNotes(exercises) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise) => {
+    if (!exercise || typeof exercise !== 'object') return exercise
+    const hasNote = typeof exercise.note === 'string' && exercise.note.trim() !== ''
+    if (hasNote) return { ...exercise, noteFromPrevious: true }
+    const { noteFromPrevious: _flag, ...rest } = exercise
+    return rest
+  })
+}
+
+/** Ist die Notiz der Übung unangetastet vom letzten Workout? */
+export function isInheritedNote(exercise) {
+  return exercise?.noteFromPrevious === true
+}
+
+/** Notiztext, der beim Speichern zählt: unangetastete Notizen vom letzten Workout zählen nicht. */
+export function effectiveNote(exercise, liveNote) {
+  if (isInheritedNote(exercise)) return ''
+  if (typeof liveNote === 'string') return liveNote
+  return typeof exercise?.note === 'string' ? exercise.note : ''
+}
+
+/** Je Übung der unangetastete Notiztext vom letzten Workout (sonst null) - gebraucht, damit „Favorit aktualisieren“ sie behält. */
+export function collectInheritedNotes(exercises, liveNotes) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+    if (!isInheritedNote(exercise)) return null
+    const live = Array.isArray(liveNotes) ? liveNotes[index] : undefined
+    return typeof live === 'string' ? live : (typeof exercise.note === 'string' ? exercise.note : '')
+  })
+}
+
+/** Setzt die gesammelten Notizen (collectInheritedNotes) wieder in die gespeicherten Übungen ein - nur für den Favoriten. */
+export function restoreInheritedNotes(exercises, inheritedNotes) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+    const note = Array.isArray(inheritedNotes) ? inheritedNotes[index] : null
+    return typeof note === 'string' && exercise ? { ...exercise, note } : exercise
+  })
+}

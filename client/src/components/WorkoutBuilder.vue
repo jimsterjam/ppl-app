@@ -1,5 +1,6 @@
 <script setup>
 import { measureModeField } from '@/utils/measureMode'
+import { markInheritedNotes } from '@/utils/exerciseNoteSync'
 import ExerciseList from '@/components/ExerciseList.vue'
 import { GripVertical } from 'lucide-vue-next'
 import { useDragReorder } from '@/composables/useDragReorder'
@@ -462,7 +463,11 @@ async function createWorkout() {
 			name: `${currentTypeLabel.value} - ${new Date().toLocaleDateString(String(locale.value).startsWith('de') ? 'de-DE' : 'en-US')}`,
 			type: selectedType.value,
 			userId: userIdComputed.value,
-			exercises: buildSelectedExercisePayload(),
+			// Favorit gestartet: seine Notizen sind Notizen vom letzten Workout (nur Hinweis, siehe exerciseNoteSync.js).
+			// Beim Anpassen des Favoriten sind es dessen eigene Notizen - dort keine Markierung.
+			exercises: favoriteContext.value?.favoriteId && String(route.query?.favoriteAdjust || '') !== '1'
+				? markInheritedNotes(buildSelectedExercisePayload())
+				: buildSelectedExercisePayload(),
 			date: new Date().toISOString(),
 			completed: false,
 			// Ziel des Workouts (im Dashboard abgefragt, siehe utils/workoutGoal.js) - danach fest.

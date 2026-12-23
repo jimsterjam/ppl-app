@@ -7,6 +7,7 @@ import { markOpenSetsNotDone } from './saveReview'
 import { measureModeField } from './measureMode'
 import { sanitizePlanRef } from './trainingPlan'
 import { sanitizeWorkoutOrigin } from './favoriteAsk'
+import { isInheritedNote } from './exerciseNoteSync'
 
 export function getExercisesMissingNotes(exercises = [], getNote) {
   const missing = []
@@ -38,7 +39,7 @@ export function stripDraftFlags(setDetails) {
   })
 }
 
-export function normalizeWorkoutForSave({ workout, exerciseNotes, sessionStopwatchStore, userId, trackingActive = false }) {
+export function normalizeWorkoutForSave({ workout, exerciseNotes, sessionStopwatchStore, userId, trackingActive = false, keepInheritedNotes = false }) {
   const w = workout || {}
   const exercises = (w.exercises || []).map((ex, idx) => {
     const firstWorkingSet = (ex.setDetails || []).find(s => !s.isWarmup)
@@ -57,9 +58,12 @@ export function normalizeWorkoutForSave({ workout, exerciseNotes, sessionStopwat
       ...(ex.replacedFrom ? { replacedFrom: ex.replacedFrom, ...(['today', 'plan'].includes(ex.replacedScope) ? { replacedScope: ex.replacedScope } : {}) } : {}),
       // Vom Nutzer gemerkte Pausendauer (Pausentimer) - nur wenn gesetzt.
       ...(sanitizeCustomRest(ex.restSeconds) ? { restSeconds: ex.restSeconds } : {}),
-      note: Array.isArray(exerciseNotes) && typeof exerciseNotes[idx] !== 'undefined'
-        ? exerciseNotes[idx]
-        : (typeof ex.note === 'string' ? ex.note : '')
+      // Notiz vom letzten Workout, vom Nutzer nicht angefasst: gehört nicht ins neue Workout (nur beim Favorit-Anpassen bleibt sie).
+      note: !keepInheritedNotes && isInheritedNote(ex)
+        ? ''
+        : Array.isArray(exerciseNotes) && typeof exerciseNotes[idx] !== 'undefined'
+          ? exerciseNotes[idx]
+          : (typeof ex.note === 'string' ? ex.note : '')
     }
   })
 
