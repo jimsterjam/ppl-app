@@ -1217,7 +1217,8 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
-import { createFocusStateTracker, applyFocusState } from '@/utils/focusStatePersistence'
+import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
+import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
 import { isExerciseNotDone } from '@/utils/notDoneExercises'
 import { showsReps, showsTime, showsWeight, sanitizeMeasureMode, buildAddedExercise, DURATION_MAX_SECONDS, DURATION_STEP_SECONDS } from '@/utils/measureMode'
@@ -2813,6 +2814,7 @@ watch(() => restTimer.showFinished, (finished) => {
 // Großansicht über ein Neuladen der Seite hinweg merken (iOS beendet die Web-Ansicht im Hintergrund; die Pause läuft
 // weiter, die Großansicht war bisher weg und die App stand in der Übersicht). Siehe utils/focusStatePersistence.js.
 const focusStateTracker = createFocusStateTracker(localStorage)
+watch(() => getViewStateWorkoutId(), (id) => focus.bindWorkout(id), { immediate: true })
 watch([() => focus.active, () => focus.minimized, () => getViewStateWorkoutId()], ([active, minimized, workoutId]) => {
   focusStateTracker.save({ workoutId, active, minimized })
 })
@@ -2822,6 +2824,7 @@ async function restoreFocusAfterReload() {
   if (focus.active || !saved) return
   await nextTick()
   if (!setTrackingActive.value || !doneBarCurrent.value) return
+  focus.restoreTimer(getViewStateWorkoutId(), (key) => key === focusCurrent.value?.key)
   applyFocusState({ saved, focus, restTimer, transition })
 }
 
@@ -2838,9 +2841,21 @@ watch(() => focus.minimized, (minimized) => {
     try { document.querySelector('.set-done-strip')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch {}
   })
 })
+// Seitenwechsel (Menü) oder Verlassen: ein laufender/pausierter Satz-Timer bleibt erhalten und die Großansicht öffnet
+// sich beim Zurückkehren wieder (Fund 24.12.: Timer sprang auf "Start" zurück). Ohne Timer wird alles beendet.
 onBeforeUnmount(() => {
-  focus.close()
-  focusStateTracker.clear()
+  const workoutId = getViewStateWorkoutId()
+  // Nur behalten, wenn das Workout noch läuft und der Timer zu seinem aktuellen Satz gehört (nicht bei Löschen/Abmelden).
+  const keepTimer = focus.timerStarted && setTrackingActive.value && focus.timerKey === focusCurrent.value?.key &&
+    !!getActiveUid()
+  if (keepTimer) {
+    const wasMinimized = focus.minimized
+    focus.suspend()
+    saveFocusState(localStorage, { workoutId, active: true, minimized: wasMinimized })
+  } else {
+    focus.close()
+    focusStateTracker.clear(workoutId)
+  }
 })
 
 // Pausentimer-Vollbild: nächster offener Arbeitssatz ab der Übung der laufenden Pause (diese

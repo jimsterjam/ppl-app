@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { emitTimerSignal, ensureAudioUnlocked } from '@/utils/timerAudio'
+import { belongsToActiveAccount, getActiveUid } from '@/utils/userScopedStorage'
 
 // Fokus-Modus im laufenden Workout (Absprache Jimmy 19.10.): Großansicht, die Satz für Satz durch das Workout führt.
 // Dieser Store hält nur den Zustand der Ansicht (aktiv/minimiert) und den Satz-Timer für Zeitübungen
@@ -8,6 +9,12 @@ import { emitTimerSignal, ensureAudioUnlocked } from '@/utils/timerAudio'
 // Vor jedem Zeit-Satz läuft immer ein 10-Sekunden-Countdown (Absprache Jimmy 18.12.), damit man sich in Position
 // bringen kann. Die Satzzeit beginnt erst danach.
 export const PREP_SECONDS = 10
+// Satz-Timer überlebt Seitenwechsel und App-Neustart (Fund 24.12.: Timer sprang beim Menüwechsel auf Start zurück).
+const TIMER_STATE_BASE = 'ppl_focus_set_timer_v1'
+// Pausierter/gemerkter Timer älter als ein Training gehört zu einem anderen Workout.
+export const TIMER_STATE_MAX_AGE_MS = 6 * 60 * 60 * 1000
+// Je Konto ein eigener Eintrag (Absprache: Zustände gehören zum Konto, nicht zum Gerät).
+const timerStateKey = () => `${TIMER_STATE_BASE}:${getActiveUid() || ''}`
 
 export const useFocusModeStore = defineStore('focusMode', () => {
   const active = ref(false)
@@ -39,6 +46,94 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     if (endsAt.value > 0) return Math.max(0, endsAt.value - Math.max(nowMs.value, startsAt.value))
     return Math.max(0, pausedRemainingMs.value - pausedPrepMs.value)
   })
+
+  // Workout, zu dem der Satz-Timer gehört (setzt die Workout-Ansicht); verhindert, dass ein Timer in ein anderes
+  // Workout oder Konto "wandert" (Satzschlüssel wie "0:0" wiederholen sich in jedem Workout).
+  let ownerWorkoutId = ''
+  function bindWorkout(id) {
+    ownerWorkoutId = String(id || '')
+    if (timerStarted.value) persistTimer()
+  }
+
+  function persistTimer(hadTimer = false) {
+    try {
+      if (!timerKey.value || (endsAt.value <= 0 && pausedRemainingMs.value <= 0)) {
+        // Ein leerer Speicher-Zustand löscht den gemerkten Timer NICHT: ein suspendierter Timer eines anderen
+        // Workouts muss andere Ansichten (close()) überleben. Gelöscht wird über removeSavedTimer() bzw. clearTimer().
+        if (hadTimer) localStorage.removeItem(timerStateKey())
+        return
+      }
+      localStorage.setItem(timerStateKey(), JSON.stringify({
+        uid: getActiveUid(),
+        savedAt: Date.now(),
+        workoutId: ownerWorkoutId,
+        timerKey: timerKey.value,
+        durationSec: durationSec.value,
+        endsAt: endsAt.value,
+        startsAt: startsAt.value,
+        pausedRemainingMs: pausedRemainingMs.value,
+        pausedPrepMs: pausedPrepMs.value
+      }))
+    } catch {}
+  }
+
+  /** Workout wirklich beendet/abgebrochen: gemerkten Timer entfernen (auch den eines suspendierten Timers). */
+  function removeSavedTimer() {
+    cancelAwayEndSignal()
+    try { localStorage.removeItem(timerStateKey()) } catch {}
+  }
+
+  /**
+   * Beim Öffnen des Workouts: laufenden bzw. pausierten Satz-Timer wiederherstellen. Abgelaufene Timer, Timer eines
+   * anderen Kontos oder Workouts und Timer zu einem Satz, den es nicht (mehr) gibt, werden verworfen.
+   */
+  function restoreTimer(workoutId = '', workoutKeyOk = () => true) {
+    if (timerKey.value) return timerStarted.value
+    try {
+      const saved = JSON.parse(localStorage.getItem(timerStateKey()) || 'null')
+      if (saved && !(Date.now() - Number(saved.savedAt) <= TIMER_STATE_MAX_AGE_MS)) {
+        localStorage.removeItem(timerStateKey())
+        return false
+      }
+      const running = saved && saved.endsAt > Date.now()
+      const paused = saved && !saved.endsAt && saved.pausedRemainingMs > 0
+      // Während der Abwesenheit abgelaufen: Satz gilt als gemacht (Abschluss über finishedKey), kein Neustart.
+      if (
+        saved && belongsToActiveAccount(saved) && saved.timerKey && saved.endsAt > 0 && saved.endsAt <= Date.now() &&
+        String(saved.workoutId || '') === String(workoutId || '') && workoutKeyOk(saved.timerKey)
+      ) {
+        cancelAwayEndSignal()
+        localStorage.removeItem(timerStateKey())
+        durationSec.value = Number(saved.durationSec) || 0
+        finishedKey.value = String(saved.timerKey)
+        return false
+      }
+      if (!saved) return false
+      // Defekt oder ohne Restzeit: wegräumen. Gehört er nur zu einem anderen Workout/Satz/Konto: stehen lassen,
+      // damit eine fremde Ansicht den Timer des eigentlichen Workouts nicht löscht.
+      const expiredOther = saved.endsAt > 0 && saved.endsAt <= Date.now() && belongsToActiveAccount(saved) && !!saved.timerKey
+      if (expiredOther) return false
+      if (!belongsToActiveAccount(saved) || !saved.timerKey || !(running || paused)) {
+        localStorage.removeItem(timerStateKey())
+        return false
+      }
+      if (String(saved.workoutId || '') !== String(workoutId || '') || !workoutKeyOk(saved.timerKey)) return false
+      cancelAwayEndSignal()
+      ownerWorkoutId = String(saved.workoutId || '')
+      timerKey.value = String(saved.timerKey)
+      durationSec.value = Number(saved.durationSec) || 0
+      endsAt.value = running ? Number(saved.endsAt) : 0
+      startsAt.value = running ? Number(saved.startsAt) || 0 : 0
+      pausedRemainingMs.value = paused ? Number(saved.pausedRemainingMs) : 0
+      pausedPrepMs.value = paused ? Number(saved.pausedPrepMs) || 0 : 0
+      finishedKey.value = ''
+      lastPrepSecond = null
+      if (running) startTick()
+      return true
+    } catch {
+      return false
+    }
+  }
 
   function stopTick() {
     if (tickId) {
@@ -95,6 +190,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
     stopTick()
+    removeSavedTimer()
     finishedKey.value = key
     emitTimerSignal({ eventKey: `set-end-${key}-${Date.now()}`, soundEnabled: true, kind: 'rest-end', dueAt })
   }
@@ -118,7 +214,48 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     clearTimer()
   }
 
+  /**
+   * Ansicht verlassen (Seitenwechsel): Großansicht schließen, den Satz-Timer aber im Speicher des Geräts behalten
+   * (er läuft über endsAt weiter). Im Arbeitsspeicher wird er geleert; `restoreTimer` prüft Konto, Workout und Satz.
+   */
+  // Endet der Satz, während die Ansicht weg ist (Menüwechsel), bleibt der Ton nicht aus: ein einmaliger Timer meldet
+  // das Satzende; die Rückkehr (restoreTimer) wertet den Satz dann als beendet.
+  let awayEndHandle = null
+  function cancelAwayEndSignal() {
+    if (awayEndHandle) {
+      clearTimeout(awayEndHandle)
+      awayEndHandle = null
+    }
+  }
+  function scheduleAwayEndSignal() {
+    cancelAwayEndSignal()
+    if (endsAt.value <= 0) return
+    const dueAt = endsAt.value
+    const key = timerKey.value
+    awayEndHandle = setTimeout(() => {
+      awayEndHandle = null
+      emitTimerSignal({ eventKey: `set-end-${key}-${dueAt}`, soundEnabled: true, kind: 'rest-end', dueAt })
+    }, Math.max(0, dueAt - Date.now()))
+  }
+
+  function suspend() {
+    active.value = false
+    minimized.value = false
+    persistTimer()
+    stopTick()
+    scheduleAwayEndSignal()
+    timerKey.value = ''
+    durationSec.value = 0
+    endsAt.value = 0
+    startsAt.value = 0
+    pausedRemainingMs.value = 0
+    pausedPrepMs.value = 0
+    lastPrepSecond = null
+    finishedKey.value = ''
+  }
+
   function startTimer(key, seconds) {
+    cancelAwayEndSignal()
     const sec = Math.max(1, Math.round(Number(seconds) || 0))
     ensureAudioUnlocked()
     timerKey.value = String(key)
@@ -131,6 +268,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     endsAt.value = startsAt.value + sec * 1000
     lastPrepSecond = null
     startTick()
+    persistTimer()
     emitPrepSignals()
   }
 
@@ -141,6 +279,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedPrepMs.value = Math.max(0, startsAt.value - now)
     endsAt.value = 0
     stopTick()
+    persistTimer()
   }
 
   function resumeTimer() {
@@ -151,6 +290,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
     startTick()
+    persistTimer()
   }
 
   /** Zeit während des Satzes anpassen (+/- Sekunden). Mindestens 1 s Restzeit bleibt. */
@@ -164,9 +304,11 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       pausedRemainingMs.value = Math.max(pausedPrepMs.value + 1000, pausedRemainingMs.value + delta)
       durationSec.value = Math.max(1, durationSec.value + Math.round(delta / 1000))
     }
+    persistTimer()
   }
 
   function clearTimer() {
+    const hadTimer = !!timerKey.value
     stopTick()
     timerKey.value = ''
     durationSec.value = 0
@@ -176,6 +318,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedPrepMs.value = 0
     lastPrepSecond = null
     finishedKey.value = ''
+    persistTimer(hadTimer)
   }
 
   function consumeFinished() {
@@ -187,7 +330,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   return {
     active, minimized, visible,
     timerKey, durationSec, finishedKey, timerRunning, timerStarted, remainingMs, prepRemainingMs, inPrep,
-    open, minimize, expand, close,
+    open, minimize, expand, close, suspend, restoreTimer, bindWorkout, removeSavedTimer,
     startTimer, pauseTimer, resumeTimer, adjustTimer, clearTimer, consumeFinished, tick
   }
 })

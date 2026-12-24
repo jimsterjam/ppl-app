@@ -10,7 +10,7 @@ trägt ihre Backlog-Änderung mit; bis zum Merge steht sie nur dort).
 Kennzeichnung: **[A]** autonom erlaubt · **[F]** Freigabe von Jimmy nötig · **[P]** wartet auf Jimmy
 (Info, Entscheidung oder Handgriff außerhalb des Repos). Priorität: P1 (zuerst) bis P3.
 
-Zuletzt aktualisiert: 2026-12-21
+Zuletzt aktualisiert: 2026-12-24
 
 ---
 
@@ -84,6 +84,7 @@ finden sollen und was daran geändert wurde. Regel in `CLAUDE.md` (Cloud-Session
 
 | Datum | Fehler | Hätte finden sollen | Geändert |
 |---|---|---|---|
+| 2026-12-24 | Zeit-Übungen: Satz-Timer sprang beim Menüwechsel bzw. App-Neustart auf „Start“ zurück (Ansicht rief beim Verlassen `focus.close()`, Timer wurde nie gespeichert) | Test „Timer überlebt Verlassen der Ansicht“ (es gab nur Tests für Minimieren); Selbst-Review-Funde danach: Timer wanderte zu anderem Workout/Konto (Gegenannahme-Tests ergänzt) | `focusModeStore`: `suspend`/`restoreTimer`/`bindWorkout`, kontogebunden + je Workout; Tests schlagen ohne Fix fehl; Abbruch/Löschen/Abmelden beenden den Timer; View `WorkoutDetailView` nicht komponentengetestet (offen) |
 | 2026-12-20 | Übungsnotizen: Nach dem Verschieben von Übungen (Drag & Drop) blieben die Notizen an ihrer Position und erschienen bei anderen Übungen; ein neu gesetztes Workout-Objekt (Körpergewicht-Eingabe, Deload-Umrechnung) setzte getippte Notizen auf den alten Stand zurück (per Code-Lektüre gefunden, kein Produktionsbericht) | Test, der Reihenfolge und Notizen zusammen prüft (Gegenannahme: Notiz folgt der Übung) | `exerciseNoteSync.js` mit Test (inkl. Gegenprobe ohne Fix), `onMove` im Ordering-Composable, Notizen vor Neusetzen zurückschreiben; kein UI-Klicktest vorhanden |
 | 2026-12-16 | KI-Feedback: Körpergewicht-Übung (3×10 ohne Gewicht, erste Session) hieß „keine Daten, nicht gemacht“ und stand doppelt im Text; außerdem leere Übungsliste bei „Andere Übung wählen“ im Tausch-Fenster | Test, der den Prompt für eine erste Session rendert (es gab nur Tests mit Vorher-Session), und ein Test des Tausch-Fensters mit der echten Übungsliste aus der View | `current_sets_list` im Prompt + Verifier, Volumen-Listen nur mit echten Änderungen (`firstSessionBodyweightPrompt.test.js`), Liste wird beim Öffnen des Tausch-Fensters geladen (dafür noch KEIN Test: die View ist nicht komponentengetestet, offen) |
 | 2026-12-15 | „Workout aus Text“: Jim sah bei „4 × 5“ nur die Sätze, nicht die Wdh. (Test lief gegen einen Server ohne den neuen Modus bzw. über einen defekten Tunnel) | Prüf-Log im Server (Modus, Zahl der Übungen mit Wdh.), Hinweis in der Übergabe, welcher Server die App bedient | Log `[plan-import] Modus workout`; Satz-Regel nennt „×“ und Leerzeichen ausdrücklich |
