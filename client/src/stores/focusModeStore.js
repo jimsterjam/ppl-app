@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { emitTimerSignal, ensureAudioUnlocked } from '@/utils/timerAudio'
+import { belongsToActiveAccount, getActiveUid } from '@/utils/userScopedStorage'
 
 // Fokus-Modus im laufenden Workout (Absprache Jimmy 19.10.): Großansicht, die Satz für Satz durch das Workout führt.
 // Dieser Store hält nur den Zustand der Ansicht (aktiv/minimiert) und den Satz-Timer für Zeitübungen
@@ -8,6 +9,8 @@ import { emitTimerSignal, ensureAudioUnlocked } from '@/utils/timerAudio'
 // Vor jedem Zeit-Satz läuft immer ein 10-Sekunden-Countdown (Absprache Jimmy 18.12.), damit man sich in Position
 // bringen kann. Die Satzzeit beginnt erst danach.
 export const PREP_SECONDS = 10
+// Satz-Timer überlebt Seitenwechsel und App-Neustart (Fund 24.12.: Timer sprang beim Menüwechsel auf Start zurück).
+const TIMER_STATE_KEY = 'ppl_focus_set_timer_v1'
 
 export const useFocusModeStore = defineStore('focusMode', () => {
   const active = ref(false)
@@ -39,6 +42,57 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     if (endsAt.value > 0) return Math.max(0, endsAt.value - Math.max(nowMs.value, startsAt.value))
     return Math.max(0, pausedRemainingMs.value - pausedPrepMs.value)
   })
+
+  function persistTimer() {
+    try {
+      if (!timerKey.value || (endsAt.value <= 0 && pausedRemainingMs.value <= 0)) {
+        localStorage.removeItem(TIMER_STATE_KEY)
+        return
+      }
+      localStorage.setItem(TIMER_STATE_KEY, JSON.stringify({
+        uid: getActiveUid(),
+        timerKey: timerKey.value,
+        durationSec: durationSec.value,
+        endsAt: endsAt.value,
+        startsAt: startsAt.value,
+        pausedRemainingMs: pausedRemainingMs.value,
+        pausedPrepMs: pausedPrepMs.value
+      }))
+    } catch {}
+  }
+
+  /** Beim Öffnen des Workouts: laufenden bzw. pausierten Satz-Timer wiederherstellen (abgelaufene verwerfen). */
+  function restoreTimer(workoutKeyOk = () => true) {
+    if (timerKey.value) {
+      // Timer lief im Speicher weiter (nur der Tick war beim Seitenwechsel gestoppt)
+      if (endsAt.value > 0) {
+        startTick()
+        tick()
+      }
+      return timerStarted.value
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem(TIMER_STATE_KEY) || 'null')
+      const running = saved && saved.endsAt > Date.now()
+      const paused = saved && !saved.endsAt && saved.pausedRemainingMs > 0
+      if (!saved || !belongsToActiveAccount(saved) || !saved.timerKey || !(running || paused) || !workoutKeyOk(saved.timerKey)) {
+        localStorage.removeItem(TIMER_STATE_KEY)
+        return false
+      }
+      timerKey.value = String(saved.timerKey)
+      durationSec.value = Number(saved.durationSec) || 0
+      endsAt.value = running ? Number(saved.endsAt) : 0
+      startsAt.value = running ? Number(saved.startsAt) || 0 : 0
+      pausedRemainingMs.value = paused ? Number(saved.pausedRemainingMs) : 0
+      pausedPrepMs.value = paused ? Number(saved.pausedPrepMs) || 0 : 0
+      finishedKey.value = ''
+      lastPrepSecond = null
+      if (running) startTick()
+      return true
+    } catch {
+      return false
+    }
+  }
 
   function stopTick() {
     if (tickId) {
@@ -95,6 +149,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
     stopTick()
+    persistTimer()
     finishedKey.value = key
     emitTimerSignal({ eventKey: `set-end-${key}-${Date.now()}`, soundEnabled: true, kind: 'rest-end', dueAt })
   }
@@ -118,6 +173,14 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     clearTimer()
   }
 
+  /** Ansicht verlassen (Seitenwechsel): Großansicht schließen, den Satz-Timer aber behalten (er läuft über endsAt weiter). */
+  function suspend() {
+    active.value = false
+    minimized.value = false
+    stopTick()
+    persistTimer()
+  }
+
   function startTimer(key, seconds) {
     const sec = Math.max(1, Math.round(Number(seconds) || 0))
     ensureAudioUnlocked()
@@ -131,6 +194,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     endsAt.value = startsAt.value + sec * 1000
     lastPrepSecond = null
     startTick()
+    persistTimer()
     emitPrepSignals()
   }
 
@@ -141,6 +205,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedPrepMs.value = Math.max(0, startsAt.value - now)
     endsAt.value = 0
     stopTick()
+    persistTimer()
   }
 
   function resumeTimer() {
@@ -151,6 +216,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
     startTick()
+    persistTimer()
   }
 
   /** Zeit während des Satzes anpassen (+/- Sekunden). Mindestens 1 s Restzeit bleibt. */
@@ -164,6 +230,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       pausedRemainingMs.value = Math.max(pausedPrepMs.value + 1000, pausedRemainingMs.value + delta)
       durationSec.value = Math.max(1, durationSec.value + Math.round(delta / 1000))
     }
+    persistTimer()
   }
 
   function clearTimer() {
@@ -176,6 +243,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     pausedPrepMs.value = 0
     lastPrepSecond = null
     finishedKey.value = ''
+    persistTimer()
   }
 
   function consumeFinished() {
@@ -187,7 +255,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   return {
     active, minimized, visible,
     timerKey, durationSec, finishedKey, timerRunning, timerStarted, remainingMs, prepRemainingMs, inPrep,
-    open, minimize, expand, close,
+    open, minimize, expand, close, suspend, restoreTimer,
     startTimer, pauseTimer, resumeTimer, adjustTimer, clearTimer, consumeFinished, tick
   }
 })

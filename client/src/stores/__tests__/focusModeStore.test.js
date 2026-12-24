@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 
@@ -135,5 +136,55 @@ describe('Fokus-Modus: Ansicht und Satz-Timer', () => {
       expect(store.inPrep).toBe(false)
       expect(store.timerStarted).toBe(false)
     })
+  })
+})
+
+// Fund 24.12.: Menüwechsel (Ansicht verlassen) setzte den Satz-Timer zurück.
+describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-24T10:00:00Z'))
+    localStorage.clear()
+    setActivePinia(createPinia())
+  })
+  afterEach(() => {
+    useFocusModeStore().close()
+    vi.useRealTimers()
+  })
+
+  it('suspend() behält den laufenden Timer, close() beendet ihn', () => {
+    const store = useFocusModeStore()
+    store.open()
+    store.startTimer('0:0', 120)
+    store.suspend()
+    expect(store.active).toBe(false)
+    expect(store.timerStarted).toBe(true)
+    vi.advanceTimersByTime(40_000)
+    store.restoreTimer()
+    expect(store.remainingMs).toBeGreaterThan(80_000)
+    expect(store.remainingMs).toBeLessThanOrEqual(90_000)
+    store.close()
+    expect(store.timerStarted).toBe(false)
+  })
+
+  it('stellt den Timer nach App-Neustart aus dem Speicher wieder her', () => {
+    useFocusModeStore().startTimer('1:2', 120)
+    vi.advanceTimersByTime(30_000)
+    setActivePinia(createPinia())
+    const fresh = useFocusModeStore()
+    expect(fresh.timerStarted).toBe(false)
+    expect(fresh.restoreTimer()).toBe(true)
+    expect(fresh.timerKey).toBe('1:2')
+    expect(fresh.timerRunning).toBe(true)
+  })
+
+  it('verwirft abgelaufene Timer und Timer eines anderen Satzes', () => {
+    useFocusModeStore().startTimer('1:2', 30)
+    vi.advanceTimersByTime(120_000)
+    setActivePinia(createPinia())
+    expect(useFocusModeStore().restoreTimer()).toBe(false)
+    useFocusModeStore().startTimer('1:2', 600)
+    setActivePinia(createPinia())
+    expect(useFocusModeStore().restoreTimer((k) => k === '9:9')).toBe(false)
   })
 })

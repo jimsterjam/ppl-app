@@ -2822,6 +2822,7 @@ async function restoreFocusAfterReload() {
   if (focus.active || !saved) return
   await nextTick()
   if (!setTrackingActive.value || !doneBarCurrent.value) return
+  focus.restoreTimer((key) => key === focusCurrent.value?.key)
   applyFocusState({ saved, focus, restTimer, transition })
 }
 
@@ -2838,9 +2839,19 @@ watch(() => focus.minimized, (minimized) => {
     try { document.querySelector('.set-done-strip')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch {}
   })
 })
+// Seitenwechsel (Menü) oder Verlassen: ein laufender/pausierter Satz-Timer bleibt erhalten und die Großansicht öffnet
+// sich beim Zurückkehren wieder (Fund 24.12.: Timer sprang auf "Start" zurück). Ohne Timer wird alles beendet.
 onBeforeUnmount(() => {
-  focus.close()
-  focusStateTracker.clear()
+  const keepTimer = focus.timerStarted
+  const workoutId = getViewStateWorkoutId()
+  if (keepTimer) {
+    focus.suspend()
+    focusStateTracker.clear()
+    focusStateTracker.save({ workoutId, active: true, minimized: false })
+  } else {
+    focus.close()
+    focusStateTracker.clear()
+  }
 })
 
 // Pausentimer-Vollbild: nächster offener Arbeitssatz ab der Übung der laufenden Pause (diese
