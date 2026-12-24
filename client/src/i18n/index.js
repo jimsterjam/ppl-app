@@ -91,6 +91,7 @@ export const messages = {
     },
     nav: {
       goToActiveWorkout: 'Zum laufenden Workout',
+      workout: 'Workout',
       home: 'Home',
       stats: 'Stats',
       exercises: 'Übungen',
@@ -2443,6 +2444,7 @@ export const messages = {
     },
     nav: {
       goToActiveWorkout: 'Go to active workout',
+      workout: 'Workout',
       home: 'Home',
       stats: 'Stats',
       exercises: 'Exercises',

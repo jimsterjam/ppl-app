@@ -169,7 +169,7 @@ onBeforeUnmount(unlock)
   position: fixed;
   left: 10px;
   right: 10px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+  bottom: max(calc(env(safe-area-inset-bottom, 0px) + 78px), calc(var(--native-tab-bar-clearance, 0px) + 8px));
   z-index: 1250;
   display: flex;
   align-items: center;

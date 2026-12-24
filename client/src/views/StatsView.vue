@@ -220,6 +220,7 @@ import { useUserStore } from '@/stores/userStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
+import { useScrollLock } from '@/composables/useScrollLock'
 import HeaderBar from '@/components/HeaderBar.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import AppModal from '@/components/AppModal.vue'
@@ -525,6 +526,9 @@ const calendarDays = computed(() => {
 
 // Kalender-Tag Overlay
 const calendarDayOverlay = ref(null) // { key, label, workouts }
+// Tages-Fenster wie jedes Fenster sperren: Scroll im Hintergrund und die native Tab-Leiste (liegt über der Web-Ansicht) ausblenden
+const dayOverlayScrollLock = useScrollLock()
+watch(calendarDayOverlay, (open) => (open ? dayOverlayScrollLock.lock() : dayOverlayScrollLock.unlock()))
 
 function openDayOverlay(day) {
   if (!day.active) return
@@ -836,6 +840,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  dayOverlayScrollLock.unlock()
   if (typeof window !== 'undefined') {
     window.removeEventListener(OFFLINE_WORKOUTS_UPDATED_EVENT, handleOfflineWorkoutsUpdated)
   }
