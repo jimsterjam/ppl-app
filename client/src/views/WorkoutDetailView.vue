@@ -324,7 +324,7 @@
                 class="progression-callout"
                 :class="`progression-callout--${progressionStateFor(i)}`"
               >
-                <span>{{ progressionHintText(i) }}</span>
+                <span>{{ progressionHintText(i) }}<template v-if="hintSuggestsWeight(i)"> <b>{{ t('workoutDetail.suggestionOnlyHint') }}</b></template></span>
                 <!-- Erklärung (FAQ-Text) als Fenster direkt im Workout: kein Seitenwechsel, laufende
                      Stoppuhr/Timer bleiben unberührt. -->
                 <button
@@ -1029,7 +1029,7 @@
       @adjust-next="onNextSetAdjust"
       @spin-next="onNextSetSpin"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -1133,7 +1133,7 @@ import { getCurrentInstance } from 'vue'
 import NumberPicker from '@/components/NumberPicker.vue'
 import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
-import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor } from '@/utils/weightSuggestion'
+import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor, progressionStateSuggestsWeight } from '@/utils/weightSuggestion'
 import { buildDeloadExercises, deloadWeight, isAddedLoadExercise } from '@/utils/deloadWorkout'
 import { looksLikeDeload } from '@/utils/deloadDetection'
 import { prepareHistoryCandidates, findRecentSessionExercises, COMPATIBLE_LOOKBACK_SESSIONS } from '@/utils/lastSessionLookup'
@@ -2234,7 +2234,7 @@ const hasDoneWorkingSets = computed(() =>
 )
 const deloadHintText = computed(() => {
   if (workout.value?.completed === true) return t(isDeload.value ? 'deload.hintCompletedOn' : 'deload.hintCompletedOff')
-  return t(isDeload.value ? 'deload.hintOn' : 'deload.hintOff')
+  return isDeload.value ? `${t('deload.hintOn')} ${t('deload.weightsHint')}` : t('deload.hintOff')
 })
 
 // Neu zuweisen von workout.value liest die Notizen aus den Übungen neu (watch(workout)): vorher die getippten dort eintragen.
@@ -2704,8 +2704,19 @@ function onFocusAdjust(field, direction) {
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
 }
 
-// Wiederholungen/Gewicht in der Großansicht wie in der Übersicht (Absprache Jimmy 24.10.): Gewicht in 0,25-kg-Schritten,
-// gedrückt halten wiederholt und beschleunigt.
+// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
+// 0–1000 (auf 2 Nachkommastellen, nie auf 0,25 gerundet) werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
+function onFocusSet(field, value) {
+  const row = focusCurrent.value?.row
+  const n = Number(value)
+  if (!row || !Number.isFinite(n)) return
+  if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
+  else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
+  else return
+  try { triggerAutoSave() } catch {}
+}
+
+// Wiederholungen in der Großansicht (Zeit-Übungen mit Wdh.) wie in der Übersicht (Absprache Jimmy 24.10.): gedrückt halten wiederholt und beschleunigt.
 function onFocusSpin(field, direction, active) {
   const cur = focusCurrent.value
   if (!cur) return
@@ -2717,8 +2728,6 @@ function onFocusSpin(field, direction, active) {
   if (field === 'reps') {
     if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
     else adjustSetField(cur.exIndex, cur.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
   }
 }
 
@@ -3230,6 +3239,11 @@ function progressionHintText(index) {
     : t('workoutDetail.repTargetExplain', { reps: target?.target })
   // Übung ohne Verlauf (z. B. neu aus einer Plan-Vorlage): erklären, womit man startet.
   return lastSessionByIndex.value[index] ? base : `${base} ${t('workoutDetail.startWeightHint')}`
+}
+
+// Hinweise, in denen die App ein berechnetes Gewicht nennt (Steigern bzw. zurück zum letzten Gewicht): zusätzlich klar sagen, dass es nur ein Vorschlag ist.
+function hintSuggestsWeight(index) {
+  return progressionStateSuggestsWeight(progressionStatusByIndex.value[index]?.state)
 }
 
 function formatKg(value) {
