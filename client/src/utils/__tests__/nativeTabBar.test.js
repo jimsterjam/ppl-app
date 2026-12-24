@@ -142,6 +142,8 @@ describe('nativeTabBar: Brücke zur echten iOS-Tab-Leiste', () => {
       )
       expect(state.tabs.map((t) => t.symbol)).toEqual(['house', 'chart.bar', 'dumbbell', 'gearshape', 'timer'])
       expect(state.selected).toBe('__workout__')
+      // nur der Workout-Tab ist fest grün (läuft gerade), die anderen folgen der Leistenfarbe
+      expect(state.tabs.map((t) => t.color)).toEqual([undefined, undefined, undefined, undefined, '#34C759'])
     })
 
     it('Gegenfall: Auswahl nicht in der Liste (z.B. FAQ während eines Workouts) -> erster Tab statt ins Leere', async () => {

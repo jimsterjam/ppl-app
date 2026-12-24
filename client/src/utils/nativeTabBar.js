@@ -165,6 +165,9 @@ export function __resetNativeTabBarForTests() {
  * Tab-Liste für das Plugin. Reihenfolge und Auswahl kommen aus BottomNav.vue; hier nur die Zuordnung zu SF-Symbolen.
  * Ein unbekanntes Symbol zeigt das Plugin als Kreis, die Leiste bleibt benutzbar.
  */
+const WORKOUT_TAB_KEY = '__workout__'
+const WORKOUT_TAB_COLOR = '#34C759'
+
 export const NATIVE_TAB_SYMBOLS = {
   '/dashboard': 'house',
   '/stats': 'chart.bar',
@@ -182,7 +185,9 @@ export function buildNativeTabsState(items, selectedKey) {
   const tabs = items.map((item) => ({
     id: item.key,
     title: item.label,
-    symbol: NATIVE_TAB_SYMBOLS[item.key] || 'circle'
+    symbol: NATIVE_TAB_SYMBOLS[item.key] || 'circle',
+    // Fest grün (Absprache Jim 24.12.): zeigt, dass ein Workout läuft, auch wenn ein anderer Tab gewählt ist
+    ...(item.key === WORKOUT_TAB_KEY ? { color: WORKOUT_TAB_COLOR } : {})
   }))
   const selected = tabs.some((tab) => tab.id === selectedKey) ? selectedKey : (tabs[0]?.id ?? null)
   return { tabs, selected }

@@ -16,7 +16,7 @@ import UIKit
 /// CSS-Variable --native-tab-bar-clearance an (Mitteilungen, Pausen-Leiste).
 ///
 /// - isAvailable(): { available: true }
-/// - setTabs({ tabs: [{ id, title, symbol }], selected }): baut die Leiste auf bzw. aktualisiert sie. Antwort { clearance }.
+/// - setTabs({ tabs: [{ id, title, symbol, color? }], selected }): baut die Leiste auf bzw. aktualisiert sie. Antwort { clearance }.
 /// - setSelected({ id }): wählt programmatisch (löst KEIN tabSelected aus).
 /// - setHidden({ hidden }): blendet die Leiste animiert aus/ein (Fenster, Vollbild-Timer).
 /// - setStyle({ dark, tint }): Hell/Dunkel der App (unabhängig vom System) und Akzentfarbe ("#rrggbb", "rgb(...)", "color(srgb ...)").
@@ -65,6 +65,15 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
                 let symbol = tab["symbol"] as? String ?? "circle"
                 let image = UIImage(systemName: symbol) ?? UIImage(systemName: "circle")
                 let item = UITabBarItem(title: title, image: image, tag: index)
+                // Feste Farbe (z.B. grüner Workout-Tab, solange ein Workout läuft): Symbol und Titel in dieser Farbe, auch wenn gewählt.
+                if let colorText = tab["color"] as? String, let color = NativeTabBarPlugin.parseColor(colorText) {
+                    let tinted = image?.withTintColor(color, renderingMode: .alwaysOriginal)
+                    item.image = tinted
+                    item.selectedImage = tinted
+                    let attributes: [NSAttributedString.Key: Any] = [.foregroundColor: color]
+                    item.setTitleTextAttributes(attributes, for: .normal)
+                    item.setTitleTextAttributes(attributes, for: .selected)
+                }
                 item.accessibilityLabel = title
                 ids.append(id)
                 items.append(item)
