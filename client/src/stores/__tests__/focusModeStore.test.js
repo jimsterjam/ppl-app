@@ -5,7 +5,7 @@ import { setActivePinia, createPinia } from 'pinia'
 const signal = vi.hoisted(() => vi.fn())
 vi.mock('@/utils/timerAudio', () => ({ emitTimerSignal: signal, ensureAudioUnlocked: vi.fn() }))
 
-import { useFocusModeStore } from '../focusModeStore.js'
+import { useFocusModeStore, TIMER_STATE_MAX_AGE_MS } from '../focusModeStore.js'
 
 // Fokus-Modus (Absprache Jimmy 19.10.): Ansicht minimieren darf den Satz-Timer nicht beenden.
 describe('Fokus-Modus: Ansicht und Satz-Timer', () => {
@@ -147,9 +147,10 @@ describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
     localStorage.clear()
     setActivePinia(createPinia())
   })
-  afterEach(() => {
+  afterEach(async () => {
     useFocusModeStore().close()
     vi.useRealTimers()
+    ;(await import('@/utils/userScopedStorage')).__resetUserScopedStorageForTests()
   })
 
   function startAndSuspend(workoutId = 'w1', key = '0:0', sec = 120) {
@@ -230,11 +231,31 @@ describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
   })
 
   it('verwirft den Timer eines anderen Kontos', async () => {
-    const { setActiveUid, __resetUserScopedStorageForTests } = await import('@/utils/userScopedStorage')
+    const { setActiveUid } = await import('@/utils/userScopedStorage')
     setActiveUid('uid-a')
     startAndSuspend('draft', '0:0', 600)
     setActiveUid('uid-b')
     expect(useFocusModeStore().restoreTimer('draft')).toBe(false)
-    __resetUserScopedStorageForTests()
+    // Konto A behält seinen Timer (je Konto ein Eintrag), Konto B hat keinen gelöscht
+    setActiveUid('uid-a')
+    expect(useFocusModeStore().restoreTimer('draft')).toBe(true)
+  })
+
+  it('verwirft einen Timer, der älter als ein Training ist (z. B. pausiert vergessen)', () => {
+    const store = useFocusModeStore()
+    store.bindWorkout('w1')
+    store.startTimer('0:0', 600)
+    vi.advanceTimersByTime(10_000)
+    store.pauseTimer()
+    store.suspend()
+    vi.advanceTimersByTime(TIMER_STATE_MAX_AGE_MS + 1000)
+    expect(store.restoreTimer('w1')).toBe(false)
+  })
+
+  it('fremdes Workout/falscher Satz löscht den gemerkten Timer nicht', () => {
+    const store = startAndSuspend('w1', '0:0', 600)
+    expect(store.restoreTimer('w2')).toBe(false)
+    expect(store.restoreTimer('w1', () => false)).toBe(false)
+    expect(store.restoreTimer('w1')).toBe(true)
   })
 })

@@ -1217,7 +1217,7 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
-import { createFocusStateTracker, applyFocusState } from '@/utils/focusStatePersistence'
+import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
 import { isExerciseNotDone } from '@/utils/notDoneExercises'
@@ -2850,7 +2850,7 @@ onBeforeUnmount(() => {
     !!getActiveUid()
   if (keepTimer) {
     focus.suspend()
-    focusStateTracker.save({ workoutId, active: true, minimized: false })
+    saveFocusState(localStorage, { workoutId, active: true, minimized: false })
   } else {
     focus.close()
     focusStateTracker.clear(workoutId)

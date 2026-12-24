@@ -10,7 +10,11 @@ import { belongsToActiveAccount, getActiveUid } from '@/utils/userScopedStorage'
 // bringen kann. Die Satzzeit beginnt erst danach.
 export const PREP_SECONDS = 10
 // Satz-Timer überlebt Seitenwechsel und App-Neustart (Fund 24.12.: Timer sprang beim Menüwechsel auf Start zurück).
-const TIMER_STATE_KEY = 'ppl_focus_set_timer_v1'
+const TIMER_STATE_BASE = 'ppl_focus_set_timer_v1'
+// Pausierter/gemerkter Timer älter als ein Training gehört zu einem anderen Workout.
+export const TIMER_STATE_MAX_AGE_MS = 6 * 60 * 60 * 1000
+// Je Konto ein eigener Eintrag (Absprache: Zustände gehören zum Konto, nicht zum Gerät).
+const timerStateKey = () => `${TIMER_STATE_BASE}:${getActiveUid() || ''}`
 
 export const useFocusModeStore = defineStore('focusMode', () => {
   const active = ref(false)
@@ -56,11 +60,12 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       if (!timerKey.value || (endsAt.value <= 0 && pausedRemainingMs.value <= 0)) {
         // Ein leerer Speicher-Zustand löscht den gemerkten Timer NICHT: ein suspendierter Timer eines anderen
         // Workouts muss andere Ansichten (close()) überleben. Gelöscht wird über removeSavedTimer() bzw. clearTimer().
-        if (hadTimer) localStorage.removeItem(TIMER_STATE_KEY)
+        if (hadTimer) localStorage.removeItem(timerStateKey())
         return
       }
-      localStorage.setItem(TIMER_STATE_KEY, JSON.stringify({
+      localStorage.setItem(timerStateKey(), JSON.stringify({
         uid: getActiveUid(),
+        savedAt: Date.now(),
         workoutId: ownerWorkoutId,
         timerKey: timerKey.value,
         durationSec: durationSec.value,
@@ -74,7 +79,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
 
   /** Workout wirklich beendet/abgebrochen: gemerkten Timer entfernen (auch den eines suspendierten Timers). */
   function removeSavedTimer() {
-    try { localStorage.removeItem(TIMER_STATE_KEY) } catch {}
+    try { localStorage.removeItem(timerStateKey()) } catch {}
   }
 
   /**
@@ -84,7 +89,11 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   function restoreTimer(workoutId = '', workoutKeyOk = () => true) {
     if (timerKey.value) return timerStarted.value
     try {
-      const saved = JSON.parse(localStorage.getItem(TIMER_STATE_KEY) || 'null')
+      const saved = JSON.parse(localStorage.getItem(timerStateKey()) || 'null')
+      if (saved && !(Date.now() - Number(saved.savedAt) <= TIMER_STATE_MAX_AGE_MS)) {
+        localStorage.removeItem(timerStateKey())
+        return false
+      }
       const running = saved && saved.endsAt > Date.now()
       const paused = saved && !saved.endsAt && saved.pausedRemainingMs > 0
       // Während der Abwesenheit abgelaufen: Satz gilt als gemacht (Abschluss über finishedKey), kein Neustart.
@@ -92,18 +101,19 @@ export const useFocusModeStore = defineStore('focusMode', () => {
         saved && belongsToActiveAccount(saved) && saved.timerKey && saved.endsAt > 0 && saved.endsAt <= Date.now() &&
         String(saved.workoutId || '') === String(workoutId || '') && workoutKeyOk(saved.timerKey)
       ) {
-        localStorage.removeItem(TIMER_STATE_KEY)
+        localStorage.removeItem(timerStateKey())
         durationSec.value = Number(saved.durationSec) || 0
         finishedKey.value = String(saved.timerKey)
         return false
       }
-      if (
-        !saved || !belongsToActiveAccount(saved) || !saved.timerKey || !(running || paused) ||
-        String(saved.workoutId || '') !== String(workoutId || '') || !workoutKeyOk(saved.timerKey)
-      ) {
-        localStorage.removeItem(TIMER_STATE_KEY)
+      if (!saved) return false
+      // Defekt oder ohne Restzeit: wegräumen. Gehört er nur zu einem anderen Workout/Satz/Konto: stehen lassen,
+      // damit eine fremde Ansicht den Timer des eigentlichen Workouts nicht löscht.
+      if (!belongsToActiveAccount(saved) || !saved.timerKey || !(running || paused)) {
+        localStorage.removeItem(timerStateKey())
         return false
       }
+      if (String(saved.workoutId || '') !== String(workoutId || '') || !workoutKeyOk(saved.timerKey)) return false
       ownerWorkoutId = String(saved.workoutId || '')
       timerKey.value = String(saved.timerKey)
       durationSec.value = Number(saved.durationSec) || 0
