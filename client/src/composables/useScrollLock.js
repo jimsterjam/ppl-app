@@ -9,8 +9,14 @@
 //   watch(showModal, (open) => (open ? lock() : unlock()))
 //   onBeforeUnmount(unlock) // Sicherheitsnetz falls Komponente offen entfernt wird
 
+import { ref } from 'vue'
+
 let lockCount = 0
 let saved = null
+
+// Reaktiv: true, solange mindestens ein Fenster/Overlay offen ist. Die native Tab-Leiste (utils/nativeTabBar.js, BottomNav.vue)
+// liegt über der Web-Ansicht und würde Fenster sonst überdecken; sie blendet sich deshalb damit aus.
+export const scrollLocked = ref(false)
 
 // iOS/WKWebView ignoriert `overflow: hidden` am body beim Wischen: die Seite scrollte hinter Fenstern weiter (Jimmy 11.11.).
 // Darum zusätzlich Wischbewegungen abfangen, die nicht in einem scrollbaren Bereich des Fensters liegen (Listen,
@@ -113,6 +119,7 @@ export function __resetScrollLockForTests() {
   if (saved) releaseLock()
   lockCount = 0
   saved = null
+  scrollLocked.value = false
 }
 
 export function useScrollLock() {
@@ -122,6 +129,7 @@ export function useScrollLock() {
     if (lockedByThisInstance) return
     lockedByThisInstance = true
     lockCount += 1
+    scrollLocked.value = true
     if (lockCount === 1) applyLock()
   }
 
@@ -129,7 +137,10 @@ export function useScrollLock() {
     if (!lockedByThisInstance) return
     lockedByThisInstance = false
     lockCount = Math.max(0, lockCount - 1)
-    if (lockCount === 0) releaseLock()
+    if (lockCount === 0) {
+      scrollLocked.value = false
+      releaseLock()
+    }
   }
 
   return { lock, unlock }

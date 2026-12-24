@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { useScrollLock, canScrollInside, __resetScrollLockForTests } from '../useScrollLock'
+import { useScrollLock, scrollLocked, canScrollInside, __resetScrollLockForTests } from '../useScrollLock'
 
 // iOS/WKWebView scrollt trotz `overflow: hidden` am body weiter (Jimmy 11.11.). Die Sperre fängt Wischbewegungen ab,
 // außer in scrollbaren Bereichen eines Fensters, die in Wischrichtung noch Platz haben.
@@ -95,5 +95,18 @@ describe('useScrollLock', () => {
     expect(swipe($('text'), 300, 250).defaultPrevented).toBe(true)
     b.unlock()
     expect(swipe($('text'), 300, 250).defaultPrevented).toBe(false)
+  })
+
+  it('scrollLocked (für die native Tab-Leiste) bleibt an, bis das letzte Fenster schließt', () => {
+    const a = useScrollLock()
+    const b = useScrollLock()
+    expect(scrollLocked.value).toBe(false)
+    a.lock()
+    b.lock()
+    expect(scrollLocked.value).toBe(true)
+    a.unlock()
+    expect(scrollLocked.value).toBe(true)
+    b.unlock()
+    expect(scrollLocked.value).toBe(false)
   })
 })
