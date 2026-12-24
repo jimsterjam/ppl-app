@@ -1263,6 +1263,7 @@ async function discardDraft() {
   sessionStopwatchStore.reset()
   restTimerStore.clear()
   focusModeStore.close()
+  focusModeStore.removeSavedTimer()
   if (warmupTimerStore.isActive) warmupTimerStore.cancel()
   // Aktiven Draft aus localStorage entfernen (verhindert Re-Anzeige des Banners)
   const uid = getActiveDraftUserId()

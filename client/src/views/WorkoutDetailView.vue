@@ -2850,11 +2850,10 @@ onBeforeUnmount(() => {
     !!getActiveUid()
   if (keepTimer) {
     focus.suspend()
-    focusStateTracker.clear()
     focusStateTracker.save({ workoutId, active: true, minimized: false })
   } else {
     focus.close()
-    focusStateTracker.clear()
+    focusStateTracker.clear(workoutId)
   }
 })
 

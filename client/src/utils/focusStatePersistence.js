@@ -60,8 +60,14 @@ export function createFocusStateTracker(storage) {
       if (!ready) return
       saveFocusState(storage, state)
     },
-    /** Beim Verlassen der Ansicht: Eintrag löschen (unabhängig vom Zustand). */
-    clear() {
+    /** Beim Verlassen der Ansicht: den Eintrag löschen - aber nur den eigenen, nicht den eines anderen Workouts. */
+    clear(workoutId) {
+      if (workoutId !== undefined) {
+        try {
+          const saved = JSON.parse(storage.getItem(KEY) || 'null')
+          if (saved && String(saved.workoutId) !== String(workoutId)) return
+        } catch {}
+      }
       saveFocusState(storage, { workoutId: '', active: false, minimized: false })
     }
   }

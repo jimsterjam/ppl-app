@@ -200,10 +200,26 @@ describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
     expect(store.remainingMs).toBe(left)
   })
 
-  it('verwirft abgelaufene Timer', () => {
+  it('wertet einen währenddessen abgelaufenen Timer als beendeten Satz (kein Neustart)', () => {
     startAndSuspend('w1', '1:2', 30)
     vi.advanceTimersByTime(120_000)
+    const store = useFocusModeStore()
+    expect(store.restoreTimer('w1')).toBe(false)
+    expect(store.finishedKey).toBe('1:2')
+    expect(store.timerStarted).toBe(false)
     expect(useFocusModeStore().restoreTimer('w1')).toBe(false)
+  })
+
+  it('close() einer anderen Ansicht löscht den gemerkten Timer NICHT (Gegenannahme)', () => {
+    const store = startAndSuspend('draft', '0:0', 600)
+    store.close() // z. B. abgeschlossenes Workout in der Historie wird geöffnet und verlassen
+    expect(store.restoreTimer('draft')).toBe(true)
+  })
+
+  it('removeSavedTimer() (Workout abgebrochen) entfernt auch den suspendierten Timer', () => {
+    const store = startAndSuspend('draft', '0:0', 600)
+    store.removeSavedTimer()
+    expect(store.restoreTimer('draft')).toBe(false)
   })
 
   it('verwirft Timer eines anderen Satzes und eines anderen Workouts', () => {
