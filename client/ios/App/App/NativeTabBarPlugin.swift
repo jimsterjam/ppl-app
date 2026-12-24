@@ -59,12 +59,12 @@ public class NativeTabBarPlugin: CAPPlugin, CAPBridgedPlugin, UITabBarDelegate {
             }
             var ids: [String] = []
             var items: [UITabBarItem] = []
-            for (index, tab) in rawTabs.enumerated() {
+            for tab in rawTabs {
                 guard let id = tab["id"] as? String, !id.isEmpty else { continue }
                 let title = tab["title"] as? String ?? ""
                 let symbol = tab["symbol"] as? String ?? "circle"
                 let image = UIImage(systemName: symbol) ?? UIImage(systemName: "circle")
-                let item = UITabBarItem(title: title, image: image, tag: index)
+                let item = UITabBarItem(title: title, image: image, tag: ids.count)
                 // Feste Farbe (z.B. grüner Workout-Tab, solange ein Workout läuft): Symbol und Titel in dieser Farbe, auch wenn gewählt.
                 if let colorText = tab["color"] as? String, let color = NativeTabBarPlugin.parseColor(colorText) {
                     let tinted = image?.withTintColor(color, renderingMode: .alwaysOriginal)

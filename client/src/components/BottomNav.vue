@@ -301,6 +301,8 @@ const themeTick = ref(0)
 const landscapeFullscreen = ref(false)
 let styleObserver = null
 let nativeUnregister = null
+let lastSentSelected = null
+let lastSentSignature = null
 
 const nativeLabelFor = (key) => (key === WORKOUT_KEY ? t('nav.workout') : (links.find(l => l.path === key)?.label ?? ''))
 
@@ -328,13 +330,27 @@ function readBodyFlags() {
 // immediate: nach Abmelden und erneutem Anmelden ist nativeTabBarReady schon true, die Leiste muss trotzdem neu aufgebaut werden.
 async function syncNativeTabBar() {
   if (!nativeTabBarReady.value) return
-  await setNativeTabBarTabs(nativeState.value)
-  const dark = document.documentElement.getAttribute('data-theme') !== 'light'
-  const tint = resolveTintColor('var(--accent-text)')
-  await setNativeTabBarStyle({ dark, tint: tint || undefined })
+  // Zuerst Sichtbarkeit: eine neu angelegte Leiste soll bei offenem Fenster nie kurz sichtbar sein.
   await setNativeTabBarHidden(
     shouldHideNativeTabBar({ scrollLocked: scrollLocked.value, landscapeFullscreen: landscapeFullscreen.value })
   )
+  // Auswahl nur senden, wenn sie sich geändert hat (oder die Tab-Liste neu ist): sonst springt die Anzeige zurück, solange
+  // eine träge Seite nach dem Tippen noch lädt und die Route noch die alte ist.
+  const state = nativeState.value
+  const signature = state.tabs.map(tab => tab.id).join('|')
+  const sendSelected = state.selected !== lastSentSelected || signature !== lastSentSignature
+  lastSentSelected = state.selected
+  lastSentSignature = signature
+  await setNativeTabBarTabs(sendSelected ? state : { ...state, selected: null })
+  const dark = document.documentElement.getAttribute('data-theme') !== 'light'
+  const tint = resolveTintColor('var(--accent-text)')
+  await setNativeTabBarStyle({ dark, tint: tint || undefined })
+}
+
+// Drehen des Geräts ändert die Höhe der Leiste: Höhe neu melden lassen (Abstände von Pausen-Leiste und Mitteilungen).
+function onNativeResize() {
+  if (!nativeTabBarReady.value) return
+  setTimeout(() => { lastSentSignature = null; syncNativeTabBar() }, 250)
 }
 
 watch(
@@ -349,6 +365,7 @@ onMounted(async () => {
   styleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-card-tone'] })
   styleObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
   nativeUnregister = registerNativeTabBarConsumer(onNativeSelect)
+  window.addEventListener('resize', onNativeResize)
   const ok = await probeNativeTabBar()
   nativeTabBarReady.value = ok
 })
@@ -356,6 +373,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   styleObserver?.disconnect()
   styleObserver = null
+  window.removeEventListener('resize', onNativeResize)
   nativeUnregister?.()
   nativeUnregister = null
 })

@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-const env = vi.hoisted(() => ({ platform: 'ios', calls: {}, listeners: {}, fail: false }))
+const env = vi.hoisted(() => ({ platform: 'ios', calls: {}, listeners: {}, fail: false, failListener: false }))
 vi.mock('@capacitor/core', () => ({
   Capacitor: { getPlatform: () => env.platform },
   registerPlugin: () => new Proxy({}, {
@@ -15,6 +15,7 @@ vi.mock('@capacitor/core', () => ({
         if (env.fail) throw new Error('not implemented')
         if (prop === 'isAvailable') return { available: true }
         if (prop === 'setTabs') return { clearance: 80 }
+        if (prop === 'addListener' && env.failListener) throw new Error('listener')
         if (prop === 'addListener') { env.listeners[args[0]] = args[1]; return { remove() {} } }
         return {}
       }
@@ -178,6 +179,36 @@ describe('BottomNav: native Tab-Leiste auf iOS', () => {
     await new Promise((r) => setTimeout(r, 10))
     await flushPromises()
     expect(w.find('.app-nav').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('Selbst-Review: Stilwechsel sendet die Auswahl nicht erneut (kein Zurückspringen, solange die Seite noch lädt)', async () => {
+    const { w } = await mountNav('de', '/stats')
+    expect(last('setTabs').selected).toBe('/stats')
+    document.documentElement.setAttribute('data-theme', 'light')
+    await new Promise((r) => setTimeout(r, 10))
+    await flushPromises()
+    expect(last('setTabs').selected).toBe(null)
+    w.unmount()
+  })
+
+  it('Selbst-Review: erst ausblenden, dann anlegen (Leiste nie kurz sichtbar bei offenem Fenster)', async () => {
+    useScrollLock().lock()
+    const { w } = await mountNav()
+    const names = Object.keys(env.calls).filter((n) => n === 'setHidden' || n === 'setTabs')
+    expect(names[0]).toBe('setHidden')
+    expect(env.calls.setHidden[0][0].hidden).toBe(true)
+    w.unmount()
+  })
+
+  it('Selbst-Review: schlägt der Listener fehl, wird die native Leiste nicht angelegt', async () => {
+    const original = env.fail
+    env.failListener = true
+    const { w } = await mountNav()
+    expect(env.calls.setTabs).toBeUndefined()
+    expect(w.find('.app-nav').exists()).toBe(true)
+    env.failListener = false
+    env.fail = original
     w.unmount()
   })
 })

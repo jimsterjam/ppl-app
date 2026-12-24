@@ -21,6 +21,8 @@ export const nativeTabBarReady = ref(false)
 let probed = null
 let probing = null
 let selectListener = null
+let listenerPromise = null
+let barHidden = false
 
 // Alle gerade eingehängten BottomNav-Instanzen (auf der Builder-Seite gibt es zwei). Die zuletzt eingehängte bekommt
 // die Auswahl; die native Leiste gibt es nur einmal und wird erst entfernt, wenn keine Instanz mehr da ist.
@@ -71,17 +73,27 @@ export function probeNativeTabBar() {
   return probing
 }
 
-async function ensureSelectListener() {
-  if (selectListener) return
-  try {
-    selectListener = await NativeTabBar.addListener('tabSelected', (event) => {
+// Gibt true zurück, wenn der Listener steht. Läufe überlappen (Builder-Seite hat zwei BottomNav), daher das Promise merken,
+// sonst entstünden zwei Listener und jede Auswahl käme doppelt an.
+function ensureSelectListener() {
+  if (selectListener) return Promise.resolve(true)
+  if (listenerPromise) return listenerPromise
+  listenerPromise = Promise.resolve()
+    .then(() => NativeTabBar.addListener('tabSelected', (event) => {
       const id = String(event?.id || '')
       const target = consumers[consumers.length - 1]
       if (id && target) target.onSelect(id)
+    }))
+    .then((handle) => {
+      selectListener = handle || {}
+      return true
     })
-  } catch (error) {
-    fallBackToWebBar('listener', error)
-  }
+    .catch((error) => {
+      fallBackToWebBar('listener', error)
+      return false
+    })
+    .finally(() => { listenerPromise = null })
+  return listenerPromise
 }
 
 /**
@@ -105,9 +117,12 @@ export function registerNativeTabBarConsumer(onSelect) {
 export async function setNativeTabBarTabs(state) {
   if (!nativeTabBarReady.value) return
   try {
-    await ensureSelectListener()
-    const result = await NativeTabBar.setTabs({ tabs: state.tabs, selected: state.selected })
-    setClearance(result?.clearance)
+    // Ohne Listener keine native Leiste: Taps kämen nie an, und die Vue-Leiste ist schon wieder da.
+    if (!(await ensureSelectListener())) return
+    if (!nativeTabBarReady.value) return
+    const result = await NativeTabBar.setTabs({ tabs: state.tabs, selected: state.selected ?? null })
+    // Ausgeblendete Leiste (Fenster, Vollbild) schiebt nichts hoch
+    setClearance(barHidden ? 0 : result?.clearance)
   } catch (error) {
     fallBackToWebBar('setTabs', error)
   }
@@ -125,7 +140,9 @@ export async function setNativeTabBarSelected(id) {
 export async function setNativeTabBarHidden(hidden) {
   if (!nativeTabBarReady.value) return
   try {
-    await NativeTabBar.setHidden({ hidden: hidden === true })
+    barHidden = hidden === true
+    if (barHidden) setClearance(0)
+    await NativeTabBar.setHidden({ hidden: barHidden })
   } catch (error) {
     fallBackToWebBar('setHidden', error)
   }
@@ -156,6 +173,8 @@ export function __resetNativeTabBarForTests() {
   probed = null
   probing = null
   selectListener = null
+  listenerPromise = null
+  barHidden = false
   consumers.length = 0
   nativeTabBarReady.value = false
   setClearance(0)
