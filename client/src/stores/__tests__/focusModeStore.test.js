@@ -152,39 +152,73 @@ describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
     vi.useRealTimers()
   })
 
-  it('suspend() behält den laufenden Timer, close() beendet ihn', () => {
+  function startAndSuspend(workoutId = 'w1', key = '0:0', sec = 120) {
     const store = useFocusModeStore()
+    store.bindWorkout(workoutId)
     store.open()
-    store.startTimer('0:0', 120)
+    store.startTimer(key, sec)
     store.suspend()
+    return store
+  }
+
+  it('suspend() behält den laufenden Timer, close() beendet ihn', () => {
+    const store = startAndSuspend()
     expect(store.active).toBe(false)
-    expect(store.timerStarted).toBe(true)
+    expect(store.timerStarted).toBe(false)
     vi.advanceTimersByTime(40_000)
-    store.restoreTimer()
+    expect(store.restoreTimer('w1')).toBe(true)
     expect(store.remainingMs).toBeGreaterThan(80_000)
     expect(store.remainingMs).toBeLessThanOrEqual(90_000)
     store.close()
     expect(store.timerStarted).toBe(false)
+    expect(store.restoreTimer('w1')).toBe(false)
   })
 
-  it('stellt den Timer nach App-Neustart aus dem Speicher wieder her', () => {
-    useFocusModeStore().startTimer('1:2', 120)
+  it('stellt den Timer nach App-Neustart wieder her', () => {
+    const first = useFocusModeStore()
+    first.bindWorkout('w1')
+    first.startTimer('1:2', 120)
     vi.advanceTimersByTime(30_000)
     setActivePinia(createPinia())
     const fresh = useFocusModeStore()
-    expect(fresh.timerStarted).toBe(false)
-    expect(fresh.restoreTimer()).toBe(true)
+    expect(fresh.restoreTimer('w1')).toBe(true)
     expect(fresh.timerKey).toBe('1:2')
     expect(fresh.timerRunning).toBe(true)
   })
 
-  it('verwirft abgelaufene Timer und Timer eines anderen Satzes', () => {
-    useFocusModeStore().startTimer('1:2', 30)
+  it('stellt einen pausierten Timer mit gleicher Restzeit wieder her', () => {
+    const store = useFocusModeStore()
+    store.bindWorkout('w1')
+    store.startTimer('0:0', 120)
+    vi.advanceTimersByTime(40_000)
+    store.pauseTimer()
+    const left = store.remainingMs
+    store.suspend()
+    vi.advanceTimersByTime(300_000)
+    expect(store.restoreTimer('w1')).toBe(true)
+    expect(store.timerRunning).toBe(false)
+    expect(store.remainingMs).toBe(left)
+  })
+
+  it('verwirft abgelaufene Timer', () => {
+    startAndSuspend('w1', '1:2', 30)
     vi.advanceTimersByTime(120_000)
-    setActivePinia(createPinia())
-    expect(useFocusModeStore().restoreTimer()).toBe(false)
-    useFocusModeStore().startTimer('1:2', 600)
-    setActivePinia(createPinia())
-    expect(useFocusModeStore().restoreTimer((k) => k === '9:9')).toBe(false)
+    expect(useFocusModeStore().restoreTimer('w1')).toBe(false)
+  })
+
+  it('verwirft Timer eines anderen Satzes und eines anderen Workouts', () => {
+    startAndSuspend('w1', '1:2', 600)
+    expect(useFocusModeStore().restoreTimer('w1', (k) => k === '9:9')).toBe(false)
+    startAndSuspend('w1', '1:2', 600)
+    expect(useFocusModeStore().restoreTimer('w2')).toBe(false)
+  })
+
+  it('verwirft den Timer eines anderen Kontos', async () => {
+    const { setActiveUid, __resetUserScopedStorageForTests } = await import('@/utils/userScopedStorage')
+    setActiveUid('uid-a')
+    startAndSuspend('draft', '0:0', 600)
+    setActiveUid('uid-b')
+    expect(useFocusModeStore().restoreTimer('draft')).toBe(false)
+    __resetUserScopedStorageForTests()
   })
 })

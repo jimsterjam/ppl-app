@@ -294,6 +294,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { useRestTimerStore } from '@/stores/restTimerStore'
+import { useFocusModeStore } from '@/stores/focusModeStore'
 import { useWarmupTimerStore } from '@/stores/warmupTimerStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { isOnline, getWorkoutOffline, saveWorkoutOffline } from '@/utils/offlineStorage'
@@ -355,6 +356,7 @@ const authStore = useAuthStore()
 const { weekWodLogs } = useWeekWodLogs()
 const sessionStopwatchStore = useSessionStopwatchStore()
 const restTimerStore = useRestTimerStore()
+const focusModeStore = useFocusModeStore()
 const warmupTimerStore = useWarmupTimerStore()
 const wodTimerStore = useWodTimerStore()
 const draftStateVersion = ref(0)
@@ -1260,6 +1262,7 @@ async function discardDraft() {
   // Abgebrochenes Workout: Gesamtzeit, Pause und Warm-up-Timer enden mit.
   sessionStopwatchStore.reset()
   restTimerStore.clear()
+  focusModeStore.close()
   if (warmupTimerStore.isActive) warmupTimerStore.cancel()
   // Aktiven Draft aus localStorage entfernen (verhindert Re-Anzeige des Banners)
   const uid = getActiveDraftUserId()
