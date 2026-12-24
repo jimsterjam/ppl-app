@@ -211,6 +211,23 @@ describe('Fokus-Modus: Satz-Timer überlebt Seitenwechsel und Neustart', () => {
     expect(useFocusModeStore().restoreTimer('w1')).toBe(false)
   })
 
+  it('meldet das Satzende per Ton, auch wenn die Ansicht währenddessen weg ist', () => {
+    signal.mockClear()
+    startAndSuspend('w1', '0:0', 30)
+    expect(signal).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'rest-end' }))
+    vi.advanceTimersByTime(45_000)
+    expect(signal).toHaveBeenCalledWith(expect.objectContaining({ kind: 'rest-end' }))
+  })
+
+  it('kein Ton nach Rückkehr in einen noch laufenden Timer', () => {
+    startAndSuspend('w1', '0:0', 30)
+    signal.mockClear()
+    const store = useFocusModeStore()
+    store.restoreTimer('w1')
+    vi.advanceTimersByTime(20_000)
+    expect(signal).not.toHaveBeenCalledWith(expect.objectContaining({ eventKey: expect.stringMatching(/^set-end-0:0-\d+$/) }))
+  })
+
   it('close() einer anderen Ansicht löscht den gemerkten Timer NICHT (Gegenannahme)', () => {
     const store = startAndSuspend('draft', '0:0', 600)
     store.close() // z. B. abgeschlossenes Workout in der Historie wird geöffnet und verlassen

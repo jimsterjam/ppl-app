@@ -79,6 +79,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
 
   /** Workout wirklich beendet/abgebrochen: gemerkten Timer entfernen (auch den eines suspendierten Timers). */
   function removeSavedTimer() {
+    cancelAwayEndSignal()
     try { localStorage.removeItem(timerStateKey()) } catch {}
   }
 
@@ -101,6 +102,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
         saved && belongsToActiveAccount(saved) && saved.timerKey && saved.endsAt > 0 && saved.endsAt <= Date.now() &&
         String(saved.workoutId || '') === String(workoutId || '') && workoutKeyOk(saved.timerKey)
       ) {
+        cancelAwayEndSignal()
         localStorage.removeItem(timerStateKey())
         durationSec.value = Number(saved.durationSec) || 0
         finishedKey.value = String(saved.timerKey)
@@ -109,11 +111,14 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       if (!saved) return false
       // Defekt oder ohne Restzeit: wegräumen. Gehört er nur zu einem anderen Workout/Satz/Konto: stehen lassen,
       // damit eine fremde Ansicht den Timer des eigentlichen Workouts nicht löscht.
+      const expiredOther = saved.endsAt > 0 && saved.endsAt <= Date.now() && belongsToActiveAccount(saved) && !!saved.timerKey
+      if (expiredOther) return false
       if (!belongsToActiveAccount(saved) || !saved.timerKey || !(running || paused)) {
         localStorage.removeItem(timerStateKey())
         return false
       }
       if (String(saved.workoutId || '') !== String(workoutId || '') || !workoutKeyOk(saved.timerKey)) return false
+      cancelAwayEndSignal()
       ownerWorkoutId = String(saved.workoutId || '')
       timerKey.value = String(saved.timerKey)
       durationSec.value = Number(saved.durationSec) || 0
@@ -213,11 +218,32 @@ export const useFocusModeStore = defineStore('focusMode', () => {
    * Ansicht verlassen (Seitenwechsel): Großansicht schließen, den Satz-Timer aber im Speicher des Geräts behalten
    * (er läuft über endsAt weiter). Im Arbeitsspeicher wird er geleert; `restoreTimer` prüft Konto, Workout und Satz.
    */
+  // Endet der Satz, während die Ansicht weg ist (Menüwechsel), bleibt der Ton nicht aus: ein einmaliger Timer meldet
+  // das Satzende; die Rückkehr (restoreTimer) wertet den Satz dann als beendet.
+  let awayEndHandle = null
+  function cancelAwayEndSignal() {
+    if (awayEndHandle) {
+      clearTimeout(awayEndHandle)
+      awayEndHandle = null
+    }
+  }
+  function scheduleAwayEndSignal() {
+    cancelAwayEndSignal()
+    if (endsAt.value <= 0) return
+    const dueAt = endsAt.value
+    const key = timerKey.value
+    awayEndHandle = setTimeout(() => {
+      awayEndHandle = null
+      emitTimerSignal({ eventKey: `set-end-${key}-${dueAt}`, soundEnabled: true, kind: 'rest-end', dueAt })
+    }, Math.max(0, dueAt - Date.now()))
+  }
+
   function suspend() {
     active.value = false
     minimized.value = false
     persistTimer()
     stopTick()
+    scheduleAwayEndSignal()
     timerKey.value = ''
     durationSec.value = 0
     endsAt.value = 0
@@ -229,6 +255,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   }
 
   function startTimer(key, seconds) {
+    cancelAwayEndSignal()
     const sec = Math.max(1, Math.round(Number(seconds) || 0))
     ensureAudioUnlocked()
     timerKey.value = String(key)

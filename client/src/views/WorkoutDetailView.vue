@@ -2849,8 +2849,9 @@ onBeforeUnmount(() => {
   const keepTimer = focus.timerStarted && setTrackingActive.value && focus.timerKey === focusCurrent.value?.key &&
     !!getActiveUid()
   if (keepTimer) {
+    const wasMinimized = focus.minimized
     focus.suspend()
-    saveFocusState(localStorage, { workoutId, active: true, minimized: false })
+    saveFocusState(localStorage, { workoutId, active: true, minimized: wasMinimized })
   } else {
     focus.close()
     focusStateTracker.clear(workoutId)
