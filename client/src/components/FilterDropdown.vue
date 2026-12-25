@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
 .fd-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fd-label { font-size: 0.78rem; color: var(--muted); }
 .fd-value {
-  font-family: var(--font-heading);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: 1rem;
   padding-left: 8px;

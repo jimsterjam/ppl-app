@@ -146,10 +146,22 @@ onAuthStateChanged((user) => {
 
 .header-bar h1 {
   margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: 1.1rem;
+  font-weight: 900;
   color: var(--fg);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+}
+
+/* Signal-Design: Lime-Punkt hinter dem Titel */
+.header-bar h1::after {
+  content: "";
+  display: inline-block;
+  width: 0.16em;
+  height: 0.16em;
+  margin-left: 0.04em;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .header-bar h1.header-title--clickable {
