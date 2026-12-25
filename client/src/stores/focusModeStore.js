@@ -29,12 +29,20 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   let lastPrepSecond = null
   const pausedRemainingMs = ref(0)
   const finishedKey = ref('')
+  // Stoppuhr (Absprache Jimmy 25.12., z. B. Stationary Bike): zählt hoch, ohne Vorlauf und ohne automatisches Satzende.
+  // `upTargetSec` > 0 = Herunterzählen mit Ziel (danach läuft die Uhr als Zusatzzeit weiter), 0 = offen.
+  const countUp = ref(false)
+  const upTargetSec = ref(0)
+  const upAccumMs = ref(0)
+  const upStartedAt = ref(0)
+  let targetSignaled = false
   const nowMs = ref(Date.now())
   let tickId = null
 
   const visible = computed(() => active.value && !minimized.value)
-  const timerRunning = computed(() => endsAt.value > 0)
-  const timerStarted = computed(() => endsAt.value > 0 || pausedRemainingMs.value > 0)
+  const timerRunning = computed(() => endsAt.value > 0 || upStartedAt.value > 0)
+  const timerStarted = computed(() => endsAt.value > 0 || pausedRemainingMs.value > 0 || countUp.value)
+  const upElapsedMs = computed(() => upAccumMs.value + (upStartedAt.value > 0 ? Math.max(0, nowMs.value - upStartedAt.value) : 0))
   // Restzeit des Countdowns vor dem Satz (0, sobald der Satz läuft).
   const prepRemainingMs = computed(() => {
     if (endsAt.value > 0) return Math.max(0, startsAt.value - nowMs.value)
@@ -57,7 +65,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
 
   function persistTimer(hadTimer = false) {
     try {
-      if (!timerKey.value || (endsAt.value <= 0 && pausedRemainingMs.value <= 0)) {
+      if (!timerKey.value || (endsAt.value <= 0 && pausedRemainingMs.value <= 0 && !countUp.value)) {
         // Ein leerer Speicher-Zustand löscht den gemerkten Timer NICHT: ein suspendierter Timer eines anderen
         // Workouts muss andere Ansichten (close()) überleben. Gelöscht wird über removeSavedTimer() bzw. clearTimer().
         if (hadTimer) localStorage.removeItem(timerStateKey())
@@ -72,7 +80,11 @@ export const useFocusModeStore = defineStore('focusMode', () => {
         endsAt: endsAt.value,
         startsAt: startsAt.value,
         pausedRemainingMs: pausedRemainingMs.value,
-        pausedPrepMs: pausedPrepMs.value
+        pausedPrepMs: pausedPrepMs.value,
+        countUp: countUp.value,
+        upTargetSec: upTargetSec.value,
+        upAccumMs: upAccumMs.value,
+        upStartedAt: upStartedAt.value
       }))
     } catch {}
   }
@@ -94,6 +106,26 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       if (saved && !(Date.now() - Number(saved.savedAt) <= TIMER_STATE_MAX_AGE_MS)) {
         localStorage.removeItem(timerStateKey())
         return false
+      }
+      // Stoppuhr: läuft über den Startzeitpunkt weiter (auch während die Ansicht weg war), kein automatisches Ende.
+      if (saved && saved.countUp) {
+        if (!belongsToActiveAccount(saved) || !saved.timerKey) {
+          localStorage.removeItem(timerStateKey())
+          return false
+        }
+        if (String(saved.workoutId || '') !== String(workoutId || '') || !workoutKeyOk(saved.timerKey)) return false
+        cancelAwayEndSignal()
+        ownerWorkoutId = String(saved.workoutId || '')
+        timerKey.value = String(saved.timerKey)
+        countUp.value = true
+        upTargetSec.value = Math.max(0, Number(saved.upTargetSec) || 0)
+        upAccumMs.value = Math.max(0, Number(saved.upAccumMs) || 0)
+        upStartedAt.value = Number(saved.upStartedAt) > 0 ? Number(saved.upStartedAt) : 0
+        nowMs.value = Date.now()
+        targetSignaled = upTargetSec.value > 0 && upElapsedMs.value >= upTargetSec.value * 1000
+        finishedKey.value = ''
+        if (upStartedAt.value > 0) startTick()
+        return true
       }
       const running = saved && saved.endsAt > Date.now()
       const paused = saved && !saved.endsAt && saved.pausedRemainingMs > 0
@@ -144,6 +176,14 @@ export const useFocusModeStore = defineStore('focusMode', () => {
 
   function tick() {
     nowMs.value = Date.now()
+    if (countUp.value) {
+      // Ziel erreicht: einmal Signal, die Uhr läuft als Zusatzzeit weiter.
+      if (upTargetSec.value > 0 && !targetSignaled && upElapsedMs.value >= upTargetSec.value * 1000) {
+        targetSignaled = true
+        emitTimerSignal({ eventKey: `set-end-${timerKey.value}-${upTargetSec.value}-${Date.now()}`, soundEnabled: true, kind: 'rest-end', dueAt: null })
+      }
+      return
+    }
     if (endsAt.value > 0 && nowMs.value >= endsAt.value) {
       finishTimer()
       return
@@ -250,11 +290,43 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     startsAt.value = 0
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
+    resetStopwatch()
     lastPrepSecond = null
     finishedKey.value = ''
   }
 
+  function resetStopwatch() {
+    countUp.value = false
+    upTargetSec.value = 0
+    upAccumMs.value = 0
+    upStartedAt.value = 0
+    targetSignaled = false
+  }
+
+  /** Stoppuhr starten (ohne Vorlauf). `targetSeconds` > 0: Herunterzählen mit Ziel, 0: offen hochzählen. */
+  function startStopwatch(key, targetSeconds = 0) {
+    cancelAwayEndSignal()
+    ensureAudioUnlocked()
+    timerKey.value = String(key)
+    endsAt.value = 0
+    startsAt.value = 0
+    pausedRemainingMs.value = 0
+    pausedPrepMs.value = 0
+    durationSec.value = 0
+    finishedKey.value = ''
+    countUp.value = true
+    upTargetSec.value = Math.max(0, Math.round(Number(targetSeconds) || 0))
+    upAccumMs.value = 0
+    targetSignaled = false
+    nowMs.value = Date.now()
+    upStartedAt.value = nowMs.value
+    lastPrepSecond = null
+    startTick()
+    persistTimer()
+  }
+
   function startTimer(key, seconds) {
+    resetStopwatch()
     cancelAwayEndSignal()
     const sec = Math.max(1, Math.round(Number(seconds) || 0))
     ensureAudioUnlocked()
@@ -273,6 +345,14 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   }
 
   function pauseTimer() {
+    if (countUp.value) {
+      if (upStartedAt.value <= 0) return
+      upAccumMs.value = upAccumMs.value + Math.max(0, Date.now() - upStartedAt.value)
+      upStartedAt.value = 0
+      stopTick()
+      persistTimer()
+      return
+    }
     if (endsAt.value <= 0) return
     const now = Date.now()
     pausedRemainingMs.value = Math.max(0, endsAt.value - now)
@@ -283,6 +363,14 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   }
 
   function resumeTimer() {
+    if (countUp.value) {
+      if (upStartedAt.value > 0 || !timerKey.value) return
+      nowMs.value = Date.now()
+      upStartedAt.value = nowMs.value
+      startTick()
+      persistTimer()
+      return
+    }
     if (endsAt.value > 0 || pausedRemainingMs.value <= 0) return
     nowMs.value = Date.now()
     endsAt.value = nowMs.value + pausedRemainingMs.value
@@ -295,6 +383,16 @@ export const useFocusModeStore = defineStore('focusMode', () => {
 
   /** Zeit während des Satzes anpassen (+/- Sekunden). Mindestens 1 s Restzeit bleibt. */
   function adjustTimer(deltaSec) {
+    if (countUp.value) {
+      // Nur mit Ziel: Ziel verschieben (mindestens 1 Minute).
+      if (upTargetSec.value > 0) {
+        upTargetSec.value = Math.max(60, upTargetSec.value + Math.round(Number(deltaSec) || 0))
+        nowMs.value = Date.now()
+        targetSignaled = upElapsedMs.value >= upTargetSec.value * 1000
+        persistTimer()
+      }
+      return
+    }
     const delta = Math.round(Number(deltaSec) || 0) * 1000
     if (endsAt.value > 0) {
       endsAt.value = Math.max(Math.max(Date.now(), startsAt.value) + 1000, endsAt.value + delta)
@@ -316,6 +414,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     startsAt.value = 0
     pausedRemainingMs.value = 0
     pausedPrepMs.value = 0
+    resetStopwatch()
     lastPrepSecond = null
     finishedKey.value = ''
     persistTimer(hadTimer)
@@ -330,6 +429,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   return {
     active, minimized, visible,
     timerKey, durationSec, finishedKey, timerRunning, timerStarted, remainingMs, prepRemainingMs, inPrep,
+    countUp, upTargetSec, upElapsedMs, startStopwatch,
     open, minimize, expand, close, suspend, restoreTimer, bindWorkout, removeSavedTimer,
     startTimer, pauseTimer, resumeTimer, adjustTimer, clearTimer, consumeFinished, tick
   }

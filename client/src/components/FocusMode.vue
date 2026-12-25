@@ -34,6 +34,40 @@
 
         <!-- Zeit halten / Wiederholungen in fester Zeit: Satz-Timer -->
         <template v-if="current.mode !== 'weight'">
+          <!-- Art des Timers (nur Zeit-Übungen, vor dem Start): Haltezeit / Stoppuhr hochzählen / Stoppuhr herunterzählen -->
+          <div v-if="current.mode === 'time' && !timerStarted" class="fm-kind" role="radiogroup" :aria-label="t('focus.kindAria')">
+            <button
+              v-for="opt in KIND_OPTIONS"
+              :key="opt.value"
+              type="button"
+              role="radio"
+              class="fm-kind-btn"
+              :class="{ on: kind === opt.value }"
+              :aria-checked="kind === opt.value"
+              @click="emit('kind', opt.value)"
+            >{{ t(opt.label) }}</button>
+          </div>
+          <!-- Stoppuhr (z. B. Stationary Bike) -->
+          <template v-if="isStopwatch">
+            <div class="fm-ring" role="timer" aria-live="off">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <circle class="fm-ring-track" cx="50" cy="50" r="46" />
+                <circle v-if="current.timerKind === 'down'" class="fm-ring-progress" cx="50" cy="50" r="46" :stroke-dasharray="RING_LENGTH" :stroke-dashoffset="swRingOffset" />
+              </svg>
+              <div class="fm-ring-text">
+                <span class="fm-ring-time">{{ swText }}</span>
+                <span class="fm-ring-label">{{ swLabel }}</span>
+              </div>
+            </div>
+            <div v-if="current.timerKind === 'down'" class="fm-chips">
+              <button v-for="min in TARGET_PRESETS" :key="min" type="button" class="fm-chip-btn" :class="{ on: swTarget === min * 60 }" :disabled="timerStarted" @click="emit('set', 'durationSeconds', min * 60)">{{ t('focus.minutesShort', { n: min }) }}</button>
+            </div>
+            <div v-if="current.timerKind === 'down'" class="fm-row">
+              <button type="button" class="fm-btn" :aria-label="t('focus.minusMinAria')" @click="adjustMinutes(-1)">{{ t('focus.minusMin') }}</button>
+              <button type="button" class="fm-btn" :aria-label="t('focus.plusMinAria')" @click="adjustMinutes(1)">{{ t('focus.plusMin') }}</button>
+            </div>
+          </template>
+          <template v-else>
           <div class="fm-ring" :class="{ 'fm-ring--compact': current.mode === 'repsTime' }" role="timer" aria-live="off">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <circle class="fm-ring-track" cx="50" cy="50" r="46" />
@@ -48,6 +82,7 @@
             <button type="button" class="fm-btn" :aria-label="t('focus.minusSecAria')" @click="adjustSeconds(-15)">{{ t('restTimer.minusLabel') }}</button>
             <button type="button" class="fm-btn" :aria-label="t('focus.plusSecAria')" @click="adjustSeconds(15)">{{ t('restTimer.plusLabel') }}</button>
           </div>
+          </template>
         </template>
 
         <!-- Kraftsatz: Wiederholungen und Gewicht als Drehräder (Absprache Jimmy 21.12.) - große Gewichtssprünge in einem Wisch -->
@@ -83,8 +118,17 @@
             {{ focus.timerRunning ? t('focus.pause') : t('focus.resumeTimer') }}
           </button>
         </template>
+        <!-- Stoppuhr: stoppen und speichern; Zusatzzeit nach dem Ziel nur auf Wunsch mitspeichern (Jimmy 25.12.) -->
+        <template v-if="isStopwatch && timerStarted">
+          <button type="button" class="fm-cta" @click="emit('done', { stopwatch: true, includeOvertime: true })">
+            <span aria-hidden="true">✓</span> {{ swOvertimeMs > 0 ? t('focus.stopSaveWithExtra', { time: swElapsedText }) : t('focus.stopSave') }}
+          </button>
+          <button v-if="swOvertimeMs > 0" type="button" class="fm-cta outline" @click="emit('done', { stopwatch: true, includeOvertime: false })">
+            {{ t('focus.stopSaveTargetOnly', { time: swTargetText }) }}
+          </button>
+        </template>
         <button
-          v-if="current.mode === 'weight' || current.mode === 'repsTime' || timerStarted"
+          v-else-if="current.mode === 'weight' || current.mode === 'repsTime' || timerStarted"
           type="button"
           class="fm-cta"
           :class="{ outline: current.mode === 'time' }"
@@ -119,13 +163,14 @@ import { Maximize2 } from 'lucide-vue-next'
 import { formatRest } from '@/utils/restTimerRules'
 import { useScrollLock } from '@/composables/useScrollLock'
 import ScrollWheel from '@/components/ScrollWheel.vue'
+import { isStopwatchKind, stopwatchTargetSeconds } from '@/utils/timerKind'
 
 // current: { key, exPos, exCount, name, setNumber, setTotal, mode, row, targetText, durationTarget, isWarmup } oder null
 // (isWarmup: Aufwärmsatz - Nummer/Anzahl zählen nur Aufwärmsätze, kein Timer)
 const props = defineProps({
   current: { type: Object, default: null }
 })
-const emit = defineEmits(['done', 'skip', 'adjust', 'spin', 'set', 'open'])
+const emit = defineEmits(['done', 'skip', 'adjust', 'spin', 'set', 'open', 'kind'])
 const { t } = useI18n()
 const focus = useFocusModeStore()
 const rest = useRestTimerStore()
@@ -139,6 +184,44 @@ const clockText = computed(() => formatRest(stopwatch.elapsedMs))
 const row = computed(() => props.current?.row || null)
 const isOwnTimer = computed(() => !!props.current && focus.timerKey === props.current.key)
 const timerStarted = computed(() => isOwnTimer.value && focus.timerStarted)
+// Stoppuhr (Cardio): Art kommt aus der Übung (current.timerKind), gemerkt je Übung und Konto.
+const KIND_OPTIONS = [
+  { value: 'hold', label: 'focus.kindHold' },
+  { value: 'up', label: 'focus.kindUp' },
+  { value: 'down', label: 'focus.kindDown' }
+]
+const TARGET_PRESETS = [10, 20, 30]
+const kind = computed(() => props.current?.timerKind || 'hold')
+const isStopwatch = computed(() => props.current?.mode === 'time' && isStopwatchKind(kind.value))
+const swTarget = computed(() => (timerStarted.value && focus.countUp ? focus.upTargetSec : kind.value === 'down' ? stopwatchTargetSeconds(row.value) : 0))
+const swElapsedMs = computed(() => (timerStarted.value && focus.countUp ? focus.upElapsedMs : 0))
+const swOvertimeMs = computed(() => (swTarget.value > 0 ? Math.max(0, swElapsedMs.value - swTarget.value * 1000) : 0))
+const swText = computed(() => {
+  if (swTarget.value > 0) {
+    if (swOvertimeMs.value > 0) return `+${formatRest(Math.floor(swOvertimeMs.value / 1000) * 1000)}`
+    return formatRest(Math.ceil((swTarget.value * 1000 - swElapsedMs.value) / 1000) * 1000)
+  }
+  return formatRest(Math.floor(swElapsedMs.value / 1000) * 1000)
+})
+const swElapsedText = computed(() => formatRest(Math.floor(swElapsedMs.value / 1000) * 1000))
+const swTargetText = computed(() => formatRest(swTarget.value * 1000))
+const swLabel = computed(() => {
+  if (swTarget.value > 0) {
+    if (swOvertimeMs.value > 0) return t('focus.extraTime')
+    return timerStarted.value ? t('focus.remainingOf', { time: swTargetText.value }) : t('focus.stopwatchTarget')
+  }
+  return timerStarted.value ? (focus.timerRunning ? t('focus.stopwatchRunning') : t('focus.stopwatchPaused')) : t('focus.stopwatch')
+})
+const swRingOffset = computed(() => {
+  if (!swTarget.value) return 0
+  const share = Math.min(1, Math.max(0, 1 - swElapsedMs.value / (swTarget.value * 1000)))
+  return RING_LENGTH * (1 - share)
+})
+function adjustMinutes(delta) {
+  if (timerStarted.value) focus.adjustTimer(delta * 60)
+  else emit('set', 'durationSeconds', swTarget.value + delta * 60)
+}
+
 const plannedSeconds = computed(() => {
   const sec = Number(row.value?.durationSeconds)
   return Number.isFinite(sec) && sec > 0 ? sec : 60
@@ -146,6 +229,7 @@ const plannedSeconds = computed(() => {
 // Countdown vor dem Satz (10 s): große Zahl statt der Satzzeit.
 const inPrep = computed(() => timerStarted.value && focus.inPrep)
 const timerText = computed(() => {
+  if (isStopwatch.value && timerStarted.value) return swText.value
   if (inPrep.value) return String(Math.ceil(focus.prepRemainingMs / 1000))
   if (timerStarted.value) return formatRest(Math.ceil(focus.remainingMs / 1000) * 1000)
   return formatRest(plannedSeconds.value * 1000)
@@ -160,6 +244,7 @@ const ringOffset = computed(() => {
 const hintText = computed(() => {
   const cur = props.current
   if (!cur) return ''
+  if (isStopwatch.value) return kind.value === 'down' ? t('focus.targetTime', { time: formatRest(stopwatchTargetSeconds(row.value) * 1000) }) : ''
   if (cur.mode === 'time') return t('focus.targetSeconds', { seconds: plannedSeconds.value })
   if (cur.mode === 'repsTime') return t('focus.targetTime', { time: formatRest(plannedSeconds.value * 1000) })
   return cur.targetText ? t('focus.targetReps', { range: cur.targetText }) : ''
@@ -231,6 +316,10 @@ onBeforeUnmount(() => { window.removeEventListener('pointerup', stopAllSpins); s
 
 function startTimer() {
   if (!props.current) return
+  if (isStopwatch.value) {
+    focus.startStopwatch(props.current.key, kind.value === 'down' ? stopwatchTargetSeconds(row.value) : 0)
+    return
+  }
   focus.startTimer(props.current.key, plannedSeconds.value)
 }
 function toggleTimer() {
@@ -267,7 +356,7 @@ const miniTime = computed(() => {
 const miniTitle = computed(() => {
   if (transition.isActive) return t('transition.label')
   if (inPrep.value) return t('focus.miniPrep')
-  if (timerStarted.value) return t('focus.miniHold')
+  if (timerStarted.value) return isStopwatch.value ? t('focus.miniStopwatch') : t('focus.miniHold')
   if (props.current?.isWarmup) return t('focus.miniWarmup', { n: props.current.setNumber })
   return t('focus.miniSet', { n: props.current?.setNumber || 1 })
 })
@@ -371,6 +460,13 @@ onBeforeUnmount(unlock)
   cursor: pointer;
 }
 .fm-btn-wide { width: 100%; flex: 0 0 auto; }
+.fm-kind { display: flex; gap: 6px; padding: 4px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--surface); margin: 4px 0 6px; }
+.fm-kind-btn { flex: 1; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; background: transparent; color: var(--fg); font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer; }
+.fm-kind-btn.on { background: var(--accent); color: var(--accent-contrast, #060606); }
+.fm-chips { display: flex; justify-content: center; gap: 8px; margin: 4px 0 6px; }
+.fm-chip-btn { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
+.fm-chip-btn.on { border-color: var(--accent); color: var(--accent); }
+.fm-chip-btn:disabled { opacity: 0.5; cursor: default; }
 .fm-actions { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
 .fm-cta {
   display: flex;

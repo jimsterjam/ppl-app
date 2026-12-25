@@ -1029,7 +1029,7 @@
       @adjust-next="onNextSetAdjust"
       @spin-next="onNextSetSpin"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @kind="onFocusKind" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -1217,6 +1217,7 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
+import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds } from '@/utils/timerKind'
 import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
@@ -2615,7 +2616,10 @@ function onFocusSkip() {
   finishFocusWarmup(focusCurrent.value)
 }
 
+// Art des Satz-Timers (Haltezeit/Stoppuhr) ist je Übung gespeichert, aber nicht reaktiv: Zähler erzwingt die Neuberechnung.
+const timerKindVersion = ref(0)
 const focusCurrent = computed(() => {
+  void timerKindVersion.value
   const cur = doneBarCurrent.value
   if (!cur) return null
   const exercises = workout.value?.exercises || []
@@ -2653,6 +2657,7 @@ const focusCurrent = computed(() => {
     setNumber: cur.setNumber,
     setTotal: (ex.setDetails || []).filter((r) => r && !r.isWarmup).length,
     mode,
+    timerKind: mode === 'time' ? getTimerKind(ex) : 'hold',
     row,
     targetText
   }
@@ -2713,6 +2718,8 @@ function onFocusSet(field, value) {
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
   else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
+  // Zielzeit der Stoppuhr (Herunterzählen): 1 bis 60 Minuten
+  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(60, Math.round(n)))
   else return
   try { triggerAutoSave() } catch {}
 }
@@ -2760,7 +2767,15 @@ function completeFocusSet(cur, seconds = 0) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30) } catch {}
 }
 
-function onFocusDone({ early } = {}) {
+function onFocusKind(kind) {
+  const cur = focusCurrent.value
+  const ex = workout.value?.exercises?.[cur?.exIndex]
+  if (!cur || !ex || cur.mode !== 'time' || focus.timerStarted) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+function onFocusDone({ early, stopwatch, includeOvertime } = {}) {
   const cur = focusCurrent.value
   if (!cur) return
   if (cur.isWarmup) {
@@ -2769,6 +2784,14 @@ function onFocusDone({ early } = {}) {
     return
   }
   let seconds = 0
+  // Stoppuhr: gelaufene Zeit speichern; Zusatzzeit nach dem Ziel nur, wenn gewünscht (Jimmy 25.12.).
+  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key) {
+    let elapsed = Math.round(focus.upElapsedMs / 1000)
+    const target = focus.upTargetSec
+    if (target > 0 && elapsed > target && includeOvertime === false) elapsed = target
+    completeFocusSet(cur, Math.min(7200, Math.max(1, elapsed)))
+    return
+  }
   if (early && cur.mode === 'time' && focus.timerKey === cur.key && focus.timerStarted) {
     seconds = Math.round(focus.durationSec - focus.remainingMs / 1000)
   }
@@ -2807,6 +2830,10 @@ watch(() => restTimer.showFinished, (finished) => {
   }
   restTimer.clear()
   focus.expand()
+  if (cur.mode === 'time' && isStopwatchKind(cur.timerKind)) {
+    focus.startStopwatch(cur.key, cur.timerKind === 'down' ? stopwatchTargetSeconds(cur.row) : 0)
+    return
+  }
   const planned = Number(cur.row?.durationSeconds)
   focus.startTimer(cur.key, planned > 0 ? planned : 60)
 })
