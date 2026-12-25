@@ -3,6 +3,7 @@
     ref="el"
     class="sw"
     :class="`sw--${align}`"
+    :style="{ '--sw-rows': rows }"
     role="listbox"
     tabindex="0"
     :aria-label="label"
@@ -38,7 +39,9 @@ const props = defineProps({
   options: { type: Array, required: true },
   label: { type: String, required: true },
   format: { type: Function, default: (v) => String(v) },
-  align: { type: String, default: 'center' }
+  align: { type: String, default: 'center' },
+  // Sichtbare Zeilen (ungerade): 5 in der Großansicht, 3 in der kompakten Pausen-/Übergangsansicht.
+  rows: { type: Number, default: 5 }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -130,7 +133,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .sw {
-  height: 200px;
+  height: calc(var(--sw-rows, 5) * 40px);
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
@@ -143,7 +146,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 .sw::-webkit-scrollbar { display: none; }
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sw-pad { height: 80px; }
+.sw-pad { height: calc((var(--sw-rows, 5) - 1) / 2 * 40px); }
 .sw-item {
   display: block;
   box-sizing: border-box;

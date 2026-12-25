@@ -1016,7 +1016,7 @@
       @remember="rememberRestForExercise"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
       @undo-last-set="undoLastSet"
     />
     <!-- Übergangs-Stoppuhr nach der letzten Übung (startet in toggleRowDone, endet mit "Übung starten"). -->
@@ -1027,9 +1027,9 @@
       @start="onTransitionStart"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @set="onFocusSet" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -2705,10 +2705,9 @@ function onFocusAdjust(field, direction) {
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
 }
 
-// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
+// Drehräder (Großansicht, Pause, Übergang): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
 // 0–1000 (auf 2 Nachkommastellen, nie auf 0,25 gerundet) werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
-function onFocusSet(field, value) {
-  const row = focusCurrent.value?.row
+function applyWheelValue(row, field, value) {
   const n = Number(value)
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
@@ -2717,33 +2716,15 @@ function onFocusSet(field, value) {
   try { triggerAutoSave() } catch {}
 }
 
-// Wiederholungen in der Großansicht (Zeit-Übungen mit Wdh.) wie in der Übersicht (Absprache Jimmy 24.10.): gedrückt halten wiederholt und beschleunigt.
-function onFocusSpin(field, direction, active) {
-  const cur = focusCurrent.value
-  if (!cur) return
-  const row = cur.row
-  if (!active) {
-    stopSpin(row, field)
-    return
-  }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(cur.exIndex, cur.rowIndex, 'reps', direction)
-  }
+function onFocusSet(field, value) {
+  applyWheelValue(focusCurrent.value?.row, field, value)
 }
 
-// Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen (gleiche Schritte wie in der Großansicht).
-function onNextSetSpin(field, direction, active) {
+// Pausen-/Übergangsansicht: nächsten Satz vor dem Start noch per Drehrad anpassen.
+function onNextSetSet(field, value) {
   const next = restNextSet.value || transitionNextSet.value
   const row = next ? workout.value?.exercises?.[next.exIndex]?.setDetails?.[next.rowIndex] : null
-  if (!row) return
-  if (!active) { stopSpin(row, field); return }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(next.exIndex, next.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
-  }
+  applyWheelValue(row, field, value)
 }
 
 // Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen.

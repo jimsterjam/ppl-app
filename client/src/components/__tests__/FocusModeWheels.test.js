@@ -47,12 +47,14 @@ describe('Großansicht: Drehräder für Kraftsätze', () => {
     expect(w.find('.fm-w-reps .is-on').text()).toBe('10')
   })
 
-  it('Gegenfall: Zeitübung (Zeit halten) und Wdh. in fester Zeit behalten ihre bisherige Bedienung', () => {
+  it('Gegenfall: Zeitübung (Zeit halten) ohne Räder; Wdh. in fester Zeit nur mit Wdh.-Rad', () => {
     const time = setup(current('time', { durationSeconds: 60 }))
     expect(time.find('.fm-wheels').exists()).toBe(false)
     const repsTime = setup(current('repsTime', { reps: 12, durationSeconds: 60 }))
     expect(repsTime.find('.fm-wheels').exists()).toBe(false)
-    expect(repsTime.findAll('.fm-step-btn')).toHaveLength(2)
+    expect(repsTime.find('.sets-wheels .sw-reps').exists()).toBe(true) // nur Wdh.-Rad, kein Gewicht
+    expect(repsTime.find('.sw-whole').exists()).toBe(false)
+    expect(repsTime.findAll('.fm-step-btn')).toHaveLength(0)
   })
 
   it('Wischen sendet ganze kg, Nachkomma und Wdh. – mit dem jeweils anderen Wert unverändert', async () => {
