@@ -27,24 +27,26 @@ async function mountPage(locale) {
   return { w, i18n }
 }
 
-describe('Anmeldeseite (Signal-Design): Umschalter Anmelden / Registrieren', () => {
+describe('Anmeldeseite (Signal-Design): Wechsel Anmelden / Registrieren', () => {
   beforeEach(() => localStorage.clear())
 
-  it('startet im Modus Anmelden, der Umschalter wechselt Schlagzeile und Passwort-Hinweis, und zurück', async () => {
+  it('startet im Modus Anmelden, der Link unten wechselt Schlagzeile und Passwort-Hinweis, und zurück', async () => {
     const { w, i18n } = await mountPage('de')
     const t = i18n.global.t
     expect(w.find('h1').text()).toBe(t('auth.headlineSignIn'))
     expect(w.find('.password-hint').exists()).toBe(false)
-    const tabs = w.findAll('.auth-tab')
-    expect(tabs[0].classes()).toContain('on')
-    expect(tabs[1].classes()).not.toContain('on')
+    // Wechsel-Link ganz unten, hinter dem Hauptknopf (nicht als Umschalter oben)
+    const html = w.html()
+    expect(html.indexOf('auth-btn')).toBeLessThan(html.indexOf('toggle-btn'))
+    expect(w.find('.auth-tab').exists()).toBe(false)
+    expect(w.find('.toggle-btn').text()).toBe(t('auth.noAccount'))
 
-    await tabs[1].trigger('click')
+    await w.find('.toggle-btn').trigger('click')
     expect(w.find('h1').text()).toBe(t('auth.headlineSignUp'))
     expect(w.find('.password-hint').exists()).toBe(true)
-    expect(w.findAll('.auth-tab')[1].classes()).toContain('on')
+    expect(w.find('.toggle-btn').text()).toBe(t('auth.haveAccount'))
 
-    await w.findAll('.auth-tab')[0].trigger('click')
+    await w.find('.toggle-btn').trigger('click')
     expect(w.find('h1').text()).toBe(t('auth.headlineSignIn'))
     expect(w.find('.password-hint').exists()).toBe(false)
   })

@@ -334,12 +334,6 @@ watch(() => route.query?.emailVerified, (val) => {
             <BrandLockup class="welcome-brand" />
             <h1 class="display-title welcome-headline">{{ isSignUp ? t('auth.headlineSignUp') : t('auth.headlineSignIn') }}</h1>
             <p class="welcome-tagline">{{ t('welcome.tagline') }}</p>
-            <!-- Umschalter Anmelden / Registrieren (ersetzt den früheren Textlink) -->
-            <div class="auth-tabs" role="tablist">
-                <button type="button" role="tab" class="auth-tab" :class="{ on: !isSignUp }" :aria-selected="!isSignUp" @click="isSignUp && toggleAuthMode()">{{ t('auth.tabSignIn') }}</button>
-                <button type="button" role="tab" class="auth-tab" :class="{ on: isSignUp }" :aria-selected="isSignUp" @click="!isSignUp && toggleAuthMode()">{{ t('auth.tabSignUp') }}</button>
-            </div>
-
             <!-- Google und Apple zuerst, dann E-Mail -->
             <div class="social-buttons">
                 <button class="google-btn" :disabled="authLoading" :aria-label="t('auth.continueGoogle')" @click="handleGoogleLogin">
@@ -415,6 +409,11 @@ watch(() => route.query?.emailVerified, (val) => {
                 </div>
                 <p v-if="authError" class="error">{{ authError }}</p>
             </form>
+
+            <!-- Wechsel zwischen Anmelden und Registrieren: ganz unten, unter dem Hauptknopf -->
+            <button type="button" class="toggle-btn" @click="toggleAuthMode">
+                {{ isSignUp ? t('auth.haveAccount') : t('auth.noAccount') }}
+            </button>
 
             <p class="legal-links">
                 <a href="#" @click.prevent="router.push({ name: 'privacy' })">{{ t('legal.privacyShort') }}</a>
@@ -758,27 +757,17 @@ watch(() => route.query?.emailVerified, (val) => {
     .welcome-headline { margin: 0.8rem 0 0; font-size: clamp(1.9rem, 9vw, 2.4rem); line-height: 1.12; color: var(--fg-strong); }
     .welcome-tagline { margin: -0.4rem 0 0.4rem; font-size: 0.95rem; }
 
-    /* Umschalter Anmelden / Registrieren */
-    .auth-tabs {
-        display: flex;
-        gap: 4px;
-        padding: 4px;
-        border-radius: 10px;
-        background: var(--surface);
-        margin-top: 0.4rem;
-    }
-    .auth-tab {
-        flex: 1;
+    .toggle-btn {
+        align-self: center;
         min-height: 44px;
-        padding: 10px;
+        padding: 8px 12px;
         border: none;
-        border-radius: 8px;
         background: transparent;
-        color: var(--muted);
+        color: var(--fg);
         font-size: 0.95rem;
-        font-weight: 800;
+        font-weight: 700;
+        text-decoration: underline;
     }
-    .auth-tab.on { background: var(--fg-strong); color: var(--bg); }
 
     p {
         line-height: 1.6;
