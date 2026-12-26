@@ -940,12 +940,19 @@
           {{ t('workoutDetail.trackOneRepMax') }}
         </label>
         <!-- Messart (Absprache Jimmy 16.10.): Gewicht + Wdh., Zeit halten oder Wdh. in fester Zeit - für jede Übung. -->
-        <label v-if="showTrainingTypeControl" class="exercise-menu-field">
+        <label v-if="showTrainingTypeControl && !isStopwatchOnlyExercise(exerciseMenuExercise)" class="exercise-menu-field">
           <span>{{ t('exercises.measureModeLabel') }}</span>
           <select :value="sanitizeMeasureMode(exerciseMenuExercise.measureMode)" @change="setExerciseMeasureMode(exerciseMenuIndex, $event.target.value)">
             <option value="weight">{{ t('exercises.measureMode_weight') }}</option>
             <option value="time">{{ t('exercises.measureMode_time') }}</option>
             <option value="repsTime">{{ t('exercises.measureMode_repsTime') }}</option>
+          </select>
+        </label>
+        <!-- Art der Uhr vorab wählbar (Jim 26.12.): Zeit-Übungen; bei Cardio nur Stoppuhr hoch/runter -->
+        <label v-if="showTrainingTypeControl && exerciseMenuExercise.measureMode === 'time'" class="exercise-menu-field">
+          <span>{{ t('exercises.timerKindLabel') }}</span>
+          <select :value="exerciseMenuTimerKind" @change="setExerciseTimerKind(exerciseMenuIndex, $event.target.value)">
+            <option v-for="k in availableTimerKinds(exerciseMenuExercise)" :key="k" :value="k">{{ t(`exercises.timerKind_${k}`) }}</option>
           </select>
         </label>
         <button type="button" class="exercise-menu-btn danger" @click="exerciseMenuRemove">
@@ -1030,7 +1037,7 @@
       @adjust-next="onNextSetAdjust"
       @spin-next="onNextSetSpin"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @kind="onFocusKind" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -1224,6 +1231,7 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
+import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds, availableTimerKinds, isStopwatchOnlyExercise } from '@/utils/timerKind'
 import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
@@ -2629,7 +2637,10 @@ function onFocusSkip() {
   finishFocusWarmup(focusCurrent.value)
 }
 
+// Art des Satz-Timers (Haltezeit/Stoppuhr) ist je Übung gespeichert, aber nicht reaktiv: Zähler erzwingt die Neuberechnung.
+const timerKindVersion = ref(0)
 const focusCurrent = computed(() => {
+  void timerKindVersion.value
   const cur = doneBarCurrent.value
   if (!cur) return null
   const exercises = workout.value?.exercises || []
@@ -2667,6 +2678,8 @@ const focusCurrent = computed(() => {
     setNumber: cur.setNumber,
     setTotal: (ex.setDetails || []).filter((r) => r && !r.isWarmup).length,
     mode,
+    timerKind: mode === 'time' ? getTimerKind(ex) : 'hold',
+    timerKinds: availableTimerKinds(ex),
     row,
     targetText
   }
@@ -2727,6 +2740,8 @@ function onFocusSet(field, value) {
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
   else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
+  // Zielzeit der Stoppuhr (Herunterzählen): 10 Sekunden bis 60 Minuten
+  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(10, Math.round(n)))
   else return
   try { triggerAutoSave() } catch {}
 }
@@ -2774,7 +2789,15 @@ function completeFocusSet(cur, seconds = 0) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30) } catch {}
 }
 
-function onFocusDone({ early } = {}) {
+function onFocusKind(kind) {
+  const cur = focusCurrent.value
+  const ex = workout.value?.exercises?.[cur?.exIndex]
+  if (!cur || !ex || cur.mode !== 'time' || focus.timerStarted) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+function onFocusDone({ early, stopwatch } = {}) {
   const cur = focusCurrent.value
   if (!cur) return
   if (cur.isWarmup) {
@@ -2783,6 +2806,11 @@ function onFocusDone({ early } = {}) {
     return
   }
   let seconds = 0
+  // Stoppuhr: gelaufene Zeit speichern (am Ziel endet der Satz von selbst, siehe finishedKey).
+  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key && !focus.inPrep) {
+    completeFocusSet(cur, Math.min(7200, Math.max(1, Math.round(focus.upElapsedMs / 1000))))
+    return
+  }
   if (early && cur.mode === 'time' && focus.timerKey === cur.key && focus.timerStarted) {
     seconds = Math.round(focus.durationSec - focus.remainingMs / 1000)
   }
@@ -2821,6 +2849,10 @@ watch(() => restTimer.showFinished, (finished) => {
   }
   restTimer.clear()
   focus.expand()
+  if (cur.mode === 'time' && isStopwatchKind(cur.timerKind)) {
+    focus.startStopwatch(cur.key, cur.timerKind === 'down' ? stopwatchTargetSeconds(cur.row) : 0)
+    return
+  }
   const planned = Number(cur.row?.durationSeconds)
   focus.startTimer(cur.key, planned > 0 ? planned : 60)
 })
@@ -3156,9 +3188,25 @@ const exerciseMenuExercise = computed(() => workout.value?.exercises?.[exerciseM
 const exerciseMenuName = computed(() => getTranslatedExerciseName(exerciseMenuExercise.value?.name || ''))
 
 // Messart einer Übung ändern (Menü ⋮). Eingetragene Werte bleiben erhalten, die Satzzeile zeigt nur die passenden Felder.
+const exerciseMenuTimerKind = computed(() => {
+  void timerKindVersion.value
+  return exerciseMenuExercise.value ? getTimerKind(exerciseMenuExercise.value) : 'hold'
+})
+function setExerciseTimerKind(index, kind) {
+  const ex = workout.value?.exercises?.[index]
+  if (!ex || ex.measureMode !== 'time' || timerRunsForExercise(index)) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+// Läuft gerade ein Satz-Timer dieser Übung, lassen sich Uhr-Art und Messart nicht ändern (Fund Self-Review).
+function timerRunsForExercise(index) {
+  return focus.timerStarted && String(focus.timerKey).startsWith(`${index}:`)
+}
+
 function setExerciseMeasureMode(index, value) {
   const ex = workout.value?.exercises?.[index]
-  if (!ex) return
+  if (!ex || timerRunsForExercise(index)) return
   const mode = sanitizeMeasureMode(value)
   if (mode === 'weight') delete ex.measureMode
   else ex.measureMode = mode
