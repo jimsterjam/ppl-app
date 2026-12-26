@@ -18,7 +18,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .skip { position: absolute; left: -999px; top: 8px; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 8px; z-index: 10; }
 .skip:focus { left: 8px; }
 .wrap { width: 100%; max-width: var(--maxw); margin: 0 auto; padding-inline: max(20px, env(safe-area-inset-left)); }
-header.site { border-bottom: 1px solid var(--line); }
+/* Kopfzeile bleibt oben stehen, damit der Sprachwechsel auch nach dem Scrollen erreichbar ist (Chrome/Safari iOS) */
+header.site { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+html { scroll-padding-top: 80px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-block: 14px; }
 .brand { font-family: var(--font-head); font-weight: 700; font-size: 1.6rem; color: var(--mark); text-decoration: none; font-kerning: none; font-feature-settings: "kern" 0; }
 .brand .bm-f { margin-right: 0.0055em; }
@@ -45,7 +47,7 @@ nav.main { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-right: auto; }
 nav.main a { color: var(--fg); text-decoration: none; font-size: 0.98rem; padding: 4px 0; border-bottom: 2px solid transparent; }
 nav.main a:hover, nav.main a[aria-current="page"] { border-bottom-color: var(--accent); }
 .lang { display: flex; gap: 4px; font-size: 0.9rem; }
-.lang a, .lang span { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--muted); }
+.lang a, .lang span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; color: var(--muted); }
 .lang span { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; letter-spacing: -0.03em; font-weight: 800; }
 /* Signal-Design: Schlagzeile in großen, engen Großbuchstaben mit Lime-Punkt. Zeilenabstand 1.1, damit Umlaut-Punkte nicht in die Zeile darüber ragen. */
