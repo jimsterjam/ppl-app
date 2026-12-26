@@ -28,7 +28,7 @@ const onInfo = () => emit('info', props.label)
   background: var(--card-bg);
   box-shadow: var(--shadow-soft);
   color: var(--fg-strong);
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
+  font-family: var(--font-display);
   font-size: clamp(1.1rem, 2.4vw, 1.6rem);
   font-weight: 800;
   text-transform: uppercase;
