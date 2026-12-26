@@ -461,7 +461,7 @@ onMounted(() => {
   cursor: pointer;
 }
 .wu-btn:disabled { opacity: 0.4; }
-.wu-primary { border-color: transparent; background: linear-gradient(120deg, var(--accent), var(--accent-strong)); color: var(--accent-contrast, #060606); }
+.wu-primary { border-color: transparent; background: var(--accent); color: var(--accent-contrast, #060606); }
 .wu-link { min-width: 0; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent-text, var(--fg)); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
 .wu-minimize { color: var(--muted); }
 </style>

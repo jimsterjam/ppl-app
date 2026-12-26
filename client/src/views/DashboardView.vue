@@ -2280,7 +2280,7 @@ onActivated(async () => {
   background: var(--accent);
   color: var(--bg);
   border-color: var(--accent);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: none;
 }
 
 :deep(.modal.quick-cta-modal .btn.secondary) {
