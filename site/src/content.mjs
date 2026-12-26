@@ -209,7 +209,7 @@ export const content = {
         ['A coach that only knows your numbers.', 'After your workout you get a short, factual summary and a concrete suggestion for next time, for example add reps first, then weight.']
       ],
       shotsLabel: 'Screenshots from the app',
-      shotsAlt: ['AI feedback after the workout', 'Workout complete with next-time suggestion', 'Warm-up plan for the session', 'Rest timer with countdown'],
+      shotsAlt: ['Home screen with today\'s workout', 'Workout view with one set', 'Rest timer with countdown', 'AI feedback after the workout'],
       honestTitle: 'Feedback without the show',
       honest: 'The AI coach works only with what you enter: exercises, sets, weights, reps and notes. It cannot judge your technique or how you feel, and it does not pretend to. Data goes to the AI only if you have explicitly allowed it. Your name and email address are not sent.',
       moreTitle: 'More inside',
