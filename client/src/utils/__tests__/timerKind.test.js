@@ -52,4 +52,10 @@ describe('Timer-Art je Übung (Stoppuhr)', () => {
     expect(isStopwatchOnlyExercise({ muscleGroup: 'Cardio' })).toBe(false)
     expect(isStopwatchOnlyExercise({ muscleGroup: 'Core', measureMode: 'time' })).toBe(false)
   })
+
+  it('Cardio wird auch über Kategorie oder englische Muskelgruppe erkannt', () => {
+    expect(isStopwatchOnlyExercise({ category: 'Cardio', measureMode: 'time' })).toBe(true)
+    expect(isStopwatchOnlyExercise({ muscleGroup_en: 'cardiovascular system', measureMode: 'time' })).toBe(true)
+    expect(isStopwatchOnlyExercise({ category: 'Core', muscleGroup: 'Core', measureMode: 'time' })).toBe(false)
+  })
 })

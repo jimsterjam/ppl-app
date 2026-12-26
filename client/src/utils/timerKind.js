@@ -18,7 +18,11 @@ export function timerKindKey(exercise) {
   return `name:${String(exercise?.name || '').trim().toLowerCase()}`
 }
 
-const isCardio = (exercise) => String(exercise?.muscleGroup || '').trim().toLowerCase() === 'cardio'
+// Cardio erkennen auch bei Übungen, die nur Kategorie oder englische Muskelgruppe tragen (Pläne, Favoriten, Altdaten).
+const isCardio = (exercise) => ['muscleGroup', 'category', 'muscleGroup_en'].some((key) => {
+  const v = String(exercise?.[key] || '').trim().toLowerCase()
+  return v === 'cardio' || v === 'cardiovascular system'
+})
 
 /** Cardio mit Messart Zeit (Ergometer, Laufband ...): nur Stoppuhr, "Halten" und Wdh./kg ergeben dort keinen Sinn (Jim 26.12.). */
 export const isStopwatchOnlyExercise = (exercise) => isCardio(exercise) && exercise?.measureMode === 'time'
