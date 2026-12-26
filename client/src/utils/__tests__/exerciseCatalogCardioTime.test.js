@@ -20,7 +20,8 @@ describe('Katalog: Messart "Zeit" für Dauer-Cardio', () => {
     const byName = new Map((await loadDefaultExercises()).map((e) => [e.name_en, e]))
     for (const name of REPS) {
       const entry = byName.get(name)
-      if (entry) expect(entry.measureMode, name).toBeUndefined()
+      expect(entry, name).toBeTruthy()
+      expect(entry.measureMode, name).toBeUndefined()
     }
   })
 

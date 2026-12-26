@@ -152,7 +152,7 @@
       :visible="pickerVisible"
       :value="pickerValue"
       :min="0"
-      :max="pickerField === 'minutes' ? 60 : 59"
+      :max="pickerField === 'minutes' ? 60 : (targetMinutes >= 60 ? 0 : 59)"
       :step="1"
       :title="pickerField === 'minutes' ? t('timer.minutes') : t('timer.seconds')"
       :confirm-text="t('common.done')"
@@ -236,7 +236,8 @@ function openTargetPicker(field) {
 }
 function onTargetPicked(value) {
   const v = Math.max(0, Math.round(Number(value) || 0))
-  const total = pickerField.value === 'minutes' ? v * 60 + targetSecondsPart.value : targetMinutes.value * 60 + v
+  // Obergrenze 60:00 - bei 60 Minuten gibt es keine Sekunden mehr (Copilot-Fund), die Anzeige entspricht der Auswahl
+  const total = Math.min(3600, pickerField.value === 'minutes' ? (v >= 60 ? 3600 : v * 60 + targetSecondsPart.value) : targetMinutes.value * 60 + v)
   pickerVisible.value = false
   emit('set', 'durationSeconds', total)
 }

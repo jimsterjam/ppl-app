@@ -372,6 +372,25 @@ describe('Fokus-Modus: Stoppuhr', () => {
     expect(Math.round(store.upElapsedMs / 1000)).toBe(5)
   })
 
+  it('Pause im Vorlauf: Vorlauf bleibt aktiv (kein Stopp-Knopf) und übersteht Seitenwechsel (Copilot-Fund)', () => {
+    const store = useFocusModeStore()
+    store.bindWorkout('w1')
+    store.startStopwatch('0:0', 0)
+    vi.advanceTimersByTime(4_000)
+    store.pauseTimer()
+    expect(store.inPrep).toBe(true)
+    expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+    store.suspend()
+    vi.advanceTimersByTime(60_000)
+    expect(store.restoreTimer('w1')).toBe(true)
+    expect(store.inPrep).toBe(true)
+    expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+    store.resumeTimer()
+    vi.advanceTimersByTime(6_000 + 3_000)
+    expect(store.inPrep).toBe(false)
+    expect(Math.round(store.upElapsedMs / 1000)).toBe(3)
+  })
+
   it('Ziel lässt sich verschieben, nie unter 10 Sekunden; offene Stoppuhr hat kein Ziel', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 600)

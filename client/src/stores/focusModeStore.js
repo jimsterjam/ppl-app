@@ -46,7 +46,10 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   // Restzeit des Countdowns vor dem Satz (0, sobald der Satz läuft).
   const prepRemainingMs = computed(() => {
     // Stoppuhr: Vorlauf = Zeit bis zum (späteren) Startzeitpunkt der Uhr
-    if (countUp.value) return upStartedAt.value > nowMs.value ? upStartedAt.value - nowMs.value : 0
+    if (countUp.value) {
+      if (upStartedAt.value <= 0) return pausedPrepMs.value // pausiert im Vorlauf
+      return upStartedAt.value > nowMs.value ? upStartedAt.value - nowMs.value : 0
+    }
     if (endsAt.value > 0) return Math.max(0, startsAt.value - nowMs.value)
     return pausedPrepMs.value
   })
@@ -123,6 +126,9 @@ export const useFocusModeStore = defineStore('focusMode', () => {
         upTargetSec.value = Math.max(0, Number(saved.upTargetSec) || 0)
         upAccumMs.value = Math.max(0, Number(saved.upAccumMs) || 0)
         upStartedAt.value = Number(saved.upStartedAt) > 0 ? Number(saved.upStartedAt) : 0
+        // Pause im Vorlauf: Rest des Vorlaufs mit wiederherstellen; läuft der Vorlauf, auch seinen Startzeitpunkt (Zähltöne)
+        pausedPrepMs.value = upStartedAt.value > 0 ? 0 : Math.max(0, Number(saved.pausedPrepMs) || 0)
+        startsAt.value = upStartedAt.value > 0 ? upStartedAt.value : 0
         nowMs.value = Date.now()
         // Während der Abwesenheit abgelaufen: Satz gilt als gemacht (wie beim Haltezeit-Timer), kein Neustart.
         if (upTargetSec.value > 0 && upElapsedMs.value >= upTargetSec.value * 1000) {

@@ -76,6 +76,16 @@ describe('Großansicht: Stoppuhr bei Zeit-Übungen', () => {
     expect(wrapper.emitted('set')[0]).toEqual(['durationSeconds', 1800])
   })
 
+  it('60 Minuten gewählt: keine Sekunden mehr, Ergebnis genau 3600 (Copilot-Fund)', async () => {
+    const { wrapper } = setup(current('down', { durationSeconds: 3600 }))
+    await wrapper.findAll('.fm-target-field')[1].trigger('click')
+    expect(wrapper.findComponent({ name: 'NumberPicker' }).props('max')).toBe(0)
+    await wrapper.findAll('.fm-target-field')[0].trigger('click')
+    wrapper.findComponent({ name: 'NumberPicker' }).vm.$emit('confirm', 60)
+    await nextTick()
+    expect(wrapper.emitted('set').pop()).toEqual(['durationSeconds', 3600])
+  })
+
   it('Begriffe wie im Dashboard-Timer: Hoch / Runter', () => {
     const { wrapper } = setup(current('up'))
     const labels = wrapper.findAll('.fm-kind-btn').map((b) => b.text())
