@@ -403,7 +403,7 @@ onMounted(() => {
 }
 .warmup-timer { padding: 6px 0 0; }
 .warmup-timer-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; }
-.warmup-time { font-family: var(--font-heading, inherit); font-size: 1.8rem; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+.warmup-time { font-family: var(--font-display); font-size: 1.8rem; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
 .warmup-time.paused { color: var(--muted); }
 .warmup-btn {
   min-height: 0;
@@ -461,7 +461,7 @@ onMounted(() => {
   cursor: pointer;
 }
 .wu-btn:disabled { opacity: 0.4; }
-.wu-primary { border-color: transparent; background: linear-gradient(120deg, var(--accent), var(--accent-strong)); color: var(--accent-contrast, #060606); }
+.wu-primary { border-color: transparent; background: var(--accent); color: var(--accent-contrast, #060606); }
 .wu-link { min-width: 0; min-height: 44px; padding: 0 12px; border: none; background: transparent; color: var(--accent-text, var(--fg)); font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer; }
 .wu-minimize { color: var(--muted); }
 </style>

@@ -129,7 +129,7 @@ onBeforeUnmount(unlock)
   padding: 0 16px;
   border: none;
   border-radius: 18px;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  background: var(--accent);
   color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 1.3rem;

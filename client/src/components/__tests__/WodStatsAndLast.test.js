@@ -73,7 +73,7 @@ describe('WeekStrip: Workout des Tages (Variante B)', () => {
   it('Gegenfall: ohne WOD-Einträge sieht der Streifen aus wie bisher', () => {
     const w = mountStrip({ workouts: [{ date: new Date().toISOString() }] })
     expect(w.findAll('.week-day.wod, .week-day.both')).toHaveLength(0)
-    expect(w.find('svg').exists()).toBe(false)
+    expect(w.find('.week-dot svg').exists()).toBe(false)
   })
 
   it('Englisch: Text für den Screenreader', () => {

@@ -708,14 +708,14 @@ onBeforeUnmount(() => mediaLock.unlock())
   align-items: center;
   gap: 6px;
   padding: 9px 16px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: none;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  background: var(--accent);
   color: var(--accent-contrast, #0b1220);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -732,7 +732,7 @@ onBeforeUnmount(() => mediaLock.unlock())
 }
 
 .add-custom-exercise-btn:hover {
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: none;
 }
 
 .add-custom-exercise-btn:disabled {

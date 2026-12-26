@@ -566,7 +566,7 @@ async function save() {
 .note--info { background: rgba(94, 200, 255, 0.12); border-color: rgba(94, 200, 255, 0.45); }
 .note--warn { background: var(--warning-bg); border-color: var(--warning); }
 .day-card { display: grid; gap: 8px; }
-.day-title { font-family: var(--font-heading); }
+.day-title { font-family: var(--font-display); }
 .exercise-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .exercise-row { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--card-border); }
 .exercise-row--skipped .exercise-name { text-decoration: line-through; opacity: 0.6; }
