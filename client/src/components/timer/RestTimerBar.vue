@@ -46,18 +46,15 @@
             <span class="ro-next-label">{{ t('restTimer.nextSet') }}</span>
             <span class="ro-next-name">{{ nextSet.name }} · {{ t('restTimer.setNumber', { n: nextSet.setNumber }) }}</span>
             <!-- Vor dem Satz noch anpassbar (z. B. wenn der letzte Satz zu schwer war). -->
-            <div v-if="nextSet.mode && nextSet.mode !== 'time'" class="ro-adjust">
-              <span class="ro-adjust-label">{{ t('focus.reps') }}</span>
-              <button type="button" class="ro-adjust-btn" :aria-label="t('focus.repsMinusAria')" v-bind="spinBind('reps', -1)">−</button>
-              <span class="ro-adjust-value">{{ nextRepsText }}</span>
-              <button type="button" class="ro-adjust-btn" :aria-label="t('focus.repsPlusAria')" v-bind="spinBind('reps', 1)">+</button>
-            </div>
-            <div v-if="nextSet.mode === 'weight'" class="ro-adjust">
-              <span class="ro-adjust-label">{{ t('focus.weight') }}</span>
-              <button type="button" class="ro-adjust-btn" :aria-label="t('focus.weightMinusAria')" v-bind="spinBind('weight', -1)">−</button>
-              <span class="ro-adjust-value">{{ nextWeightText }}<small>kg</small></span>
-              <button type="button" class="ro-adjust-btn" :aria-label="t('focus.weightPlusAria')" v-bind="spinBind('weight', 1)">+</button>
-            </div>
+            <SetWheels
+              v-if="nextSet.mode === 'weight' || nextSet.mode === 'repsTime'"
+              :reps="nextSet.reps"
+              :weight="nextSet.weight"
+              :show-weight="nextSet.mode === 'weight'"
+              :set-key="`${nextSet.exIndex}:${nextSet.rowIndex}`"
+              @set="(field, value) => emit('set-next', field, value)"
+              @prefill-reps="emit('adjust-next', 'reps', 1)"
+            />
             <div v-if="nextSet.mode === 'time' || nextSet.mode === 'repsTime'" class="ro-adjust">
               <span class="ro-adjust-label">{{ t('focus.holdTime') }}</span>
               <button type="button" class="ro-adjust-btn" :aria-label="t('focus.minusSecAria')" @click="emit('adjust-next', 'durationSeconds', -15)">−</button>
@@ -129,12 +126,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRestTimerStore } from '@/stores/restTimerStore'
 import { useTimerStore } from '@/stores/timerStore'
 import { formatRest, REST_ENDING_MS, REST_STEP_SECONDS } from '@/utils/restTimerRules'
 import { useScrollLock } from '@/composables/useScrollLock'
+import SetWheels from '@/components/SetWheels.vue'
 
 const props = defineProps({
   // Nächster offener Arbeitssatz: { name, setNumber, reps, weight } oder null (WorkoutDetailView).
@@ -145,7 +143,7 @@ const props = defineProps({
   // Der Satz, der diese Pause gestartet hat, ist im geöffneten Workout noch vorhanden und abgehakt (entscheidet WorkoutDetailView).
   canUndo: { type: Boolean, default: false }
 })
-const emit = defineEmits(['remember', 'minimize', 'adjust-next', 'spin-next', 'undo-last-set'])
+const emit = defineEmits(['remember', 'minimize', 'adjust-next', 'set-next', 'undo-last-set'])
 const { t, locale } = useI18n()
 const rest = useRestTimerStore()
 const timerStore = useTimerStore()
@@ -167,9 +165,6 @@ const ringOffset = computed(() => {
   return RING_LENGTH * (1 - share)
 })
 
-const nextRepsText = computed(() => (Number(props.nextSet?.reps) > 0 ? String(props.nextSet.reps) : '–'))
-const nextWeightText = computed(() => (Number(props.nextSet?.weight) > 0 ? String(props.nextSet.weight) : '–'))
-
 const nextSetDetail = computed(() => {
   const next = props.nextSet
   if (!next) return ''
@@ -186,24 +181,6 @@ const nextSetDetail = computed(() => {
 
 const remembered = ref(false)
 watch(() => rest.baseSec, () => { remembered.value = false })
-
-// Gedrückt halten wiederholt und beschleunigt (wie in der Großansicht); Tastatur: einzelner Schritt.
-function spinBind(field, direction) {
-  return {
-    onPointerdown: (e) => { e.preventDefault(); emit('spin-next', field, direction, true) },
-    onPointerup: () => emit('spin-next', field, direction, false),
-    onPointerleave: () => emit('spin-next', field, direction, false),
-    onPointercancel: () => emit('spin-next', field, direction, false),
-    onKeydown: (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); emit('adjust-next', field, direction) }
-    }
-  }
-}
-function stopAllSpins() {
-  for (const field of ['reps', 'weight']) emit('spin-next', field, 1, false)
-}
-onMounted(() => window.addEventListener('pointerup', stopAllSpins))
-onBeforeUnmount(() => { window.removeEventListener('pointerup', stopAllSpins); stopAllSpins() })
 
 function minimizeOverlay() {
   rest.minimize()

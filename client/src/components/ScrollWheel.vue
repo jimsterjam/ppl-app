@@ -3,6 +3,7 @@
     ref="el"
     class="sw"
     :class="`sw--${align}`"
+    :style="{ '--sw-rows': rows }"
     role="listbox"
     tabindex="0"
     :aria-label="label"
@@ -28,7 +29,7 @@
 </template>
 
 <script setup>
-// Ein Drehrad für eine Zahlenliste (Großansicht: Wiederholungen und Gewicht, Absprache Jimmy 21.12.): wischen oder
+// Ein Drehrad für eine Zahlenliste (Wiederholungen und Gewicht: Großansicht mit 5 Zeilen, Pause/Übergang kompakt mit 3, Absprache Jimmy 21.12./25.12.): wischen oder
 // antippen, Pfeiltasten auf dem fokussierten Rad. Ohne Abhängigkeit; Einrasten über CSS scroll-snap.
 // Gleiche Bauart wie TimeWheelPicker.vue. Gesendet wird nur, wenn der Nutzer das Rad bewegt hat.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -38,7 +39,9 @@ const props = defineProps({
   options: { type: Array, required: true },
   label: { type: String, required: true },
   format: { type: Function, default: (v) => String(v) },
-  align: { type: String, default: 'center' }
+  align: { type: String, default: 'center' },
+  // Sichtbare Zeilen (ungerade): 5 in der Großansicht, 3 in der kompakten Pausen-/Übergangsansicht.
+  rows: { type: Number, default: 5 }
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -112,9 +115,16 @@ function onKey(event) {
 }
 
 // Wert von außen geändert (anderer Satz, Vorbelegung): Rad nachführen, ohne den Nutzer mitten im Wischen zu stören.
-watch(() => props.modelValue, (v) => {
-  if (timer || Date.now() < ignoreUntil) return
+function syncToValue(v) {
   nextTick(() => (valueUnderBand() !== v ? scrollToValue(v) : alignToValue(v)))
+}
+watch(() => props.modelValue, (v) => {
+  if (timer) return
+  // Kurz nach einem eigenen Scroll (Start, Tipp-Animation) nicht dazwischenfunken, danach aber sicher nachführen
+  // (z. B. wenn die Vorbelegung des Wdh.-Felds knapp nach dem Einhängen eintrifft).
+  const wait = ignoreUntil - Date.now()
+  if (wait > 0) setTimeout(() => { if (!timer) syncToValue(props.modelValue) }, wait + 20)
+  else syncToValue(v)
 })
 watch(() => props.options, () => nextTick(() => scrollToValue(props.modelValue)))
 
@@ -130,7 +140,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <style scoped>
 .sw {
-  height: 200px;
+  height: calc(var(--sw-rows, 5) * 40px);
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
@@ -143,7 +153,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 }
 .sw::-webkit-scrollbar { display: none; }
 .sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.sw-pad { height: 80px; }
+.sw-pad { height: calc((var(--sw-rows, 5) - 1) / 2 * 40px); }
 .sw-item {
   display: block;
   box-sizing: border-box;

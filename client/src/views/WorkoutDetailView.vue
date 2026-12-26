@@ -645,7 +645,7 @@
                 <span class="ex-note-actions">
                   <button class="link" :class="{ 'has-note': !!getNote(i) }" :aria-expanded="!!(showNote && showNote[i])" :aria-label="t('workoutDetail.noteAdd')" @click="toggleNote(i)">
                     <StickyNote class="btn-icon btn-icon--inline" aria-hidden="true" />
-                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span>
+                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span><span v-if="isInheritedNote(workout.exercises[i])" class="note-old-badge"> {{ t('workoutDetail.noteFromPreviousBadge') }}</span>
                   </button>
                 </span>
               </div>
@@ -655,6 +655,7 @@
                   :title="t('onboarding.hintFirstNoteTitle')"
                   :text="t('onboarding.hintFirstNoteText')"
                 />
+                <p v-if="isInheritedNote(workout.exercises[i])" class="note-from-previous" role="note">{{ t('workoutDetail.noteFromPreviousHint') }}</p>
                 <textarea :value="getNote(i)" rows="2" maxlength="500" style="width:100%;resize:vertical" :placeholder="t('workoutDetail.notePlaceholder')" @input="setNote(i, $event.target.value)"></textarea>
                 <!-- Löschen unter der Notiz statt in der (schon vollen) Aktionsreihe. -->
                 <div v-if="getNote(i)" class="ex-note-delete-row">
@@ -939,12 +940,19 @@
           {{ t('workoutDetail.trackOneRepMax') }}
         </label>
         <!-- Messart (Absprache Jimmy 16.10.): Gewicht + Wdh., Zeit halten oder Wdh. in fester Zeit - für jede Übung. -->
-        <label v-if="showTrainingTypeControl" class="exercise-menu-field">
+        <label v-if="showTrainingTypeControl && !isStopwatchOnlyExercise(exerciseMenuExercise)" class="exercise-menu-field">
           <span>{{ t('exercises.measureModeLabel') }}</span>
           <select :value="sanitizeMeasureMode(exerciseMenuExercise.measureMode)" @change="setExerciseMeasureMode(exerciseMenuIndex, $event.target.value)">
             <option value="weight">{{ t('exercises.measureMode_weight') }}</option>
             <option value="time">{{ t('exercises.measureMode_time') }}</option>
             <option value="repsTime">{{ t('exercises.measureMode_repsTime') }}</option>
+          </select>
+        </label>
+        <!-- Art der Uhr vorab wählbar (Jim 26.12.): Zeit-Übungen; bei Cardio nur Stoppuhr hoch/runter -->
+        <label v-if="showTrainingTypeControl && exerciseMenuExercise.measureMode === 'time'" class="exercise-menu-field">
+          <span>{{ t('exercises.timerKindLabel') }}</span>
+          <select :value="exerciseMenuTimerKind" @change="setExerciseTimerKind(exerciseMenuIndex, $event.target.value)">
+            <option v-for="k in availableTimerKinds(exerciseMenuExercise)" :key="k" :value="k">{{ t(`exercises.timerKind_${k}`) }}</option>
           </select>
         </label>
         <button type="button" class="exercise-menu-btn danger" @click="exerciseMenuRemove">
@@ -1016,7 +1024,7 @@
       @remember="rememberRestForExercise"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
       @undo-last-set="undoLastSet"
     />
     <!-- Übergangs-Stoppuhr nach der letzten Übung (startet in toggleRowDone, endet mit "Übung starten"). -->
@@ -1027,9 +1035,9 @@
       @start="onTransitionStart"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @set="onFocusSet" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @set="onFocusSet" @kind="onFocusKind" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -1119,6 +1127,12 @@ function onAddExerciseConfirm() {
   }))
   showAddExerciseModal.value = false
   selectedExerciseToAdd.value = null
+  // Notiz-/1RM-Listen laufen nach Position parallel zu den Übungen: die neue Übung bekommt leere Einträge (keine Notiz).
+  padParallelLists(
+    [exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value],
+    workout.value.exercises.length,
+    ['', false, false, undefined, false]
+  )
   ensureSetDetailsStructure()
   try { triggerAutoSave() } catch {}
   // Lädt ein evtl. bereits für diese Übung hinterlegtes 1RM nach (z.B. wenn dieselbe Übung
@@ -1146,7 +1160,7 @@ import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getWorkoutOffline, getExerciseOffline, getAllExercisesOffline, getAllWorkoutsOffline, saveWorkoutOffline, db, deleteMetadata } from '@/utils/offlineStorage'
 import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi, setWorkoutDeload } from '@/api/workouts'
-import { moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
+import { moveParallelLists, padParallelLists, isInheritedNote, effectiveNote, collectInheritedNotes, restoreInheritedNotes, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
 import { isDefaultExerciseOneRepMaxEligible, isAddedWeightOneRepMaxExercise } from '@/utils/oneRepMaxExercises'
 // import { fetchExercise, fetchExercises } from '@/api/exercises'
 import { useUserStore } from '@/stores/userStore'
@@ -1217,6 +1231,7 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
+import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds, availableTimerKinds, isStopwatchOnlyExercise } from '@/utils/timerKind'
 import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
@@ -1930,12 +1945,19 @@ const toggleNote = (idx) => {
 const getNote = (idx) => {
   return (exerciseNotes.value && typeof exerciseNotes.value[idx] !== 'undefined') ? exerciseNotes.value[idx] : ''
 }
+// Der Nutzer fasst die Notiz an (bearbeiten oder löschen): sie gehört dann zum aktuellen Workout, die Markierung „vom letzten Workout“ entfällt.
+function claimNote(idx) {
+  const exercise = workout.value?.exercises?.[idx]
+  if (exercise && 'noteFromPrevious' in exercise) delete exercise.noteFromPrevious
+}
 const setNote = (idx, val) => {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = val
   try { triggerAutoSave() } catch {}
 }
 
 function deleteNote(idx) {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = ''
   if (showNote.value) showNote.value[idx] = false
   try { triggerAutoSave() } catch {}
@@ -2093,7 +2115,7 @@ function computeSaveReview() {
   return buildSaveReview({
     exercises: workout.value?.exercises || [],
     trackingActive: setTrackingActive.value,
-    getNote,
+    getNote: (idx) => effectiveNote(workout.value?.exercises?.[idx], getNote(idx)),
     lastSessions: lastSessionByIndex.value,
     repTargets: repTargetsByIndex.value,
     // Technik-Übungen: keine Gewichts-/Wiederholungsprüfung (der Nutzer entscheidet selbst)
@@ -2615,7 +2637,10 @@ function onFocusSkip() {
   finishFocusWarmup(focusCurrent.value)
 }
 
+// Art des Satz-Timers (Haltezeit/Stoppuhr) ist je Übung gespeichert, aber nicht reaktiv: Zähler erzwingt die Neuberechnung.
+const timerKindVersion = ref(0)
 const focusCurrent = computed(() => {
+  void timerKindVersion.value
   const cur = doneBarCurrent.value
   if (!cur) return null
   const exercises = workout.value?.exercises || []
@@ -2653,6 +2678,8 @@ const focusCurrent = computed(() => {
     setNumber: cur.setNumber,
     setTotal: (ex.setDetails || []).filter((r) => r && !r.isWarmup).length,
     mode,
+    timerKind: mode === 'time' ? getTimerKind(ex) : 'hold',
+    timerKinds: availableTimerKinds(ex),
     row,
     targetText
   }
@@ -2705,45 +2732,28 @@ function onFocusAdjust(field, direction) {
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
 }
 
-// Drehräder der Großansicht (Kraftsatz): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
+// Drehräder (Großansicht, Pause, Übergang): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
 // 0–1000 (auf 2 Nachkommastellen, nie auf 0,25 gerundet) werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
-function onFocusSet(field, value) {
-  const row = focusCurrent.value?.row
+function applyWheelValue(row, field, value) {
   const n = Number(value)
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
   else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
+  // Zielzeit der Stoppuhr (Herunterzählen): 10 Sekunden bis 60 Minuten
+  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(10, Math.round(n)))
   else return
   try { triggerAutoSave() } catch {}
 }
 
-// Wiederholungen in der Großansicht (Zeit-Übungen mit Wdh.) wie in der Übersicht (Absprache Jimmy 24.10.): gedrückt halten wiederholt und beschleunigt.
-function onFocusSpin(field, direction, active) {
-  const cur = focusCurrent.value
-  if (!cur) return
-  const row = cur.row
-  if (!active) {
-    stopSpin(row, field)
-    return
-  }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(cur.exIndex, cur.rowIndex, 'reps', direction)
-  }
+function onFocusSet(field, value) {
+  applyWheelValue(focusCurrent.value?.row, field, value)
 }
 
-// Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen (gleiche Schritte wie in der Großansicht).
-function onNextSetSpin(field, direction, active) {
+// Pausen-/Übergangsansicht: nächsten Satz vor dem Start noch per Drehrad anpassen.
+function onNextSetSet(field, value) {
   const next = restNextSet.value || transitionNextSet.value
   const row = next ? workout.value?.exercises?.[next.exIndex]?.setDetails?.[next.rowIndex] : null
-  if (!row) return
-  if (!active) { stopSpin(row, field); return }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(next.exIndex, next.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
-  }
+  applyWheelValue(row, field, value)
 }
 
 // Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen.
@@ -2760,7 +2770,15 @@ function completeFocusSet(cur, seconds = 0) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30) } catch {}
 }
 
-function onFocusDone({ early } = {}) {
+function onFocusKind(kind) {
+  const cur = focusCurrent.value
+  const ex = workout.value?.exercises?.[cur?.exIndex]
+  if (!cur || !ex || cur.mode !== 'time' || focus.timerStarted) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+function onFocusDone({ early, stopwatch } = {}) {
   const cur = focusCurrent.value
   if (!cur) return
   if (cur.isWarmup) {
@@ -2769,6 +2787,11 @@ function onFocusDone({ early } = {}) {
     return
   }
   let seconds = 0
+  // Stoppuhr: gelaufene Zeit speichern (am Ziel endet der Satz von selbst, siehe finishedKey).
+  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key && !focus.inPrep) {
+    completeFocusSet(cur, Math.min(7200, Math.max(1, Math.round(focus.upElapsedMs / 1000))))
+    return
+  }
   if (early && cur.mode === 'time' && focus.timerKey === cur.key && focus.timerStarted) {
     seconds = Math.round(focus.durationSec - focus.remainingMs / 1000)
   }
@@ -2807,6 +2830,10 @@ watch(() => restTimer.showFinished, (finished) => {
   }
   restTimer.clear()
   focus.expand()
+  if (cur.mode === 'time' && isStopwatchKind(cur.timerKind)) {
+    focus.startStopwatch(cur.key, cur.timerKind === 'down' ? stopwatchTargetSeconds(cur.row) : 0)
+    return
+  }
   const planned = Number(cur.row?.durationSeconds)
   focus.startTimer(cur.key, planned > 0 ? planned : 60)
 })
@@ -3142,9 +3169,25 @@ const exerciseMenuExercise = computed(() => workout.value?.exercises?.[exerciseM
 const exerciseMenuName = computed(() => getTranslatedExerciseName(exerciseMenuExercise.value?.name || ''))
 
 // Messart einer Übung ändern (Menü ⋮). Eingetragene Werte bleiben erhalten, die Satzzeile zeigt nur die passenden Felder.
+const exerciseMenuTimerKind = computed(() => {
+  void timerKindVersion.value
+  return exerciseMenuExercise.value ? getTimerKind(exerciseMenuExercise.value) : 'hold'
+})
+function setExerciseTimerKind(index, kind) {
+  const ex = workout.value?.exercises?.[index]
+  if (!ex || ex.measureMode !== 'time' || timerRunsForExercise(index)) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+// Läuft gerade ein Satz-Timer dieser Übung, lassen sich Uhr-Art und Messart nicht ändern (Fund Self-Review).
+function timerRunsForExercise(index) {
+  return focus.timerStarted && String(focus.timerKey).startsWith(`${index}:`)
+}
+
 function setExerciseMeasureMode(index, value) {
   const ex = workout.value?.exercises?.[index]
-  if (!ex) return
+  if (!ex || timerRunsForExercise(index)) return
   const mode = sanitizeMeasureMode(value)
   if (mode === 'weight') delete ex.measureMode
   else ex.measureMode = mode
@@ -4236,8 +4279,13 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       exerciseNotes: exerciseNotes.value,
       sessionStopwatchStore,
       userId: resolvedUserId,
-      trackingActive: trackingAtSave
+      trackingActive: trackingAtSave,
+      // Favorit anpassen bearbeitet die Notizen des Favoriten selbst - dort nichts entfernen.
+      keepInheritedNotes: String(route.query?.favoriteAdjust || '') === '1'
     })
+    // „Favorit aktualisieren“ behält unangetastete Notizen des Favoriten (nur das neue Workout bekommt sie nicht).
+    const inheritedNotesForFavorite = collectInheritedNotes(w.exercises, exerciseNotes.value)
+    const favoriteSyncSource = (payload) => ({ ...payload, exercises: restoreInheritedNotes(payload?.exercises, inheritedNotesForFavorite) })
     // Wird weiter unten für die Erfolgsmeldung ("Gespeichert. Dauer: X min") gebraucht -
     // aus dem normalisierten Ergebnis lesen statt separat neu zu berechnen.
     const finalDurationMinutes = normalized.duration
@@ -4385,7 +4433,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
       if (realId) {
         await store.updateWorkout(realId, normalized, token)
-        if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: realId })
+        if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: realId }))
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         if (updateFavorite) {
           saveMsg.value += ' · Favorit aktualisiert'
@@ -4452,7 +4500,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       } catch {}
 
       store.invalidateStatsCache()
-      if (updateFavorite) syncStartedFavoriteFromWorkout({ ...createPayload, _id: savedWorkout?._id || id })
+      if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...createPayload, _id: savedWorkout?._id || id }))
       if (!saveMsg.value) {
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         saveError.value = false
@@ -4476,7 +4524,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
     let token = await getIdToken().catch(() => null)
     await store.updateWorkout(id, normalized, token)
-    if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: id })
+    if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: id }))
     saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
     if (updateFavorite) {
       saveMsg.value += ' · Favorit aktualisiert'
@@ -5723,6 +5771,8 @@ onBeforeUnmount(() => {
 .ex-note-actions .has-note { color: var(--fg); }
 .note-check { color: var(--accent-text); }
 .ex-note-field { margin-top: 4px; }
+.note-old-badge { color: var(--muted, var(--fg)); font-size: 0.8em; font-weight: 500; }
+.note-from-previous { margin: 4px 0 6px; font-size: 0.85rem; color: var(--muted, var(--fg)); }
 .ex-note-delete-row { display: flex; justify-content: flex-end; margin-top: 6px; }
 .ex-note-delete { min-height: 44px; padding: 0 14px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; }
 .exercise-menu-actions { display: flex; flex-direction: column; gap: 8px; }

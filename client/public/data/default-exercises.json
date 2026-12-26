@@ -20967,6 +20967,7 @@
   {
     "_id": "ex_2331",
     "id": "2331",
+    "measureMode": "time",
     "name": "Fahrrad-Crosstrainer",
     "name_en": "cycle cross trainer",
     "category": "Cardio",
@@ -38355,6 +38356,7 @@
   {
     "_id": "ex_2139",
     "id": "2139",
+    "measureMode": "time",
     "name": "Hände Fahrrad",
     "name_en": "hands bike",
     "category": "Cardio",
@@ -40174,6 +40176,7 @@
   {
     "_id": "ex_2612",
     "id": "2612",
+    "measureMode": "time",
     "name": "Springseil",
     "name_en": "jump rope",
     "category": "Cardio",
@@ -51095,6 +51098,7 @@
   {
     "_id": "ex_0685",
     "id": "0685",
+    "measureMode": "time",
     "name": "laufen",
     "name_en": "run",
     "category": "Cardio",
@@ -51144,6 +51148,7 @@
   {
     "_id": "ex_0684",
     "id": "0684",
+    "measureMode": "time",
     "name": "laufen (Ausrüstung)",
     "name_en": "run (equipment)",
     "category": "Cardio",
@@ -51691,6 +51696,7 @@
   {
     "_id": "ex_3656",
     "id": "3656",
+    "measureMode": "time",
     "name": "Kurzschrittlauf",
     "name_en": "short stride run",
     "category": "Cardio",
@@ -52727,6 +52733,7 @@
   {
     "_id": "ex_2142",
     "id": "2142",
+    "measureMode": "time",
     "name": "Ski-Ergometer",
     "name_en": "ski ergometer",
     "category": "Cardio",
@@ -56578,6 +56585,7 @@
   {
     "_id": "ex_2138",
     "id": "2138",
+    "measureMode": "time",
     "name": "Stationärer Fahrradlauf v. 3",
     "name_en": "stationary bike run v. 3",
     "category": "Cardio",
@@ -56633,6 +56641,7 @@
   {
     "_id": "ex_0798",
     "id": "0798",
+    "measureMode": "time",
     "name": "stationärer Fahrradweg",
     "name_en": "stationary bike walk",
     "category": "Cardio",
@@ -57925,6 +57934,7 @@
   {
     "_id": "ex_2141",
     "id": "2141",
+    "measureMode": "time",
     "name": "Crosstrainer zu Fuß",
     "name_en": "walk elliptical cross trainer",
     "category": "Cardio",
@@ -58083,6 +58093,7 @@
   {
     "_id": "ex_3666",
     "id": "3666",
+    "measureMode": "time",
     "name": "Gehen auf einem Steigungslaufband",
     "name_en": "walking on incline treadmill",
     "category": "Cardio",
@@ -58133,6 +58144,7 @@
   {
     "_id": "ex_2311",
     "id": "2311",
+    "measureMode": "time",
     "name": "Gehen auf der Steppermühle",
     "name_en": "walking on stepmill",
     "category": "Cardio",
