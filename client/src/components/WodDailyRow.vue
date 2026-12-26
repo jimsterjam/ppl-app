@@ -152,7 +152,7 @@ watch(access, (state) => {
   margin-top: 8px;
   padding: 0 16px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--accent-contrast, #060606);
   color: var(--accent);
   font: inherit;

@@ -1598,7 +1598,7 @@ onActivated(async () => {
   min-height: 44px;
   padding: 0 18px;
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--accent-contrast, #060606);
   color: var(--accent);
   font: inherit;
@@ -2074,7 +2074,7 @@ onActivated(async () => {
 /* Auf der Lime-Fläche: Weitermachen = dunkle Taste, Verwerfen = Textlink */
 .draft-note .cta-inline {
   border: none;
-  border-radius: 8px;
+  border-radius: 10px;
   padding: 10px 16px;
   min-height: 44px;
   background: var(--accent-contrast, #060606);
