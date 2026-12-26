@@ -49,14 +49,16 @@ describe('Anmeldeseite (Signal-Design): Umschalter Anmelden / Registrieren', () 
     expect(w.find('.password-hint').exists()).toBe(false)
   })
 
-  it('Google und Apple stehen vor dem E-Mail-Formular, und der Text kommt aus den Übersetzungen (DE und EN)', async () => {
+  it('Google und Apple stehen nebeneinander vor dem E-Mail-Formular, mit übersetzter Bedienungshilfe (DE und EN)', async () => {
     for (const locale of ['de', 'en']) {
       const { w, i18n } = await mountPage(locale)
       const html = w.html()
       expect(html.indexOf('google-btn')).toBeLessThan(html.indexOf('auth-form'))
       expect(html.indexOf('apple-btn')).toBeLessThan(html.indexOf('auth-form'))
-      expect(w.find('.google-btn').text()).toBe(i18n.global.t('auth.continueGoogle'))
-      expect(w.find('.apple-btn').text()).toBe(i18n.global.t('auth.continueApple'))
+      expect(w.find('.google-btn').attributes('aria-label')).toBe(i18n.global.t('auth.continueGoogle'))
+      expect(w.find('.apple-btn').attributes('aria-label')).toBe(i18n.global.t('auth.continueApple'))
+      // Apple gleichwertig zu Google: beide in derselben Reihe, ohne eigene Größenvorgabe nur für einen von beiden
+      expect(w.find('.social-buttons').findAll('button')).toHaveLength(2)
     }
   })
 })

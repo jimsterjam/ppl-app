@@ -109,6 +109,7 @@ export const messages = {
       ariaMain: 'Hauptnavigation'
     },
   dashboard: {
+      todayHeadline: 'Heute',
       favoriteMore: 'Weitere Aktionen',
       heroTitle: 'Bereit für dein Training?',
       title: 'Startbereich',
@@ -2487,6 +2488,7 @@ export const messages = {
       ariaMain: 'Main navigation'
     },
   dashboard: {
+      todayHeadline: 'Today',
       favoriteMore: 'More actions',
       heroTitle: 'Ready for your workout?',
       title: 'Launchpad',

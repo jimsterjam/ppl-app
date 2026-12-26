@@ -16,6 +16,8 @@
 
     <main class="dashboard-content" :class="{ 'has-draft': hasDraft }">
       <CoachMarks :marks="coachMarks" :active="coachActive" />
+      <!-- Signal-Design (Mockup „Heute“): Schlagzeile über der Hauptfläche -->
+      <h2 v-if="!showStartOptions && !hasDraft" class="display-title dashboard-headline">{{ $t('dashboard.todayHeadline') }}</h2>
       <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" :streak="weekStreak" />
 
       <SessionStopwatch v-if="showStopwatchCard" @session-time="onSessionTime" />
@@ -1529,6 +1531,12 @@ onActivated(async () => {
 .dashboard-week {
   /* Näher an der Kopfzeile (Wunsch Jimmy 07.12., vorher 14px Luft): gibt unten Platz zurück. */
   margin-top: 0;
+}
+
+.dashboard-headline {
+  margin: 0;
+  font-size: 2.1rem;
+  color: var(--fg-strong);
 }
 
 .today-card {

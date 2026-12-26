@@ -801,7 +801,8 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   font-weight: 900;
   letter-spacing: -0.05em;
-  line-height: 0.92;
+  /* 1.05: bei Umbruch dürfen die Punkte von Ä/Ö/Ü nicht in die Zeile darüber ragen */
+  line-height: 1.05;
   text-transform: uppercase;
 }
 .display-title::after,
