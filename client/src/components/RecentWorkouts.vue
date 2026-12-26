@@ -231,6 +231,7 @@ import { saveWorkoutOffline } from '@/utils/offlineStorage'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getDetailDraftKey } from '@/utils/workoutBuilderFlow'
 import { saveFavoriteWorkout, getFavoritesByType, normalizeWorkoutType } from '@/utils/workoutFavorites'
+import { markInheritedNotes } from '@/utils/exerciseNoteSync'
 import AppModal from '@/components/AppModal.vue'
 
 const props = defineProps({
@@ -534,8 +535,9 @@ async function repeatWorkout(sourceWorkout) {
     completed: false,
     _isDraft: true,
     isDraft: true,
-    notes: sourceWorkout.notes || '',
-    exercises
+    // Alte Notizen sind nur ein Hinweis: ohne Zutun des Nutzers kommen sie nicht ins neue Workout (exerciseNoteSync.js).
+    notes: '',
+    exercises: markInheritedNotes(exercises)
   }
 
   try {
