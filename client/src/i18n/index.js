@@ -107,7 +107,6 @@ export const messages = {
       ariaMain: 'Hauptnavigation'
     },
   dashboard: {
-      todayHeadline: 'Heute',
       favoriteMore: 'Weitere Aktionen',
       heroTitle: 'Bereit für dein Training?',
       title: 'Startbereich',
@@ -156,7 +155,6 @@ export const messages = {
   ,freeTrainingTitle: 'Selbst zusammenstellen'
   ,lastTrainingHint: 'Zuletzt: {type}'
   ,shortFavorites: 'Favoriten'
-  ,weekStreak: '🔥 {count} Woche in Folge | 🔥 {count} Wochen in Folge'
   ,weekDayWorkout: '{day}: Workout'
   ,weekDayWod: '{day}: Workout des Tages'
   ,weekDayBoth: '{day}: Workout und Workout des Tages'
@@ -2484,7 +2482,6 @@ export const messages = {
       ariaMain: 'Main navigation'
     },
   dashboard: {
-      todayHeadline: 'Today',
       favoriteMore: 'More actions',
       heroTitle: 'Ready for your workout?',
       title: 'Launchpad',
@@ -2531,7 +2528,6 @@ export const messages = {
   ,freeTrainingTitle: 'Build your own'
   ,lastTrainingHint: 'Last: {type}'
   ,shortFavorites: 'Favorites'
-  ,weekStreak: '🔥 {count} week in a row | 🔥 {count} weeks in a row'
   ,weekDayWorkout: '{day}: workout'
   ,weekDayWod: '{day}: workout of the day'
   ,weekDayBoth: '{day}: workout and workout of the day'

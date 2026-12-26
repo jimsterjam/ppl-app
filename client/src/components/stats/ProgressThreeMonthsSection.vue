@@ -163,7 +163,7 @@ function formatCompactNumber(value) {
 
 .section-head h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.35rem;
 }
 
 .section-sub {

@@ -16,9 +16,7 @@
 
     <main class="dashboard-content" :class="{ 'has-draft': hasDraft }">
       <CoachMarks :marks="coachMarks" :active="coachActive" />
-      <!-- Signal-Design (Mockup „Heute“): Schlagzeile über der Hauptfläche -->
-      <h2 v-if="!showStartOptions && !hasDraft" class="display-title dashboard-headline">{{ $t('dashboard.todayHeadline') }}</h2>
-      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" :streak="weekStreak" />
+      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" />
 
       <SessionStopwatch v-if="showStopwatchCard" @session-time="onSessionTime" />
 
@@ -342,7 +340,7 @@ import WeekStrip from '@/components/WeekStrip.vue'
 import WodDailyRow from '@/components/WodDailyRow.vue'
 import TrainingReminderAsk from '@/components/TrainingReminderAsk.vue'
 import CoachMarks from '@/components/CoachMarks.vue'
-import { countWeekWorkouts, countWeekStreak } from '@/utils/weekStrip'
+import { countWeekWorkouts } from '@/utils/weekStrip'
 import { Star, ClipboardList, Timer } from 'lucide-vue-next'
 import { findPlansUsingFavorite, removeFavoriteFromPlan } from '@/utils/trainingPlan'
 import { sanitizeWorkoutGoal, WORKOUT_GOALS, GENERATOR_GOALS, WORKOUT_GOAL_LABEL_KEYS } from '@/utils/workoutGoal'
@@ -495,7 +493,6 @@ const weeklyGoal = computed(() => Number(settings.weeklyGoal) || 4)
 // Diese Woche = Montag bis Sonntag (passend zum Wochenstreifen), nicht mehr „die letzten 7 Tage“.
 const weeklyCount = computed(() => countWeekWorkouts({ workouts: store.workouts || [] }))
 // Wochenserie: Wochen in Folge mit erreichtem Wochenziel (Absprache Jimmy 29.10.).
-const weekStreak = computed(() => countWeekStreak({ workouts: store.workouts || [], goal: weeklyGoal.value }))
 
 // Kacheln „Selbst zusammenstellen“: nur der Name (der Begriff erklärt sich selbst, Absprache Jimmy 29.10.).
 const typeTiles = computed(() => [
@@ -1530,12 +1527,6 @@ onActivated(async () => {
 .dashboard-week {
   /* Näher an der Kopfzeile (Wunsch Jimmy 07.12., vorher 14px Luft): gibt unten Platz zurück. */
   margin-top: 0;
-}
-
-.dashboard-headline {
-  margin: 0;
-  font-size: 2.1rem;
-  color: var(--fg-strong);
 }
 
 .today-card {

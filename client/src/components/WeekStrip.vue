@@ -9,7 +9,6 @@
     <div class="week-caption-row">
       <p class="week-caption">{{ caption }}</p>
       <TallyMarks :count="doneCount" />
-      <p v-if="streak > 0" class="week-streak">{{ t('dashboard.weekStreak', { count: streak }, streak) }}</p>
     </div>
   </section>
 </template>
@@ -27,8 +26,6 @@ const props = defineProps({
   // Einträge des „Workouts des Tages“ (nur für freigeschaltete Konten): markieren den Tag in der zweiten Farbe, zählen aber nicht fürs Wochenziel
   wodLogs: { type: Array, default: () => [] },
   caption: { type: String, default: '' },
-  // Wochen in Folge mit erreichtem Wochenziel (0 = nichts anzeigen)
-  streak: { type: Number, default: 0 }
 })
 
 const { t, locale } = useI18n()
@@ -81,5 +78,4 @@ function dayAria(day) {
 .week-day.today.wod .week-dot { color: var(--wod-contrast, #06222f); border-color: var(--accent); }
 .week-caption-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
 .week-caption { margin: 0; text-align: center; color: var(--fg); font-size: 0.85rem; font-weight: 700; }
-.week-streak { margin: 0; text-align: center; color: var(--accent-text, var(--accent)); font-size: 0.8rem; font-weight: 700; }
 </style>
