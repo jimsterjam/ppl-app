@@ -24,6 +24,12 @@ export function asset(name) {
 }
 
 export const esc = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// Schlagzeilen (h1) enden im Signal-Design auf einem Lime-Punkt aus dem Stil (h1::after): ein Satzpunkt im Text würde doppelt stehen
+// Der Satzpunkt bleibt für Screenreader und Suchmaschinen im Text, ist aber nur unsichtbar vorhanden (.vh).
+const h1Text = (value) => {
+  const text = String(value)
+  return /\.\s*$/.test(text) ? `${esc(text.replace(/\.\s*$/, ''))}<span class="vh">.</span>` : esc(text)
+}
 const paragraphs = (text) => String(text).split(/\n\n+/).map((p) => `<p>${esc(p)}</p>`).join('\n')
 const SMALL_WORDS = new Set(['with', 'of', 'to', 'and', 'on', 'v.'])
 export function titleCase(text) {
@@ -139,7 +145,7 @@ export function renderHome(lang, siteUrl) {
   const body = `
 <div class="hero">
 <div>
-<h1>${esc(h.h1)}</h1>
+<h1>${h1Text(h.h1)}</h1>
 <p class="lead">${esc(h.lead)}</p>
 ${storeButton(t, 'home')}
 <p class="small">${esc(t.cta.small)}</p>
@@ -160,7 +166,7 @@ export function renderRm(lang, siteUrl) {
   const r = t.rm
   const num = lang === 'de' ? '101,3' : '101.3'
   const body = `
-<h1>${esc(r.h1)}</h1>
+<h1>${h1Text(r.h1)}</h1>
 <p class="lead">${esc(r.intro)}</p>
 <form class="calc" id="rm-form" novalidate>
 <label>${esc(r.weight)}<input type="text" inputmode="decimal" name="weight" autocomplete="off" required></label>
@@ -185,7 +191,7 @@ export function renderReps(lang, siteUrl) {
   const t = content[lang]
   const r = t.reps
   const body = `
-<h1>${esc(r.h1)}</h1>
+<h1>${h1Text(r.h1)}</h1>
 <section><h2>${esc(r.shortTitle)}</h2><ul class="ticks">${r.short.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>
 <div class="tablewrap"><table><thead><tr>${r.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${r.rows.map((row) => `<tr>${row.map((c, i) => (i === 0 ? `<th scope="row">${esc(c)}</th>` : `<td>${esc(c)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>
 <p class="small">${esc(r.tableNote)}</p></section>
@@ -217,7 +223,7 @@ export function renderPpl(lang, siteUrl) {
   const dayCards = x.days.map(([name, local, muscles, ids]) => `<div class="card"><h3>${esc(name)}${local ? ` <span class="de-name">(${esc(local)})</span>` : ''}</h3><p>${esc(muscles)}</p><ul class="ticks">${ids.map((id) => `<li>${exerciseLabel(id, lang)}</li>`).join('')}</ul></div>`).join('')
   const exampleRows = x.example.map(([week, weight, reps]) => `<tr><th scope="row">${esc(week)}</th><td>${esc(weight)}</td><td>${esc(reps)}</td></tr>`).join('')
   const body = `
-<h1>${esc(x.h1)}</h1>
+<h1>${h1Text(x.h1)}</h1>
 <p class="lead">${esc(x.intro)}</p>
 <div class="cards">${dayCards}</div>
 <section><h2>${esc(x.whyTitle)}</h2><ul class="ticks">${x.why.map(([a, b]) => `<li><strong>${esc(a)}</strong> ${esc(b)}</li>`).join('')}</ul></section>
@@ -267,7 +273,7 @@ ${day.levels[level].map((e) => `<tr><td>${esc(e.en)}${lang === 'de' ? ` <span cl
   const title = `${tpl.name}: ${p.titleSuffix} | fbe`
   const body = `
 <p class="muted"><a href="${urlFor('plans', lang)}">← ${esc(p.back)}</a></p>
-<h1>${esc(tpl.name)}</h1>
+<h1>${h1Text(tpl.name)}</h1>
 <p class="lead">${esc(tpl.desc)}</p>
 ${PPL_PLANS.has(templateId) ? pplLink(t, lang) : ''}
 <div class="pillrow"><a href="#beginner">${esc(p.beginner)}</a><a href="#advanced">${esc(p.advanced)}</a></div>
@@ -282,7 +288,7 @@ export function renderPlans(lang, siteUrl) {
   const t = content[lang]
   const p = t.plans
   const cards = Object.keys(PLAN_TEMPLATES).map((id) => `<a class="card" href="${urlFor(id, lang)}"><h3>${esc(messages[lang].plans.templates[id].name)}</h3><p>${esc(messages[lang].plans.templates[id].desc)}</p><p class="small">${esc(p.open)} →</p></a>`).join('')
-  const body = `<h1>${esc(p.h1)}</h1><p class="lead">${esc(p.intro)}</p>${pplLink(t, lang)}<div class="cards">${cards}</div>${appBlock(t, 'plans', p.startTitle, p.start)}`
+  const body = `<h1>${h1Text(p.h1)}</h1><p class="lead">${esc(p.intro)}</p>${pplLink(t, lang)}<div class="cards">${cards}</div>${appBlock(t, 'plans', p.startTitle, p.start)}`
   return layout({ lang, pageId: 'plans', title: p.title, description: p.description, siteUrl, body })
 }
 
@@ -291,7 +297,7 @@ const mail = (email) => `<a href="mailto:${esc(email)}">${esc(email)}</a>`
 export function renderSupport(lang, siteUrl) {
   const t = content[lang]
   const s = t.support
-  const body = `<h1>${esc(s.h1)}</h1>
+  const body = `<h1>${h1Text(s.h1)}</h1>
 <section><h2>${esc(s.contact)}</h2><p>${esc(s.contactText)} ${mail(LEGAL_OWNER.email)}</p></section>
 <section><h2>${esc(s.delTitle)}</h2><p>${esc(s.del)}</p></section>
 <section><h2>${esc(s.faqTitle)}</h2><p><a href="${urlFor('home', lang)}#faq">${esc(s.faqLink)}</a></p></section>`
@@ -302,7 +308,7 @@ export function renderImpressum(lang, siteUrl) {
   const l = messages[lang].legal
   const address = legalAddressLines().join('\n')
   const responsible = legalAddressLines().slice(0, 3).join('\n')
-  const body = `<div class="legal"><h1>${esc(l.title)}</h1>
+  const body = `<div class="legal"><h1>${h1Text(l.title)}</h1>
 <h2>${esc(l.section1Title)}</h2><pre>${esc(address)}</pre><p>${esc(l.section1Mail.replace('{email}', ''))}${mail(LEGAL_OWNER.email)}</p>
 <p><strong>${esc(l.section1ResponsibleTitle)}</strong></p><pre>${esc(responsible)}</pre>
 <h2>${esc(l.copyrightTitle)}</h2><p>${esc(l.copyrightNotice)}</p><p>${esc(l.copyrightLaw)}</p>
@@ -357,7 +363,7 @@ export function renderPrivacy(lang, siteUrl) {
     text = text.replace('{email}', email)
     appSections.push(`<h3>${esc(title)}</h3>${text.split('\n').map((line) => `<p>${esc(line)}</p>`).join('')}${n === 1 ? `<pre>${esc(address)}</pre>` : ''}${l[`s${n}Mail`] ? `<p>${esc(l[`s${n}Mail`].replace('{email}', email))}</p>` : ''}`)
   }
-  const body = `<div class="legal"><h1>${esc(w.h1)}</h1><p>${esc(w.intro)}</p>
+  const body = `<div class="legal"><h1>${h1Text(w.h1)}</h1><p>${esc(w.intro)}</p>
 <h2>${esc(w.aTitle)}</h2>
 ${w.a.map(([title, text], i) => `<h3>${esc(title)}</h3><p>${esc(text)}</p>${i === 0 ? `<pre>${esc(address)}</pre><p>${mail(email)}</p>` : ''}${i === 5 ? `<p>${mail(email)}</p>` : ''}`).join('\n')}
 <h2>${esc(w.bTitle)}</h2>
@@ -369,7 +375,7 @@ ${appSections.join('\n')}</div>`
 export function renderNotFound(siteUrl) {
   const t = content.de
   const n = t.notFound
-  const body = `<h1>${esc(n.h1)}</h1><p>${esc(n.text)} <a href="/">${esc(n.link)}</a></p>`
+  const body = `<h1>${h1Text(n.h1)}</h1><p>${esc(n.text)} <a href="/">${esc(n.link)}</a></p>`
   return layout({ lang: 'de', pageId: '404', title: n.title, description: n.title, siteUrl, body, noindex: true })
 }
 

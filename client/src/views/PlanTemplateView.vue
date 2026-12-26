@@ -162,7 +162,7 @@ function choosePlan() {
 .level-btn.active { background: var(--accent); color: var(--accent-contrast, #060606); }
 .explain { margin: 0; line-height: 1.5; font-size: 0.92rem; }
 .day-head { display: grid; gap: 2px; }
-.day-title { font-family: var(--font-heading); }
+.day-title { font-family: var(--font-display); }
 .exercise-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .exercise-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .thumb--demo { padding: 3px; object-fit: initial; }

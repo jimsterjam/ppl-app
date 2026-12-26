@@ -67,9 +67,11 @@ export const messages = {
       resendFailed: 'Fehler beim erneuten Senden der E‑Mail.',
       googleFailed: 'Google-Anmeldung fehlgeschlagen.',
       appleFailed: 'Apple-Anmeldung fehlgeschlagen.',
-      modeSignUp: 'Neues Konto registrieren',
-      modeSignIn: 'Anmeldung',
-      signUpPrompt: 'Erstelle ein neues Konto mit E‑Mail und Passwort.',
+      headlineSignIn: 'Willkommen zurück',
+      headlineSignUp: 'Los geht’s',
+      continueGoogle: 'Mit Google fortfahren',
+      continueApple: 'Mit Apple fortfahren',
+      orEmail: 'oder mit E‑Mail',
       offlineExpired: 'Deine Offline‑Sitzung ist abgelaufen. Bitte einmal online anmelden.',
       confirmationSentBanner: 'Bestätigungs‑E‑Mail wurde gesendet. Bitte öffne deine E‑Mail und klicke den Bestätigungslink.',
       resendEmail: 'E‑Mail erneut senden',
@@ -85,7 +87,6 @@ export const messages = {
       signUp: 'Registrieren',
       haveAccount: 'Hast du schon ein Konto? Anmelden',
       noAccount: 'Kein Konto? Registrieren',
-      or: 'oder',
       loading: 'Lädt...',
       forgotPassword: 'Passwort vergessen?'
     },
@@ -150,7 +151,6 @@ export const messages = {
   ,freeTrainingTitle: 'Selbst zusammenstellen'
   ,lastTrainingHint: 'Zuletzt: {type}'
   ,shortFavorites: 'Favoriten'
-  ,weekStreak: '🔥 {count} Woche in Folge | 🔥 {count} Wochen in Folge'
   ,weekDayWorkout: '{day}: Workout'
   ,weekDayWod: '{day}: Workout des Tages'
   ,weekDayBoth: '{day}: Workout und Workout des Tages'
@@ -1414,7 +1414,6 @@ export const messages = {
     },
     welcome: {
       tagline: "Dein Trainingstagebuch mit KI-Coach.",
-      signInPrompt: 'Bitte melde dich an, um fortzufahren.',
       redirectingTitle: 'Weiterleitung...',
       redirectingMsg: 'Du wirst zum Dashboard weitergeleitet.',
       skip: 'Überspringen'
@@ -2438,9 +2437,11 @@ export const messages = {
       resendFailed: 'Could not resend the email.',
       googleFailed: 'Google sign-in failed.',
       appleFailed: 'Apple sign-in failed.',
-      modeSignUp: 'Create new account',
-      modeSignIn: 'Sign in',
-      signUpPrompt: 'Create a new account with email and password.',
+      headlineSignIn: 'Welcome back',
+      headlineSignUp: 'Let’s go',
+      continueGoogle: 'Continue with Google',
+      continueApple: 'Continue with Apple',
+      orEmail: 'or with email',
       offlineExpired: 'Your offline session has expired. Please sign in online once.',
       confirmationSentBanner: 'Confirmation email sent. Please open your email and click the confirmation link.',
       resendEmail: 'Resend email',
@@ -2456,7 +2457,6 @@ export const messages = {
       signUp: 'Sign up',
       haveAccount: 'Already have an account? Sign in',
       noAccount: 'No account? Sign up',
-      or: 'or',
       loading: 'Loading...',
       forgotPassword: 'Forgot password?'
     },
@@ -2519,7 +2519,6 @@ export const messages = {
   ,freeTrainingTitle: 'Build your own'
   ,lastTrainingHint: 'Last: {type}'
   ,shortFavorites: 'Favorites'
-  ,weekStreak: '🔥 {count} week in a row | 🔥 {count} weeks in a row'
   ,weekDayWorkout: '{day}: workout'
   ,weekDayWod: '{day}: workout of the day'
   ,weekDayBoth: '{day}: workout and workout of the day'
@@ -3762,7 +3761,6 @@ export const messages = {
     },
     welcome: {
       tagline: "Your training log with an AI coach.",
-      signInPrompt: 'Please sign in to continue.',
       redirectingTitle: 'Redirecting...',
       redirectingMsg: 'You will be redirected to the dashboard.',
       skip: 'Skip'

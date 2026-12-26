@@ -94,7 +94,7 @@ onMounted(() => { if (subscriptionStore.isPremium) store.refresh() })
 
 <style scoped>
 .reports-section { display: grid; gap: 8px; }
-.reports-title { margin: 0; font-size: 1rem; }
+.reports-title { margin: 0; font-size: 1.35rem; }
 .reports-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .reports-item {
   display: flex;

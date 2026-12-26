@@ -397,16 +397,19 @@ onBeforeUnmount(unlock)
 /* Body scrollt selbst: bei kleinen Displays läuft der Inhalt nicht mehr über die Knöpfe unten (Wiederholungen bei fester Zeit). */
 .fm-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
 .fm-actions { flex: 0 0 auto; }
-.fm-kicker { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
-.fm-name { margin: 2px 0 6px; font-size: 1.9rem; line-height: 1.12; font-weight: 800; overflow-wrap: anywhere; }
-.fm-dots { display: flex; gap: 8px; margin: 6px 0 4px; }
-.fm-dots i { flex: 1; height: 8px; border-radius: 4px; background: var(--line-strong, rgba(128, 128, 128, 0.3)); }
-.fm-dots i.done { background: var(--accent); }
-.fm-dots i.cur { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: 2px solid var(--accent); }
-.fm-hint { margin: 2px 0 8px; color: var(--muted); font-size: 1.02rem; }
+.fm-kicker { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
+/* Signal-Design: Übungsname als Schlagzeile (große enge Großbuchstaben, Lime-Punkt). Zeilenabstand 1.08, damit Umlaut-Punkte nicht in die Zeile darüber ragen. */
+.fm-name { margin: 2px 0 8px; font-family: var(--font-display); font-size: 2rem; line-height: 1.08; font-weight: 900; letter-spacing: -0.04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fm-name::after { content: ""; display: inline-block; width: 0.16em; height: 0.16em; margin-left: 0.04em; border-radius: 50%; background: var(--accent); }
+/* Satzpunkte: gefüllt = geschafft, Ring = aktueller Satz, leer = offen (der Text darunter nennt den Satz immer auch in Worten) */
+.fm-dots { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 6px; }
+.fm-dots i { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong, rgba(128, 128, 128, 0.4)); background: transparent; }
+.fm-dots i.done { background: var(--accent); border-color: var(--accent); }
+.fm-dots i.cur { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+.fm-hint { margin: 2px 0 8px; color: var(--fg); font-size: 1.05rem; font-weight: 600; }
 .fm-warm-note { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
 
-.fm-step { margin-top: 10px; padding: 12px; border-radius: 22px; border: 1px solid var(--card-border); background: var(--bg-panel, var(--surface)); }
+.fm-step { margin-top: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--bg-panel, var(--surface)); }
 
 .fm-wheels { padding: 8px 12px 6px; }
 .fm-wheels-labels { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; text-align: center; color: var(--muted); font-size: 0.9rem; }
@@ -422,8 +425,8 @@ onBeforeUnmount(unlock)
 .fm-ring-track { fill: none; stroke: var(--line-strong, rgba(128, 128, 128, 0.3)); stroke-width: 6; }
 .fm-ring-progress { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
 .fm-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.fm-ring-time { font-size: clamp(3.6rem, 17vw, 5.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.fm-ring-label { color: var(--muted); font-size: 1.05rem; }
+.fm-ring-time { font-family: var(--font-display); font-size: clamp(3.6rem, 17vw, 5.6rem); font-weight: 900; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.fm-ring-label { color: var(--muted); font-size: 1.05rem; font-weight: 600; }
 .fm-row { display: flex; gap: 10px; }
 
 .fm-btn {
@@ -431,7 +434,7 @@ onBeforeUnmount(unlock)
   min-width: 0;
   min-height: 56px;
   padding: 0 12px;
-  border-radius: 16px;
+  border-radius: 10px;
   border: 1px solid var(--card-border);
   background: var(--surface);
   color: var(--fg);
@@ -457,12 +460,14 @@ onBeforeUnmount(unlock)
   width: 100%;
   min-height: 76px;
   border: none;
-  border-radius: 20px;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  border-radius: 10px;
+  /* Signal-Design: flache Lime-Fläche, die eine Hauptaktion des Bildschirms */
+  background: var(--accent);
   color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 1.5rem;
-  font-weight: 800;
+  font-weight: 900;
+  letter-spacing: -0.02em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
@@ -480,7 +485,7 @@ onBeforeUnmount(unlock)
   gap: 12px;
   min-height: 72px;
   padding: 10px 12px;
-  border-radius: 20px;
+  border-radius: 14px;
   border: 1.5px solid var(--accent);
   background: color-mix(in srgb, var(--bg-panel, #0c0d10) 92%, var(--accent) 8%);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);

@@ -5845,13 +5845,13 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 64px;
   border: none;
-  border-radius: 18px;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  border-radius: 10px;
+  background: var(--accent);
   color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 1.25rem;
   font-weight: 800;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }

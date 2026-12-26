@@ -575,7 +575,7 @@ function deleteWorkoutItem(workout) {
   margin-bottom: 18px;
 }
 
-.header h3 { margin: 0; font-size: 1.1rem; }
+.header h3 { margin: 0; font-size: 1.35rem; }
 
 .view-all {
   color: var(--accent-color);
@@ -705,7 +705,7 @@ function deleteWorkoutItem(workout) {
   }
 }
 
-.workout-details h5 { margin: 0 0 8px 0; color: var(--accent-color); font-size: 0.9rem; font-weight: 600; }
+.workout-details h5 { margin: 0 0 10px 0; color: var(--muted); font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 
 .exercises-list {
   margin-bottom: 16px;
@@ -721,35 +721,37 @@ function deleteWorkoutItem(workout) {
 
 .exercise-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--divider); }
 
-.exercise-name { font-size: 0.9rem; color: var(--fg); font-weight: 600; flex: 1; }
+.exercise-name { font-size: 1rem; color: var(--fg-strong, var(--fg)); font-weight: 700; flex: 1; }
 
-.exercise-summary { font-size: 0.8rem; color: color-mix(in oklab, var(--accent-color) 70%, #4dabf7); font-weight: 500; }
+.exercise-summary { font-size: 0.85rem; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .sets-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.set-item { background: var(--surface); border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--card-border); }
+.set-item { padding: 6px 2px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--divider); }
+.set-item:last-child { border-bottom: none; }
 
-.set-number { font-size: 0.75rem; color: var(--muted); font-weight: 600; min-width: 16px; }
+.set-number { font-size: 0.9rem; color: var(--muted); font-weight: 700; min-width: 22px; font-variant-numeric: tabular-nums; }
 
 .set-details {
   display: flex;
-  gap: 6px;
-  font-size: 0.8rem;
+  gap: 14px;
+  font-size: 1rem;
   flex: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .reps {
-  color: #51cf66;
+  color: var(--fg);
   font-weight: 500;
 }
 
 .weight {
-  color: #ff6b47;
-  font-weight: 500;
+  color: var(--fg-strong, var(--fg));
+  font-weight: 800;
 }
 
 .no-data { color: var(--muted); font-style: italic; }

@@ -112,7 +112,7 @@ onMounted(async () => {
 .reminder-ask-title {
   margin: 0;
   padding-right: 28px;
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
+  font-family: var(--font-display);
   font-size: 1.02rem;
   line-height: 1.3;
 }
