@@ -2,15 +2,15 @@
   <section class="week-strip" :aria-label="caption">
     <div class="week-days">
       <div v-for="day in days" :key="day.key" class="week-day" :class="{ done: day.done && !day.wod, wod: day.wod && !day.done, both: day.done && day.wod, today: day.isToday }" :aria-current="day.isToday ? 'date' : undefined" role="img" :aria-label="dayAria(day)">
-        <span class="week-dot" aria-hidden="true"><RunningManIcon v-if="day.wod && !day.done" :size="17" /><template v-else>{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</template></span>
+        <span class="week-dot" aria-hidden="true"><RunningManIcon v-if="day.wod && !day.done" :size="14" /><template v-else>{{ day.done ? '✓' : (day.isToday ? '●' : '') }}</template></span>
         <span class="week-label">{{ day.label }}</span>
       </div>
     </div>
     <div class="week-caption-row">
       <p class="week-caption">{{ caption }}</p>
       <TallyMarks :count="doneCount" />
+      <p v-if="streak > 0" class="week-streak">{{ t('dashboard.weekStreak', { count: streak }, streak) }}</p>
     </div>
-    <p v-if="streak > 0" class="week-streak">{{ t('dashboard.weekStreak', { count: streak }, streak) }}</p>
   </section>
 </template>
 
@@ -48,23 +48,23 @@ function dayAria(day) {
 .week-strip {
   flex-shrink: 0;
   display: grid;
-  gap: 8px;
-  padding: 10px 10px 8px;
-  border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
+  gap: 6px;
+  /* Signal-Design (Wunsch Jimmy 26.12.): minimalistisch - keine Karte, kleine Punkte, eine Zeile Text */
+  padding: 0 2px;
+  border: none;
+  background: transparent;
 }
 .week-days { display: flex; justify-content: space-between; }
-.week-day { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 14%; color: var(--muted); font-size: 0.7rem; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 14%; color: var(--muted); font-size: 0.65rem; }
 .week-dot {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   border: 1.5px solid var(--line-strong, var(--card-border));
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.8rem;
+  font-size: 0.7rem;
   font-weight: 800;
   color: var(--accent-contrast, #060606);
 }
@@ -79,7 +79,7 @@ function dayAria(day) {
 /* Heute + beides: kein Akzent-Rand über dem geteilten Kreis, nur der äußere Ring */
 .week-day.today.both .week-dot { border-color: transparent; }
 .week-day.today.wod .week-dot { color: var(--wod-contrast, #06222f); border-color: var(--accent); }
-.week-caption-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.week-caption-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; }
 .week-caption { margin: 0; text-align: center; color: var(--fg); font-size: 0.85rem; font-weight: 700; }
-.week-streak { margin: -4px 0 0; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: 700; }
+.week-streak { margin: 0; text-align: center; color: var(--accent-text, var(--accent)); font-size: 0.8rem; font-weight: 700; }
 </style>

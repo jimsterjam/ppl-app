@@ -1519,7 +1519,6 @@ onActivated(async () => {
 }
 
 .dashboard-content.has-draft .week-strip {
-  padding: 6px 8px 4px;
   gap: 4px;
 }
 
