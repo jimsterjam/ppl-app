@@ -168,6 +168,7 @@ export function renderRm(lang, siteUrl) {
   const body = `
 <h1>${h1Text(r.h1)}</h1>
 <p class="lead">${esc(r.intro)}</p>
+<div class="callout"><p>${esc(r.which)}</p></div>
 <form class="calc" id="rm-form" novalidate>
 <label>${esc(r.weight)}<input type="text" inputmode="decimal" name="weight" autocomplete="off" required></label>
 <label>${esc(r.reps)}<input type="text" inputmode="numeric" name="reps" autocomplete="off" required></label>
