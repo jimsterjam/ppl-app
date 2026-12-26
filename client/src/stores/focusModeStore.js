@@ -30,7 +30,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   const pausedRemainingMs = ref(0)
   const finishedKey = ref('')
   // Stoppuhr (Absprache Jimmy 25.12., z. B. Stationary Bike): zählt hoch, ohne Vorlauf und ohne automatisches Satzende.
-  // `upTargetSec` > 0 = Herunterzählen mit Ziel (danach läuft die Uhr als Zusatzzeit weiter), 0 = offen.
+  // `upTargetSec` > 0 = Herunterzählen mit Ziel (der Satz endet am Ziel von selbst), 0 = offen hochzählen.
   const countUp = ref(false)
   const upTargetSec = ref(0)
   const upAccumMs = ref(0)
@@ -291,6 +291,16 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   }
   function scheduleAwayEndSignal() {
     cancelAwayEndSignal()
+    // Stoppuhr mit Ziel: Endsignal zum Ziel auch bei Menüwechsel (gleicher Schlüssel wie finishStopwatch)
+    if (countUp.value && upTargetSec.value > 0 && upStartedAt.value > 0) {
+      const stopAt = upStartedAt.value + Math.max(0, upTargetSec.value * 1000 - upAccumMs.value)
+      const swKey = timerKey.value
+      awayEndHandle = setTimeout(() => {
+        awayEndHandle = null
+        emitTimerSignal({ eventKey: `set-up-end-${swKey}-${stopAt}`, soundEnabled: true, kind: 'session-end', dueAt: stopAt })
+      }, Math.max(0, stopAt - Date.now()))
+      return
+    }
     if (endsAt.value <= 0) return
     const dueAt = endsAt.value
     const key = timerKey.value
@@ -384,7 +394,10 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   function pauseTimer() {
     if (countUp.value) {
       if (upStartedAt.value <= 0) return
-      upAccumMs.value = upAccumMs.value + Math.max(0, Date.now() - upStartedAt.value)
+      const nowPause = Date.now()
+      // Pause im Vorlauf: Rest des Vorlaufs merken, beim Weiter läuft er zu Ende
+      pausedPrepMs.value = Math.max(0, upStartedAt.value - nowPause)
+      upAccumMs.value = upAccumMs.value + Math.max(0, nowPause - upStartedAt.value)
       upStartedAt.value = 0
       startsAt.value = 0
       stopTick()
@@ -404,7 +417,10 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     if (countUp.value) {
       if (upStartedAt.value > 0 || !timerKey.value) return
       nowMs.value = Date.now()
-      upStartedAt.value = nowMs.value
+      upStartedAt.value = nowMs.value + pausedPrepMs.value
+      startsAt.value = pausedPrepMs.value > 0 ? upStartedAt.value : 0
+      pausedPrepMs.value = 0
+      lastPrepSecond = null
       startTick()
       persistTimer()
       return
@@ -422,9 +438,9 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   /** Zeit während des Satzes anpassen (+/- Sekunden). Mindestens 1 s Restzeit bleibt. */
   function adjustTimer(deltaSec) {
     if (countUp.value) {
-      // Nur mit Ziel: Ziel verschieben (mindestens 1 Minute).
+      // Nur mit Ziel: Ziel verschieben (mindestens 10 Sekunden).
       if (upTargetSec.value > 0) {
-        upTargetSec.value = Math.max(60, upTargetSec.value + Math.round(Number(deltaSec) || 0))
+        upTargetSec.value = Math.max(10, upTargetSec.value + Math.round(Number(deltaSec) || 0))
         nowMs.value = Date.now()
         lastUpCueSecond = null
         persistTimer()

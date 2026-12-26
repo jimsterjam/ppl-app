@@ -3,7 +3,7 @@ import { readPref, writePref } from '@/utils/userScopedStorage'
 // Art des Satz-Timers bei Zeit-Übungen (Absprache Jimmy 25.12.), je Übung und Konto gemerkt:
 //   'hold' - Haltezeit: Countdown mit 10-Sek.-Vorlauf, der Satz endet von selbst (z. B. Plank)
 //   'up'   - Stoppuhr zählt hoch, ohne Ziel; du stoppst selbst (z. B. Stationary Bike)
-//   'down' - Stoppuhr zählt von einer vorgegebenen Zeit herunter, danach läuft sie als Zusatzzeit weiter
+//   'down' - Stoppuhr zählt von einer vorgegebenen Zeit herunter, der Satz endet am Ziel von selbst
 // Standard: Cardio-Übungen 'up', alles andere 'hold' (wie bisher). Nur die Wahl wird gespeichert, keine Server-Daten.
 export const TIMER_KINDS = Object.freeze(['hold', 'up', 'down'])
 export const TIMER_KIND_PREF = 'focus_timer_kind_v1'
@@ -59,8 +59,8 @@ export function setTimerKind(exercise, kind) {
   writePref(TIMER_KIND_PREF, JSON.stringify(map))
 }
 
-/** Zielzeit beim Herunterzählen: gespeicherte Satzzeit, sonst 20 Min. (die Haltezeit-Vorgabe von 60 s passt nicht). */
+/** Zielzeit beim Herunterzählen: gespeicherte Satzzeit ab 10 s, sonst 20 Min. */
 export function stopwatchTargetSeconds(row) {
   const sec = Math.round(Number(row?.durationSeconds))
-  return Number.isFinite(sec) && sec >= 60 ? Math.min(STOPWATCH_MAX_TARGET_SECONDS, sec) : STOPWATCH_DEFAULT_TARGET_SECONDS
+  return Number.isFinite(sec) && sec >= 10 ? Math.min(STOPWATCH_MAX_TARGET_SECONDS, sec) : STOPWATCH_DEFAULT_TARGET_SECONDS
 }

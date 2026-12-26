@@ -30,9 +30,9 @@ describe('Timer-Art je Übung (Stoppuhr)', () => {
     expect(getTimerKind({ exerciseId: 'bike', muscleGroup: 'Cardio' })).toBe('up')
   })
 
-  it('Zielzeit: gespeicherte Satzzeit ab 1 Minute, sonst 20 Minuten', () => {
+  it('Zielzeit: gespeicherte Satzzeit ab 10 Sekunden, sonst 20 Minuten', () => {
     expect(stopwatchTargetSeconds({ durationSeconds: 900 })).toBe(900)
-    expect(stopwatchTargetSeconds({ durationSeconds: 45 })).toBe(STOPWATCH_DEFAULT_TARGET_SECONDS)
+    expect(stopwatchTargetSeconds({ durationSeconds: 5 })).toBe(STOPWATCH_DEFAULT_TARGET_SECONDS)
     expect(stopwatchTargetSeconds({ durationSeconds: null })).toBe(STOPWATCH_DEFAULT_TARGET_SECONDS)
     expect(stopwatchTargetSeconds({ durationSeconds: 99999 })).toBe(3600)
   })

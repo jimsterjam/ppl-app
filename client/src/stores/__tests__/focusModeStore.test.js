@@ -337,6 +337,19 @@ describe('Fokus-Modus: Stoppuhr', () => {
     expect(store.restoreTimer('w1')).toBe(false) // nichts Gemerktes mehr
   })
 
+  it('Endsignal kommt auch bei Menüwechsel (suspend) zum Ziel (Fund Self-Review)', () => {
+    const store = useFocusModeStore()
+    store.bindWorkout('w1')
+    store.startStopwatch('0:0', 60)
+    vi.advanceTimersByTime(PREP + 20_000)
+    signal.mockClear()
+    store.suspend()
+    vi.advanceTimersByTime(39_000)
+    expect(signal).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(2_000)
+    expect(signal.mock.calls.map((c) => c[0].kind)).toEqual(['session-end'])
+  })
+
   it('offene Stoppuhr (ohne Ziel) spielt nur den Vorlauf-Ton, kein Endsignal', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 0)
@@ -345,13 +358,27 @@ describe('Fokus-Modus: Stoppuhr', () => {
     expect(store.finishedKey).toBe('')
   })
 
-  it('Ziel lässt sich verschieben, nie unter eine Minute; offene Stoppuhr hat kein Ziel', () => {
+  it('Pause im Vorlauf merkt den Rest, Weiter läuft ihn zu Ende (Fund Self-Review)', () => {
+    const store = useFocusModeStore()
+    store.startStopwatch('0:0', 0)
+    vi.advanceTimersByTime(4_000)
+    store.pauseTimer()
+    vi.advanceTimersByTime(30_000)
+    store.resumeTimer()
+    expect(store.inPrep).toBe(true)
+    expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+    vi.advanceTimersByTime(6_000 + 5_000)
+    expect(store.inPrep).toBe(false)
+    expect(Math.round(store.upElapsedMs / 1000)).toBe(5)
+  })
+
+  it('Ziel lässt sich verschieben, nie unter 10 Sekunden; offene Stoppuhr hat kein Ziel', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 600)
     store.adjustTimer(-60)
     expect(store.upTargetSec).toBe(540)
     store.adjustTimer(-100_000)
-    expect(store.upTargetSec).toBe(60)
+    expect(store.upTargetSec).toBe(10)
     store.clearTimer()
     store.startStopwatch('0:0', 0)
     store.adjustTimer(60)

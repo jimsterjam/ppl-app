@@ -34,6 +34,13 @@ describe('Großansicht: Stoppuhr bei Zeit-Übungen', () => {
     expect(wrapper.emitted('kind')[0]).toEqual(['down'])
   })
 
+  it('Im Vorlauf gibt es keinen Stopp-Knopf und kein „Vorzeitig fertig“ (Fund Self-Review)', async () => {
+    const { wrapper } = setup(current('up'))
+    await wrapper.find('.fm-cta').trigger('click')
+    await nextTick()
+    expect(wrapper.findAll('.fm-cta')).toHaveLength(0)
+  })
+
   it('Hochzählen: Start zeigt den Vorlauf, danach die Uhr; der Stopp-Knopf meldet die Stoppuhr', async () => {
     vi.useFakeTimers()
     try {
@@ -84,7 +91,7 @@ describe('Großansicht: Stoppuhr bei Zeit-Übungen', () => {
 
   it('Gegenfall: Halten bleibt der bisherige Countdown ohne Stoppuhr-Elemente', () => {
     const { wrapper } = setup(current('hold', { durationSeconds: 60 }))
-    expect(wrapper.find('.fm-chip-btn').exists()).toBe(false)
+    expect(wrapper.find('.fm-target').exists()).toBe(false)
     expect(wrapper.find('.fm-ring-time').text()).toBe('1:00')
   })
 })

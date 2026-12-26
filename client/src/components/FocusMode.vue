@@ -123,11 +123,11 @@
           </button>
         </template>
         <!-- Stoppuhr: stoppen und speichern (Herunterzählen endet am Ziel von selbst) -->
-        <button v-if="isStopwatch && timerStarted" type="button" class="fm-cta" @click="emit('done', { stopwatch: true })">
+        <button v-if="isStopwatch && timerStarted && !inPrep" type="button" class="fm-cta" @click="emit('done', { stopwatch: true })">
           <span aria-hidden="true">✓</span> {{ t('focus.stopSave') }}
         </button>
         <button
-          v-else-if="current.mode === 'weight' || current.mode === 'repsTime' || timerStarted"
+          v-else-if="!isStopwatch && (current.mode === 'weight' || current.mode === 'repsTime' || timerStarted)"
           type="button"
           class="fm-cta"
           :class="{ outline: current.mode === 'time' }"
@@ -486,10 +486,6 @@ onBeforeUnmount(unlock)
 .fm-target-field { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 110px; min-height: 64px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; cursor: pointer; }
 .fm-target-field b { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .fm-target-label { color: var(--muted); font-size: 0.9rem; font-weight: 600; }
-.fm-chips { display: flex; justify-content: center; gap: 8px; margin: 4px 0 6px; }
-.fm-chip-btn { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--surface); color: var(--fg); font: inherit; font-weight: 700; cursor: pointer; }
-.fm-chip-btn.on { border-color: var(--accent); color: var(--accent); }
-.fm-chip-btn:disabled { opacity: 0.5; cursor: default; }
 .fm-actions { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; }
 .fm-cta {
   display: flex;

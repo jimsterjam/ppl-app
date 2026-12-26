@@ -2726,8 +2726,8 @@ function onFocusSet(field, value) {
   if (!row || !Number.isFinite(n)) return
   if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
   else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
-  // Zielzeit der Stoppuhr (Herunterzählen): 1 bis 60 Minuten
-  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(60, Math.round(n)))
+  // Zielzeit der Stoppuhr (Herunterzählen): 10 Sekunden bis 60 Minuten
+  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(10, Math.round(n)))
   else return
   try { triggerAutoSave() } catch {}
 }
@@ -2783,7 +2783,7 @@ function onFocusKind(kind) {
   timerKindVersion.value += 1
 }
 
-function onFocusDone({ early, stopwatch, includeOvertime } = {}) {
+function onFocusDone({ early, stopwatch } = {}) {
   const cur = focusCurrent.value
   if (!cur) return
   if (cur.isWarmup) {
@@ -2792,12 +2792,9 @@ function onFocusDone({ early, stopwatch, includeOvertime } = {}) {
     return
   }
   let seconds = 0
-  // Stoppuhr: gelaufene Zeit speichern; Zusatzzeit nach dem Ziel nur, wenn gewünscht (Jimmy 25.12.).
-  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key) {
-    let elapsed = Math.round(focus.upElapsedMs / 1000)
-    const target = focus.upTargetSec
-    if (target > 0 && elapsed > target && includeOvertime === false) elapsed = target
-    completeFocusSet(cur, Math.min(7200, Math.max(1, elapsed)))
+  // Stoppuhr: gelaufene Zeit speichern (am Ziel endet der Satz von selbst, siehe finishedKey).
+  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key && !focus.inPrep) {
+    completeFocusSet(cur, Math.min(7200, Math.max(1, Math.round(focus.upElapsedMs / 1000))))
     return
   }
   if (early && cur.mode === 'time' && focus.timerKey === cur.key && focus.timerStarted) {
@@ -3183,14 +3180,19 @@ const exerciseMenuTimerKind = computed(() => {
 })
 function setExerciseTimerKind(index, kind) {
   const ex = workout.value?.exercises?.[index]
-  if (!ex || ex.measureMode !== 'time') return
+  if (!ex || ex.measureMode !== 'time' || timerRunsForExercise(index)) return
   setTimerKind(ex, kind)
   timerKindVersion.value += 1
 }
 
+// Läuft gerade ein Satz-Timer dieser Übung, lassen sich Uhr-Art und Messart nicht ändern (Fund Self-Review).
+function timerRunsForExercise(index) {
+  return focus.timerStarted && String(focus.timerKey).startsWith(`${index}:`)
+}
+
 function setExerciseMeasureMode(index, value) {
   const ex = workout.value?.exercises?.[index]
-  if (!ex) return
+  if (!ex || timerRunsForExercise(index)) return
   const mode = sanitizeMeasureMode(value)
   if (mode === 'weight') delete ex.measureMode
   else ex.measureMode = mode
