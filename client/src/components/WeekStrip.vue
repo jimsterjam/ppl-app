@@ -6,7 +6,10 @@
         <span class="week-label">{{ day.label }}</span>
       </div>
     </div>
-    <p class="week-caption">{{ caption }}</p>
+    <div class="week-caption-row">
+      <p class="week-caption">{{ caption }}</p>
+      <TallyMarks :count="doneCount" />
+    </div>
     <p v-if="streak > 0" class="week-streak">{{ t('dashboard.weekStreak', { count: streak }, streak) }}</p>
   </section>
 </template>
@@ -16,6 +19,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RunningManIcon from '@/components/RunningManIcon.vue'
 import { buildWeekDays } from '@/utils/weekStrip'
+import TallyMarks from '@/components/TallyMarks.vue'
 
 // Die Woche (Montag bis Sonntag) auf einen Blick: Haken an Tagen, an denen trainiert wurde, heute hervorgehoben.
 const props = defineProps({
@@ -29,6 +33,8 @@ const props = defineProps({
 
 const { t, locale } = useI18n()
 const days = computed(() => buildWeekDays({ workouts: props.workouts, wodLogs: props.wodLogs, locale: String(locale.value || 'de') }))
+// Strichliste: Tage mit Workout in dieser Woche (Workout des Tages zählt nicht, wie beim Wochenziel)
+const doneCount = computed(() => days.value.filter((d) => d.done).length)
 // Ohne Farbe lesbar (Screenreader): Tag und was an dem Tag gemacht wurde; Tage ohne Training nennen nur den Tagesnamen
 function dayAria(day) {
   if (day.done && day.wod) return t('dashboard.weekDayBoth', { day: day.label })
@@ -73,6 +79,7 @@ function dayAria(day) {
 /* Heute + beides: kein Akzent-Rand über dem geteilten Kreis, nur der äußere Ring */
 .week-day.today.both .week-dot { border-color: transparent; }
 .week-day.today.wod .week-dot { color: var(--wod-contrast, #06222f); border-color: var(--accent); }
-.week-caption { margin: 0; text-align: center; color: var(--muted); font-size: 0.8rem; }
+.week-caption-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.week-caption { margin: 0; text-align: center; color: var(--fg); font-size: 0.85rem; font-weight: 700; }
 .week-streak { margin: -4px 0 0; text-align: center; color: var(--accent); font-size: 0.8rem; font-weight: 700; }
 </style>

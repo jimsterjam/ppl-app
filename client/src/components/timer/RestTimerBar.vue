@@ -282,8 +282,9 @@ onBeforeUnmount(unlock)
 /* ~130 px auf einem 393-pt-iPhone: Ziffern rund 1,5 cm hoch - aus ca. 2 m gut lesbar. */
 .ro-time {
   position: relative;
+  font-family: var(--font-display);
   font-size: clamp(88px, 33vw, 150px);
-  font-weight: 800;
+  font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -293,9 +294,12 @@ onBeforeUnmount(unlock)
 .ro-time.long { font-size: clamp(72px, 25vw, 120px); }
 .ro-finished {
   margin: 0;
+  font-family: var(--font-display);
   font-size: clamp(2.2rem, 11vw, 3.4rem);
-  font-weight: 800;
-  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
   color: var(--fg);
 }
 .ro-next {
@@ -337,7 +341,7 @@ onBeforeUnmount(unlock)
   min-height: 60px;
   width: 100%;
   padding: 0 16px;
-  border-radius: 16px;
+  border-radius: 10px;
   border: 1px solid var(--card-border);
   background: var(--surface);
   color: var(--fg);
