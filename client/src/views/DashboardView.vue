@@ -48,7 +48,7 @@
       />
 
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
-      <WodDailyRow v-if="!showStartOptions && !hasDraft" />
+      <WodDailyRow v-if="!showStartOptions && !hasDraft" :primary="!todayPlan" />
 
       <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
@@ -1540,8 +1540,10 @@ onActivated(async () => {
   margin: 0;
   padding: 8px 14px;
   border-radius: var(--card-radius);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
+  /* Signal-Design: die eine Hauptfläche des Tages in Lime, alles andere bleibt ruhig */
+  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast, #060606);
 }
 
 .today-text {
@@ -1553,7 +1555,7 @@ onActivated(async () => {
 
 .today-eyebrow {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-contrast, #060606);
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
   font-size: 0.72rem;
   font-weight: 800;
@@ -1563,8 +1565,11 @@ onActivated(async () => {
 
 .today-title {
   margin: 0;
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
-  font-size: 1.25rem;
+  color: var(--accent-contrast, #060606);
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-size: 1.3rem;
   overflow-wrap: anywhere;
 }
 
@@ -1576,7 +1581,7 @@ onActivated(async () => {
   min-height: 32px;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
@@ -1585,12 +1590,13 @@ onActivated(async () => {
 .today-sub,
 .today-warn {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
+  color: var(--accent-contrast, #060606);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .today-warn {
-  color: var(--danger);
+  font-weight: 800;
 }
 
 .today-start {
@@ -1599,9 +1605,9 @@ onActivated(async () => {
   min-height: 44px;
   padding: 0 18px;
   border: none;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-contrast, #060606);
+  border-radius: 8px;
+  background: var(--accent-contrast, #060606);
+  color: var(--accent);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -1613,7 +1619,7 @@ onActivated(async () => {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 0.75rem;
   text-decoration: underline;
@@ -1730,9 +1736,10 @@ onActivated(async () => {
   border: 1px solid var(--card-border);
   background: var(--card-bg);
   color: var(--fg);
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
+  font-family: var(--font-display);
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   text-align: center;
   line-height: 1.15;
   white-space: pre-line; /* „Freies Workout“ steht zweizeilig (Platz), Jimmy 14.12. */
@@ -1742,7 +1749,8 @@ onActivated(async () => {
 
 .type-tile.is-next {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+  background: var(--card-bg);
+  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
 /* Hover nur mit Maus: auf dem iPhone bliebe die Kachel nach dem Tippen sonst „hängen“ (wirkt wie ausgewählt). */
@@ -2032,11 +2040,14 @@ onActivated(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 12px 14px;
   border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  background: var(--card-soft);
-  font-size: 0.85rem;
+  /* Signal-Design: angefangenes Workout = die Hauptfläche (dann sind Plan-Karte und Workout des Tages ausgeblendet) */
+  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast, #060606);
+  font-size: 0.95rem;
+  font-weight: 700;
   flex-wrap: wrap;
   margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
@@ -2065,6 +2076,23 @@ onActivated(async () => {
 .cta-inline.danger {
   border-color: var(--danger);
   color: var(--danger-text);
+}
+
+/* Auf der Lime-Fläche: Weitermachen = dunkle Taste, Verwerfen = Textlink */
+.draft-note .cta-inline {
+  border: none;
+  border-radius: 8px;
+  padding: 10px 16px;
+  min-height: 44px;
+  background: var(--accent-contrast, #060606);
+  color: var(--accent);
+  font-weight: 800;
+}
+.draft-note .cta-inline.danger {
+  background: transparent;
+  color: var(--accent-contrast, #060606);
+  text-decoration: underline;
+  font-weight: 700;
 }
 
 @media (max-width: 520px) {

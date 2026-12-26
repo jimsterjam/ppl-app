@@ -43,6 +43,16 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     expect(env.router.currentRoute.value.name).toBe('wod-today')
   })
 
+  it('Signal-Design: nur mit primary (kein Plan für heute) ist die Zeile die Lime-Hauptfläche, sonst bleibt sie ruhig', async () => {
+    const env = makeEnv()
+    const plain = mount(WodDailyRow, mountOptions(env))
+    await flushPromises()
+    expect(plain.find('[data-testid="wod-row"]').classes()).not.toContain('wod-row--primary')
+    const main = mount(WodDailyRow, { ...mountOptions(env), props: { primary: true } })
+    await flushPromises()
+    expect(main.find('[data-testid="wod-row"]').classes()).toContain('wod-row--primary')
+  })
+
   it('lädt für freigeschaltete Konten die Einträge vom Server', async () => {
     const env = makeEnv()
     mount(WodDailyRow, mountOptions(env))

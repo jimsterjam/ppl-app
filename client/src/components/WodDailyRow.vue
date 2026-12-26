@@ -1,7 +1,7 @@
 <template>
   <!-- "Dein Workout des Tages": schmale Zeile unter der Karte "Heute" (Absprache 07.12.), öffnet die Seite "Workout des Tages" (Absprache 13.12.). Sichtbarkeit: utils/wodAccess.js -->
   <template v-if="access === 'enabled' && wod">
-    <button type="button" class="wod-row" :aria-label="t('wod.rowAria')" data-testid="wod-row" :data-wod-id="wod.id" @click="onRowClick">
+    <button type="button" class="wod-row" :class="{ 'wod-row--primary': primary }" :aria-label="t('wod.rowAria')" data-testid="wod-row" :data-wod-id="wod.id" @click="onRowClick">
       <span class="wod-ico" aria-hidden="true"><RunningManIcon :size="22" /></span>
       <span class="wod-text">
         <span class="wod-line">
@@ -27,6 +27,11 @@ import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { formatClock } from '@/utils/wodTimerPlan'
+
+defineProps({
+  // Signal-Design: ohne Plan-Karte ist das Workout des Tages die Hauptfläche (Lime)
+  primary: { type: Boolean, default: false }
+})
 
 const { t } = useI18n()
 const router = useRouter()
@@ -103,4 +108,19 @@ watch(access, (state) => {
 .wod-meta { flex: 0 0 auto; font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
 .wod-meta--live { color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }
+
+.wod-row--primary {
+  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast, #060606);
+}
+.wod-row--primary .wod-ico {
+  border: none;
+  background: var(--accent-contrast, #060606);
+  color: var(--accent);
+}
+.wod-row--primary .wod-name { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.03em; }
+.wod-row--primary .wod-meta,
+.wod-row--primary .wod-meta--live,
+.wod-row--primary .wod-chev { color: var(--accent-contrast, #060606); }
 </style>
