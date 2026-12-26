@@ -645,7 +645,7 @@
                 <span class="ex-note-actions">
                   <button class="link" :class="{ 'has-note': !!getNote(i) }" :aria-expanded="!!(showNote && showNote[i])" :aria-label="t('workoutDetail.noteAdd')" @click="toggleNote(i)">
                     <StickyNote class="btn-icon btn-icon--inline" aria-hidden="true" />
-                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span>
+                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span><span v-if="isInheritedNote(workout.exercises[i])" class="note-old-badge"> {{ t('workoutDetail.noteFromPreviousBadge') }}</span>
                   </button>
                 </span>
               </div>
@@ -655,6 +655,7 @@
                   :title="t('onboarding.hintFirstNoteTitle')"
                   :text="t('onboarding.hintFirstNoteText')"
                 />
+                <p v-if="isInheritedNote(workout.exercises[i])" class="note-from-previous" role="note">{{ t('workoutDetail.noteFromPreviousHint') }}</p>
                 <textarea :value="getNote(i)" rows="2" maxlength="500" style="width:100%;resize:vertical" :placeholder="t('workoutDetail.notePlaceholder')" @input="setNote(i, $event.target.value)"></textarea>
                 <!-- Löschen unter der Notiz statt in der (schon vollen) Aktionsreihe. -->
                 <div v-if="getNote(i)" class="ex-note-delete-row">
@@ -1119,6 +1120,12 @@ function onAddExerciseConfirm() {
   }))
   showAddExerciseModal.value = false
   selectedExerciseToAdd.value = null
+  // Notiz-/1RM-Listen laufen nach Position parallel zu den Übungen: die neue Übung bekommt leere Einträge (keine Notiz).
+  padParallelLists(
+    [exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value],
+    workout.value.exercises.length,
+    ['', false, false, undefined, false]
+  )
   ensureSetDetailsStructure()
   try { triggerAutoSave() } catch {}
   // Lädt ein evtl. bereits für diese Übung hinterlegtes 1RM nach (z.B. wenn dieselbe Übung
@@ -1146,7 +1153,7 @@ import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getWorkoutOffline, getExerciseOffline, getAllExercisesOffline, getAllWorkoutsOffline, saveWorkoutOffline, db, deleteMetadata } from '@/utils/offlineStorage'
 import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi, setWorkoutDeload } from '@/api/workouts'
-import { moveParallelLists, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
+import { moveParallelLists, padParallelLists, isInheritedNote, effectiveNote, collectInheritedNotes, restoreInheritedNotes, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
 import { isDefaultExerciseOneRepMaxEligible, isAddedWeightOneRepMaxExercise } from '@/utils/oneRepMaxExercises'
 // import { fetchExercise, fetchExercises } from '@/api/exercises'
 import { useUserStore } from '@/stores/userStore'
@@ -1930,12 +1937,19 @@ const toggleNote = (idx) => {
 const getNote = (idx) => {
   return (exerciseNotes.value && typeof exerciseNotes.value[idx] !== 'undefined') ? exerciseNotes.value[idx] : ''
 }
+// Der Nutzer fasst die Notiz an (bearbeiten oder löschen): sie gehört dann zum aktuellen Workout, die Markierung „vom letzten Workout“ entfällt.
+function claimNote(idx) {
+  const exercise = workout.value?.exercises?.[idx]
+  if (exercise && 'noteFromPrevious' in exercise) delete exercise.noteFromPrevious
+}
 const setNote = (idx, val) => {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = val
   try { triggerAutoSave() } catch {}
 }
 
 function deleteNote(idx) {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = ''
   if (showNote.value) showNote.value[idx] = false
   try { triggerAutoSave() } catch {}
@@ -2093,7 +2107,7 @@ function computeSaveReview() {
   return buildSaveReview({
     exercises: workout.value?.exercises || [],
     trackingActive: setTrackingActive.value,
-    getNote,
+    getNote: (idx) => effectiveNote(workout.value?.exercises?.[idx], getNote(idx)),
     lastSessions: lastSessionByIndex.value,
     repTargets: repTargetsByIndex.value,
     // Technik-Übungen: keine Gewichts-/Wiederholungsprüfung (der Nutzer entscheidet selbst)
@@ -4236,8 +4250,13 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       exerciseNotes: exerciseNotes.value,
       sessionStopwatchStore,
       userId: resolvedUserId,
-      trackingActive: trackingAtSave
+      trackingActive: trackingAtSave,
+      // Favorit anpassen bearbeitet die Notizen des Favoriten selbst - dort nichts entfernen.
+      keepInheritedNotes: String(route.query?.favoriteAdjust || '') === '1'
     })
+    // „Favorit aktualisieren“ behält unangetastete Notizen des Favoriten (nur das neue Workout bekommt sie nicht).
+    const inheritedNotesForFavorite = collectInheritedNotes(w.exercises, exerciseNotes.value)
+    const favoriteSyncSource = (payload) => ({ ...payload, exercises: restoreInheritedNotes(payload?.exercises, inheritedNotesForFavorite) })
     // Wird weiter unten für die Erfolgsmeldung ("Gespeichert. Dauer: X min") gebraucht -
     // aus dem normalisierten Ergebnis lesen statt separat neu zu berechnen.
     const finalDurationMinutes = normalized.duration
@@ -4385,7 +4404,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
       if (realId) {
         await store.updateWorkout(realId, normalized, token)
-        if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: realId })
+        if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: realId }))
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         if (updateFavorite) {
           saveMsg.value += ' · Favorit aktualisiert'
@@ -4452,7 +4471,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       } catch {}
 
       store.invalidateStatsCache()
-      if (updateFavorite) syncStartedFavoriteFromWorkout({ ...createPayload, _id: savedWorkout?._id || id })
+      if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...createPayload, _id: savedWorkout?._id || id }))
       if (!saveMsg.value) {
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         saveError.value = false
@@ -4476,7 +4495,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
     let token = await getIdToken().catch(() => null)
     await store.updateWorkout(id, normalized, token)
-    if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: id })
+    if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: id }))
     saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
     if (updateFavorite) {
       saveMsg.value += ' · Favorit aktualisiert'
@@ -5723,6 +5742,8 @@ onBeforeUnmount(() => {
 .ex-note-actions .has-note { color: var(--fg); }
 .note-check { color: var(--accent-text); }
 .ex-note-field { margin-top: 4px; }
+.note-old-badge { color: var(--muted, var(--fg)); font-size: 0.8em; font-weight: 500; }
+.note-from-previous { margin: 4px 0 6px; font-size: 0.85rem; color: var(--muted, var(--fg)); }
 .ex-note-delete-row { display: flex; justify-content: flex-end; margin-top: 6px; }
 .ex-note-delete { min-height: 44px; padding: 0 14px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; }
 .exercise-menu-actions { display: flex; flex-direction: column; gap: 8px; }

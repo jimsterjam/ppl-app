@@ -11,6 +11,18 @@ export function moveListItem(list, from, to) {
   return true
 }
 
+/**
+ * Füllt parallele Listen auf die Länge der Übungsliste auf (neue Einträge = `fill`). Nötig nach „Übung hinzufügen“:
+ * Sind die Listen kürzer als die Übungen, wandert beim Umsortieren (moveListItem lehnt Positionen außerhalb ab)
+ * die Notiz nicht mit und steht danach bei einer anderen Übung.
+ */
+export function padParallelLists(lists, length, fills = []) {
+  (Array.isArray(lists) ? lists : []).forEach((list, i) => {
+    if (!Array.isArray(list)) return
+    while (list.length < length) list.push(Array.isArray(fills) ? fills[i] : undefined)
+  })
+}
+
 /** Wendet dieselbe Verschiebung auf mehrere parallele Listen an (Nicht-Listen werden übersprungen). */
 export function moveParallelLists(lists, from, to) {
   for (const list of Array.isArray(lists) ? lists : []) moveListItem(list, from, to)
@@ -51,5 +63,50 @@ export function carryNotesByIdentity(target, source) {
   return (Array.isArray(target) ? target : []).map((exercise) => {
     const list = exercise ? bySource.get(identityOf(exercise)) : null
     return list && list.length > 0 ? { ...exercise, note: list.shift() } : exercise
+  })
+}
+
+// --- Notizen vom letzten Workout ---------------------------------------------------------------------------
+// Startet man ein gespeichertes Workout erneut (oder einen Favoriten), stehen die alten Notizen zunächst in den Übungen.
+// Sie sind mit `noteFromPrevious: true` markiert und kommen nur ins neue Workout, wenn der Nutzer sie anfasst
+// (bearbeiten oder selbst löschen: dann fällt die Markierung weg). Unangetastete werden beim Speichern entfernt.
+
+/** Markiert alle Übungen mit nicht leerer Notiz als „Notiz vom letzten Workout“ (neue Liste, Original bleibt unverändert). */
+export function markInheritedNotes(exercises) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise) => {
+    if (!exercise || typeof exercise !== 'object') return exercise
+    const hasNote = typeof exercise.note === 'string' && exercise.note.trim() !== ''
+    if (hasNote) return { ...exercise, noteFromPrevious: true }
+    const { noteFromPrevious: _flag, ...rest } = exercise
+    return rest
+  })
+}
+
+/** Ist die Notiz der Übung unangetastet vom letzten Workout? */
+export function isInheritedNote(exercise) {
+  return exercise?.noteFromPrevious === true
+}
+
+/** Notiztext, der beim Speichern zählt: unangetastete Notizen vom letzten Workout zählen nicht. */
+export function effectiveNote(exercise, liveNote) {
+  if (isInheritedNote(exercise)) return ''
+  if (typeof liveNote === 'string') return liveNote
+  return typeof exercise?.note === 'string' ? exercise.note : ''
+}
+
+/** Je Übung der unangetastete Notiztext vom letzten Workout (sonst null) - gebraucht, damit „Favorit aktualisieren“ sie behält. */
+export function collectInheritedNotes(exercises, liveNotes) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+    if (!isInheritedNote(exercise)) return null
+    const live = Array.isArray(liveNotes) ? liveNotes[index] : undefined
+    return typeof live === 'string' ? live : (typeof exercise.note === 'string' ? exercise.note : '')
+  })
+}
+
+/** Setzt die gesammelten Notizen (collectInheritedNotes) wieder in die gespeicherten Übungen ein - nur für den Favoriten. */
+export function restoreInheritedNotes(exercises, inheritedNotes) {
+  return (Array.isArray(exercises) ? exercises : []).map((exercise, index) => {
+    const note = Array.isArray(inheritedNotes) ? inheritedNotes[index] : null
+    return typeof note === 'string' && exercise ? { ...exercise, note } : exercise
   })
 }
