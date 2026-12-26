@@ -17,7 +17,7 @@
             </button>
           </div>
           <div :id="bodyId" class="sc-modal-body">
-            <slot />
+            <slot :close="close" />
           </div>
         </div>
       </div>
