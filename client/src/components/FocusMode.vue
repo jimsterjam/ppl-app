@@ -24,12 +24,13 @@
 
         <!-- Wiederholungen (Kraft und Wiederholungen in fester Zeit) - bei fester Zeit VOR dem Ring, damit sie sichtbar und änderbar bleiben -->
         <div v-if="current.mode === 'repsTime'" class="fm-step">
-          <p class="fm-step-label">{{ t('focus.reps') }}</p>
-          <div class="fm-step-row">
-            <button type="button" class="fm-step-btn" :aria-label="t('focus.repsMinusAria')" v-bind="spinBind('reps', -1)">−</button>
-            <span class="fm-step-value">{{ repsText }}</span>
-            <button type="button" class="fm-step-btn" :aria-label="t('focus.repsPlusAria')" v-bind="spinBind('reps', 1)">+</button>
-          </div>
+          <SetWheels
+            :reps="row?.reps"
+            :show-weight="false"
+            :set-key="current.key"
+            @set="(field, value) => emit('set', field, value)"
+            @prefill-reps="emit('adjust', 'reps', 1)"
+          />
         </div>
 
         <!-- Zeit halten / Wiederholungen in fester Zeit: Satz-Timer -->
@@ -165,7 +166,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useFocusModeStore } from '@/stores/focusModeStore'
 import { useRestTimerStore } from '@/stores/restTimerStore'
@@ -175,6 +176,7 @@ import { Maximize2 } from 'lucide-vue-next'
 import { formatRest } from '@/utils/restTimerRules'
 import { useScrollLock } from '@/composables/useScrollLock'
 import ScrollWheel from '@/components/ScrollWheel.vue'
+import SetWheels from '@/components/SetWheels.vue'
 import NumberPicker from '@/components/NumberPicker.vue'
 import { isStopwatchKind, stopwatchTargetSeconds } from '@/utils/timerKind'
 
@@ -183,7 +185,7 @@ import { isStopwatchKind, stopwatchTargetSeconds } from '@/utils/timerKind'
 const props = defineProps({
   current: { type: Object, default: null }
 })
-const emit = defineEmits(['done', 'skip', 'adjust', 'spin', 'set', 'open', 'kind'])
+const emit = defineEmits(['done', 'skip', 'adjust', 'set', 'open', 'kind'])
 const { t } = useI18n()
 const focus = useFocusModeStore()
 const rest = useRestTimerStore()
@@ -270,11 +272,6 @@ const hintText = computed(() => {
   return cur.targetText ? t('focus.targetReps', { range: cur.targetText }) : ''
 })
 
-const repsText = computed(() => {
-  const v = Number(row.value?.reps)
-  return Number.isFinite(v) && v > 0 ? String(v) : '–'
-})
-
 // Drehräder (Kraftsatz): Wdh. 1–100 (mehr nur, wenn schon so gespeichert), Gewicht ganze kg + 0,25er-Schritte.
 const DEC_OPTIONS = [0, 0.25, 0.5, 0.75]
 const decLabel = (v) => String(Math.round(v * 100)).padStart(2, '0')
@@ -315,24 +312,6 @@ watch([() => props.current?.key, () => focus.visible], () => {
   if (!focus.visible || !cur || cur.mode !== 'weight') return
   if (!(Number(cur.row?.reps) > 0)) emit('adjust', 'reps', 1)
 }, { immediate: true })
-
-// Gedrückt halten wiederholt und beschleunigt (wie die Pfeile in der Übersicht); Tastatur: einzelner Schritt.
-function spinBind(field, direction) {
-  return {
-    onPointerdown: (e) => { e.preventDefault(); emit('spin', field, direction, true) },
-    onPointerup: () => emit('spin', field, direction, false),
-    onPointerleave: () => emit('spin', field, direction, false),
-    onPointercancel: () => emit('spin', field, direction, false),
-    onKeydown: (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); emit('adjust', field, direction) }
-    }
-  }
-}
-function stopAllSpins() {
-  emit('spin', 'reps', 1, false)
-}
-onMounted(() => window.addEventListener('pointerup', stopAllSpins))
-onBeforeUnmount(() => { window.removeEventListener('pointerup', stopAllSpins); stopAllSpins() })
 
 function startTimer() {
   if (!props.current) return
@@ -428,24 +407,6 @@ onBeforeUnmount(unlock)
 .fm-warm-note { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
 
 .fm-step { margin-top: 10px; padding: 12px; border-radius: 22px; border: 1px solid var(--card-border); background: var(--bg-panel, var(--surface)); }
-.fm-step-label { margin: 0 0 6px; text-align: center; color: var(--muted); font-size: 0.9rem; }
-.fm-step-row { display: grid; grid-template-columns: 68px 1fr 68px; align-items: center; gap: 8px; }
-.fm-step-value { text-align: center; font-size: 3.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.fm-step-btn {
-  min-width: 0;
-  min-height: 68px;
-  padding: 0;
-  border-radius: 18px;
-  border: 1px solid var(--card-border);
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  font-size: 2.2rem;
-  font-weight: 500;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.fm-step-btn:active { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
 
 .fm-wheels { padding: 8px 12px 6px; }
 .fm-wheels-labels { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; text-align: center; color: var(--muted); font-size: 0.9rem; }
@@ -536,8 +497,6 @@ onBeforeUnmount(unlock)
 .fm-mini-go-icon { width: 30px; height: 30px; stroke-width: 2.6; }
 
 @media (max-height: 700px) {
-  .fm-step-value { font-size: 2.8rem; }
-  .fm-step-btn { min-height: 58px; }
   .fm-cta { min-height: 64px; font-size: 1.3rem; }
   .fm-ring-time { font-size: clamp(3rem, 14vw, 4.4rem); }
 }
