@@ -453,15 +453,15 @@ onBeforeUnmount(unlock)
 .fm-wsep { font-size: 2.1rem; font-weight: 800; line-height: 1; position: relative; z-index: 1; margin: 0 -1px; }
 /* Band hinter den Rädern: markiert die gewählte Zeile (80 px Polster = 2 Einträge à 40 px). */
 .fm-wband { position: absolute; left: 0; right: 0; top: 80px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--fg) 8%, transparent); pointer-events: none; }
-.fm-ring { position: relative; width: min(64vw, 260px); aspect-ratio: 1; margin: 10px auto 8px; }
+.fm-ring { position: relative; width: min(84vw, 44vh, 360px); aspect-ratio: 1; margin: 10px auto 8px; }
 .fm-ring--compact { width: min(44vw, 180px); margin-top: 6px; }
 .fm-ring--compact .fm-ring-time { font-size: 2.6rem; }
 .fm-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .fm-ring-track { fill: none; stroke: var(--line-strong, rgba(128, 128, 128, 0.3)); stroke-width: 6; }
 .fm-ring-progress { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.25s linear; }
 .fm-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.fm-ring-time { font-size: 3.6rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.fm-ring-label { color: var(--muted); font-size: 0.95rem; }
+.fm-ring-time { font-size: clamp(3.6rem, 17vw, 5.6rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.fm-ring-label { color: var(--muted); font-size: 1.05rem; }
 .fm-row { display: flex; gap: 10px; }
 
 .fm-btn {
@@ -542,6 +542,6 @@ onBeforeUnmount(unlock)
   .fm-step-value { font-size: 2.8rem; }
   .fm-step-btn { min-height: 58px; }
   .fm-cta { min-height: 64px; font-size: 1.3rem; }
-  .fm-ring-time { font-size: 3rem; }
+  .fm-ring-time { font-size: clamp(3rem, 14vw, 4.4rem); }
 }
 </style>
