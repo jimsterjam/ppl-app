@@ -35,7 +35,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   const upTargetSec = ref(0)
   const upAccumMs = ref(0)
   const upStartedAt = ref(0)
-  let targetSignaled = false
+  let lastUpCueSecond = null
   const nowMs = ref(Date.now())
   let tickId = null
 
@@ -45,6 +45,8 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   const upElapsedMs = computed(() => upAccumMs.value + (upStartedAt.value > 0 ? Math.max(0, nowMs.value - upStartedAt.value) : 0))
   // Restzeit des Countdowns vor dem Satz (0, sobald der Satz läuft).
   const prepRemainingMs = computed(() => {
+    // Stoppuhr: Vorlauf = Zeit bis zum (späteren) Startzeitpunkt der Uhr
+    if (countUp.value) return upStartedAt.value > nowMs.value ? upStartedAt.value - nowMs.value : 0
     if (endsAt.value > 0) return Math.max(0, startsAt.value - nowMs.value)
     return pausedPrepMs.value
   })
@@ -122,7 +124,16 @@ export const useFocusModeStore = defineStore('focusMode', () => {
         upAccumMs.value = Math.max(0, Number(saved.upAccumMs) || 0)
         upStartedAt.value = Number(saved.upStartedAt) > 0 ? Number(saved.upStartedAt) : 0
         nowMs.value = Date.now()
-        targetSignaled = upTargetSec.value > 0 && upElapsedMs.value >= upTargetSec.value * 1000
+        // Während der Abwesenheit abgelaufen: Satz gilt als gemacht (wie beim Haltezeit-Timer), kein Neustart.
+        if (upTargetSec.value > 0 && upElapsedMs.value >= upTargetSec.value * 1000) {
+          const target = upTargetSec.value
+          localStorage.removeItem(timerStateKey())
+          resetStopwatch()
+          timerKey.value = ''
+          durationSec.value = target
+          finishedKey.value = String(saved.timerKey)
+          return false
+        }
         finishedKey.value = ''
         if (upStartedAt.value > 0) startTick()
         return true
@@ -177,10 +188,21 @@ export const useFocusModeStore = defineStore('focusMode', () => {
   function tick() {
     nowMs.value = Date.now()
     if (countUp.value) {
-      // Ziel erreicht: einmal Signal, die Uhr läuft als Zusatzzeit weiter.
-      if (upTargetSec.value > 0 && !targetSignaled && upElapsedMs.value >= upTargetSec.value * 1000) {
-        targetSignaled = true
-        emitTimerSignal({ eventKey: `set-end-${timerKey.value}-${upTargetSec.value}-${Date.now()}`, soundEnabled: true, kind: 'rest-end', dueAt: null })
+      if (startsAt.value > 0 && upStartedAt.value > 0) emitPrepSignals()
+      // Herunterzählen (wie der Timer im Dashboard): Zähltöne 3-2-1, am Ziel Endsignal und der Satz ist beendet.
+      if (upTargetSec.value > 0) {
+        const targetMs = upTargetSec.value * 1000
+        const leftSec = Math.ceil((targetMs - upElapsedMs.value) / 1000)
+        if (leftSec >= 1 && leftSec <= 3 && leftSec !== lastUpCueSecond) {
+          lastUpCueSecond = leftSec
+          emitTimerSignal({
+            eventKey: `set-up-countdown-${timerKey.value}-${upStartedAt.value}-${leftSec}`,
+            soundEnabled: true,
+            kind: `countdown-${leftSec}`,
+            dueAt: nowMs.value + (targetMs - upElapsedMs.value) - leftSec * 1000
+          })
+        }
+        if (upElapsedMs.value >= targetMs) finishStopwatch()
       }
       return
     }
@@ -295,12 +317,24 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     finishedKey.value = ''
   }
 
+  /** Ziel der Stoppuhr erreicht: Endsignal, der Satz zählt mit der Zielzeit als beendet (Abschluss über finishedKey). */
+  function finishStopwatch() {
+    const key = timerKey.value
+    const target = upTargetSec.value
+    stopTick()
+    removeSavedTimer()
+    resetStopwatch()
+    durationSec.value = target
+    finishedKey.value = key
+    emitTimerSignal({ eventKey: `set-up-end-${key}-${Date.now()}`, soundEnabled: true, kind: 'session-end', dueAt: null })
+  }
+
   function resetStopwatch() {
     countUp.value = false
     upTargetSec.value = 0
     upAccumMs.value = 0
     upStartedAt.value = 0
-    targetSignaled = false
+    lastUpCueSecond = null
   }
 
   /** Stoppuhr starten (ohne Vorlauf). `targetSeconds` > 0: Herunterzählen mit Ziel, 0: offen hochzählen. */
@@ -317,12 +351,15 @@ export const useFocusModeStore = defineStore('focusMode', () => {
     countUp.value = true
     upTargetSec.value = Math.max(0, Math.round(Number(targetSeconds) || 0))
     upAccumMs.value = 0
-    targetSignaled = false
+    lastUpCueSecond = null
     nowMs.value = Date.now()
-    upStartedAt.value = nowMs.value
+    // Wie bei der Haltezeit läuft vor dem Start ein 10-Sekunden-Vorlauf (Jim 26.12.): die Uhr beginnt erst danach.
+    startsAt.value = nowMs.value + PREP_SECONDS * 1000
+    upStartedAt.value = startsAt.value
     lastPrepSecond = null
     startTick()
     persistTimer()
+    emitPrepSignals()
   }
 
   function startTimer(key, seconds) {
@@ -349,6 +386,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       if (upStartedAt.value <= 0) return
       upAccumMs.value = upAccumMs.value + Math.max(0, Date.now() - upStartedAt.value)
       upStartedAt.value = 0
+      startsAt.value = 0
       stopTick()
       persistTimer()
       return
@@ -388,7 +426,7 @@ export const useFocusModeStore = defineStore('focusMode', () => {
       if (upTargetSec.value > 0) {
         upTargetSec.value = Math.max(60, upTargetSec.value + Math.round(Number(deltaSec) || 0))
         nowMs.value = Date.now()
-        targetSignaled = upElapsedMs.value >= upTargetSec.value * 1000
+        lastUpCueSecond = null
         persistTimer()
       }
       return

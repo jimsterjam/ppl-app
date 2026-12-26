@@ -291,23 +291,28 @@ describe('Fokus-Modus: Stoppuhr', () => {
     vi.useRealTimers()
     ;(await import('@/utils/userScopedStorage')).__resetUserScopedStorageForTests()
   })
+  const PREP = 10_000
 
-  it('zählt ohne Vorlauf hoch und endet nie von selbst', () => {
+  it('10-Sekunden-Vorlauf wie bei der Haltezeit, danach zählt die Uhr hoch und endet nie von selbst', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 0)
     expect(store.timerStarted).toBe(true)
+    expect(store.inPrep).toBe(true)
+    vi.advanceTimersByTime(4_000)
+    expect(Math.round(store.prepRemainingMs / 1000)).toBe(6)
+    expect(store.upElapsedMs).toBe(0)
+    vi.advanceTimersByTime(PREP)
     expect(store.inPrep).toBe(false)
     vi.advanceTimersByTime(3 * 60 * 60 * 1000)
     expect(store.timerStarted).toBe(true)
     expect(store.finishedKey).toBe('')
-    expect(Math.round(store.upElapsedMs / 1000)).toBe(3 * 3600)
-    expect(signal).not.toHaveBeenCalled()
+    expect(Math.round(store.upElapsedMs / 1000)).toBe(3 * 3600 + 4)
   })
 
   it('Pause hält die Zeit an, Weiter läuft ab dort weiter', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 0)
-    vi.advanceTimersByTime(30_000)
+    vi.advanceTimersByTime(PREP + 30_000)
     store.pauseTimer()
     expect(store.timerRunning).toBe(false)
     vi.advanceTimersByTime(60_000)
@@ -317,15 +322,27 @@ describe('Fokus-Modus: Stoppuhr', () => {
     expect(Math.round(store.upElapsedMs / 1000)).toBe(40)
   })
 
-  it('mit Ziel: Signal genau einmal, danach läuft die Zusatzzeit weiter', () => {
+  it('mit Ziel: Zähltöne 3-2-1, am Ziel Endsignal und der Satz ist beendet (wie Dashboard-Timer)', () => {
     const store = useFocusModeStore()
     store.startStopwatch('0:0', 60)
-    vi.advanceTimersByTime(59_000)
-    expect(signal).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(40_000)
-    expect(signal).toHaveBeenCalledTimes(1)
-    expect(store.finishedKey).toBe('') // Satz wird NICHT automatisch abgehakt
-    expect(Math.round(store.upElapsedMs / 1000)).toBe(99)
+    vi.advanceTimersByTime(PREP + 50_000)
+    signal.mockClear()
+    expect(store.finishedKey).toBe('')
+    vi.advanceTimersByTime(11_000)
+    const kinds = signal.mock.calls.map((c) => c[0].kind)
+    expect(kinds).toEqual(['countdown-3', 'countdown-2', 'countdown-1', 'session-end'])
+    expect(store.finishedKey).toBe('0:0')
+    expect(store.durationSec).toBe(60)
+    expect(store.countUp).toBe(false)
+    expect(store.restoreTimer('w1')).toBe(false) // nichts Gemerktes mehr
+  })
+
+  it('offene Stoppuhr (ohne Ziel) spielt nur den Vorlauf-Ton, kein Endsignal', () => {
+    const store = useFocusModeStore()
+    store.startStopwatch('0:0', 0)
+    vi.advanceTimersByTime(PREP + 600_000)
+    expect(signal.mock.calls.map((c) => c[0].kind)).not.toContain('session-end')
+    expect(store.finishedKey).toBe('')
   })
 
   it('Ziel lässt sich verschieben, nie unter eine Minute; offene Stoppuhr hat kein Ziel', () => {
@@ -345,7 +362,7 @@ describe('Fokus-Modus: Stoppuhr', () => {
     const store = useFocusModeStore()
     store.bindWorkout('w1')
     store.startStopwatch('0:0', 0)
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(PREP + 20_000)
     store.suspend()
     expect(store.timerStarted).toBe(false)
     vi.advanceTimersByTime(100_000)
@@ -355,11 +372,24 @@ describe('Fokus-Modus: Stoppuhr', () => {
     expect(Math.round(store.upElapsedMs / 1000)).toBe(120)
   })
 
+  it('Ziel während der Abwesenheit erreicht: Satz gilt als gemacht (Abschluss über finishedKey), kein Neustart', () => {
+    const store = useFocusModeStore()
+    store.bindWorkout('w1')
+    store.startStopwatch('0:0', 60)
+    vi.advanceTimersByTime(PREP + 20_000)
+    store.suspend()
+    vi.advanceTimersByTime(200_000)
+    expect(store.restoreTimer('w1')).toBe(false)
+    expect(store.finishedKey).toBe('0:0')
+    expect(store.durationSec).toBe(60)
+    expect(store.timerStarted).toBe(false)
+  })
+
   it('pausierte Stoppuhr behält ihre Zeit über den Seitenwechsel', () => {
     const store = useFocusModeStore()
     store.bindWorkout('w1')
     store.startStopwatch('0:0', 0)
-    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(PREP + 20_000)
     store.pauseTimer()
     store.suspend()
     vi.advanceTimersByTime(100_000)
