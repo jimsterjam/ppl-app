@@ -29,7 +29,7 @@
 </template>
 
 <script setup>
-// Ein Drehrad für eine Zahlenliste (Großansicht: Wiederholungen und Gewicht, Absprache Jimmy 21.12.): wischen oder
+// Ein Drehrad für eine Zahlenliste (Wiederholungen und Gewicht: Großansicht mit 5 Zeilen, Pause/Übergang kompakt mit 3, Absprache Jimmy 21.12./25.12.): wischen oder
 // antippen, Pfeiltasten auf dem fokussierten Rad. Ohne Abhängigkeit; Einrasten über CSS scroll-snap.
 // Gleiche Bauart wie TimeWheelPicker.vue. Gesendet wird nur, wenn der Nutzer das Rad bewegt hat.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -115,9 +115,16 @@ function onKey(event) {
 }
 
 // Wert von außen geändert (anderer Satz, Vorbelegung): Rad nachführen, ohne den Nutzer mitten im Wischen zu stören.
-watch(() => props.modelValue, (v) => {
-  if (timer || Date.now() < ignoreUntil) return
+function syncToValue(v) {
   nextTick(() => (valueUnderBand() !== v ? scrollToValue(v) : alignToValue(v)))
+}
+watch(() => props.modelValue, (v) => {
+  if (timer) return
+  // Kurz nach einem eigenen Scroll (Start, Tipp-Animation) nicht dazwischenfunken, danach aber sicher nachführen
+  // (z. B. wenn die Vorbelegung des Wdh.-Felds knapp nach dem Einhängen eintrifft).
+  const wait = ignoreUntil - Date.now()
+  if (wait > 0) setTimeout(() => { if (!timer) syncToValue(props.modelValue) }, wait + 20)
+  else syncToValue(v)
 })
 watch(() => props.options, () => nextTick(() => scrollToValue(props.modelValue)))
 

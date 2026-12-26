@@ -73,8 +73,11 @@ watch(() => props.setKey, () => {
 
 <style scoped>
 .sets-wheels { width: 100%; }
-.sw-labels { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+.sw-labels { display: grid; grid-template-columns: 1fr 1.1fr auto 0.8fr; column-gap: 4px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+.sw-labels > :first-child { margin-right: 10px; }
+.sw-labels > :last-child { grid-column: 2 / 5; }
 .sets-wheels--reps-only .sw-labels { grid-template-columns: 1fr; }
+.sets-wheels--reps-only .sw-labels > :first-child { margin-right: 0; }
 .sw-row { position: relative; display: grid; grid-template-columns: 1fr 1.1fr auto 0.8fr; align-items: center; column-gap: 4px; }
 .sets-wheels--reps-only .sw-row { grid-template-columns: 1fr; }
 .sw-row > .sw-reps { margin-right: 10px; }

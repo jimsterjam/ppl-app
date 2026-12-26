@@ -73,6 +73,22 @@ describe('SetWheels (kompakt, 3 Zeilen)', () => {
   })
 })
 
+describe('Vorbelegung leerer Wdh.', () => {
+  it('Rad zeigt nach der Vorbelegung das Ziel (nicht 1), auch wenn sie knapp nach dem Einhängen eintrifft', async () => {
+    const pinia = createPinia(); setActivePinia(pinia)
+    const Parent = {
+      components: { SetWheels },
+      data: () => ({ reps: '' }),
+      template: '<SetWheels :reps="reps" :show-weight="false" set-key="k" @prefill-reps="reps = 10" />'
+    }
+    const w = mount(Parent, plugins(pinia))
+    await tick(500)
+    const el = w.find('.sw-reps').element
+    expect(w.find('.sw-reps .is-on').text()).toBe('10')
+    expect(el.scrollTop).toBe(9 * 40)
+  })
+})
+
 describe('Pause und Übergang: Drehräder statt Plus/Minus', () => {
   let pinia
   beforeEach(() => { pinia = createPinia(); setActivePinia(pinia); document.body.innerHTML = '' })
@@ -83,18 +99,20 @@ describe('Pause und Übergang: Drehräder statt Plus/Minus', () => {
     expect(inBody('.sets-wheels')).not.toBeNull()
     expect(document.body.querySelectorAll('.ro-adjust-btn')).toHaveLength(0)
     await scrollWheel(w, '.sw-reps', 11)
-        await scrollWheel(w, '.sw-whole', 80)
+    expect(w.emitted('set-next')).toContainEqual(['reps', 12])
+    await scrollWheel(w, '.sw-whole', 80)
     expect(w.emitted('set-next')).toContainEqual(['weight', 80.5])
-    expect(w.emitted('spin-next')).toBeUndefined()
+    // Gegenfall: gedrehtes Wdh.-Rad ändert das Gewicht nicht und umgekehrt
+    expect(w.emitted('set-next').filter(([f]) => f === 'reps')).toEqual([['reps', 12]])
   })
 
   it('Pause: Zeit-Satz behält nur die Zeit-Knöpfe, Wdh. in fester Zeit bekommt nur das Wdh.-Rad', () => {
     useRestTimerStore().start({ seconds: 60 })
-    const time = mount(RestTimerBar, { props: { nextSet: next('time', { durationSeconds: 60 }) }, ...plugins(pinia) })
+    mount(RestTimerBar, { props: { nextSet: next('time', { durationSeconds: 60 }) }, ...plugins(pinia) })
     expect(inBody('.sets-wheels')).toBeNull()
     expect(document.body.querySelectorAll('.ro-adjust-btn')).toHaveLength(2)
     document.body.innerHTML = ''
-    const rt = mount(RestTimerBar, { props: { nextSet: next('repsTime', { durationSeconds: 60 }) }, ...plugins(pinia) })
+    mount(RestTimerBar, { props: { nextSet: next('repsTime', { durationSeconds: 60 }) }, ...plugins(pinia) })
     expect(inBody('.sw-reps')).not.toBeNull()
     expect(inBody('.sw-whole')).toBeNull()
   })

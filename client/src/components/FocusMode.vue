@@ -272,7 +272,6 @@ const hintText = computed(() => {
   return cur.targetText ? t('focus.targetReps', { range: cur.targetText }) : ''
 })
 
-
 // Drehräder (Kraftsatz): Wdh. 1–100 (mehr nur, wenn schon so gespeichert), Gewicht ganze kg + 0,25er-Schritte.
 const DEC_OPTIONS = [0, 0.25, 0.5, 0.75]
 const decLabel = (v) => String(Math.round(v * 100)).padStart(2, '0')
@@ -408,7 +407,6 @@ onBeforeUnmount(unlock)
 .fm-warm-note { margin: 0 0 6px; color: var(--muted); font-size: 0.9rem; }
 
 .fm-step { margin-top: 10px; padding: 12px; border-radius: 22px; border: 1px solid var(--card-border); background: var(--bg-panel, var(--surface)); }
-.fm-step-label { margin: 0 0 6px; text-align: center; color: var(--muted); font-size: 0.9rem; }
 
 .fm-wheels { padding: 8px 12px 6px; }
 .fm-wheels-labels { display: grid; grid-template-columns: 1fr 2.4fr; gap: 10px; text-align: center; color: var(--muted); font-size: 0.9rem; }
