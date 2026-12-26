@@ -37,7 +37,7 @@
           <!-- Art des Timers (nur Zeit-Übungen, vor dem Start): Haltezeit / Stoppuhr hochzählen / Stoppuhr herunterzählen -->
           <div v-if="current.mode === 'time' && !timerStarted" class="fm-kind" role="radiogroup" :aria-label="t('focus.kindAria')">
             <button
-              v-for="opt in KIND_OPTIONS"
+              v-for="opt in kindOptions"
               :key="opt.value"
               type="button"
               role="radio"
@@ -190,6 +190,7 @@ const KIND_OPTIONS = [
   { value: 'up', label: 'focus.kindUp' },
   { value: 'down', label: 'focus.kindDown' }
 ]
+const kindOptions = computed(() => KIND_OPTIONS.filter((o) => !props.current?.timerKinds || props.current.timerKinds.includes(o.value)))
 const TARGET_PRESETS = [10, 20, 30]
 const kind = computed(() => props.current?.timerKind || 'hold')
 const isStopwatch = computed(() => props.current?.mode === 'time' && isStopwatchKind(kind.value))

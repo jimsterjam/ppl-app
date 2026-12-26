@@ -18,8 +18,17 @@ export function timerKindKey(exercise) {
   return `name:${String(exercise?.name || '').trim().toLowerCase()}`
 }
 
+const isCardio = (exercise) => String(exercise?.muscleGroup || '').trim().toLowerCase() === 'cardio'
+
+/** Cardio mit Messart Zeit (Ergometer, Laufband ...): nur Stoppuhr, "Halten" und Wdh./kg ergeben dort keinen Sinn (Jim 26.12.). */
+export const isStopwatchOnlyExercise = (exercise) => isCardio(exercise) && exercise?.measureMode === 'time'
+
+export function availableTimerKinds(exercise) {
+  return isStopwatchOnlyExercise(exercise) ? ['up', 'down'] : [...TIMER_KINDS]
+}
+
 export function defaultTimerKind(exercise) {
-  return String(exercise?.muscleGroup || '').trim().toLowerCase() === 'cardio' ? 'up' : 'hold'
+  return isCardio(exercise) ? 'up' : 'hold'
 }
 
 function readMap() {
@@ -33,11 +42,11 @@ function readMap() {
 
 export function getTimerKind(exercise) {
   const saved = readMap()[timerKindKey(exercise)]
-  return TIMER_KINDS.includes(saved) ? saved : defaultTimerKind(exercise)
+  return availableTimerKinds(exercise).includes(saved) ? saved : defaultTimerKind(exercise)
 }
 
 export function setTimerKind(exercise, kind) {
-  if (!TIMER_KINDS.includes(kind)) return
+  if (!availableTimerKinds(exercise).includes(kind)) return
   const map = readMap()
   map[timerKindKey(exercise)] = kind
   // Begrenzen, damit der Speicher nicht unbegrenzt wächst (neueste Einträge bleiben).

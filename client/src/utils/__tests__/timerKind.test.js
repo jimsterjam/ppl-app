@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest'
-import { getTimerKind, setTimerKind, defaultTimerKind, stopwatchTargetSeconds, STOPWATCH_DEFAULT_TARGET_SECONDS } from '../timerKind.js'
+import { getTimerKind, setTimerKind, defaultTimerKind, availableTimerKinds, isStopwatchOnlyExercise, stopwatchTargetSeconds, STOPWATCH_DEFAULT_TARGET_SECONDS } from '../timerKind.js'
 import { setActiveUid, __resetUserScopedStorageForTests } from '../userScopedStorage.js'
 
 describe('Timer-Art je Übung (Stoppuhr)', () => {
@@ -35,5 +35,21 @@ describe('Timer-Art je Übung (Stoppuhr)', () => {
     expect(stopwatchTargetSeconds({ durationSeconds: 45 })).toBe(STOPWATCH_DEFAULT_TARGET_SECONDS)
     expect(stopwatchTargetSeconds({ durationSeconds: null })).toBe(STOPWATCH_DEFAULT_TARGET_SECONDS)
     expect(stopwatchTargetSeconds({ durationSeconds: 99999 })).toBe(3600)
+  })
+
+  it('Cardio mit Messart Zeit: nur Stoppuhr (kein „Halten“); ältere Wahl „Halten“ wird zu Hochzählen', () => {
+    const bike = { exerciseId: 'bike', muscleGroup: 'Cardio', measureMode: 'time' }
+    expect(isStopwatchOnlyExercise(bike)).toBe(true)
+    expect(availableTimerKinds(bike)).toEqual(['up', 'down'])
+    setTimerKind(bike, 'hold')
+    expect(getTimerKind(bike)).toBe('up')
+    setTimerKind(bike, 'down')
+    expect(getTimerKind(bike)).toBe('down')
+  })
+
+  it('Gegenfall: Halteübung und Cardio ohne Messart Zeit behalten alle drei Arten', () => {
+    expect(availableTimerKinds({ muscleGroup: 'Core', measureMode: 'time' })).toEqual(['hold', 'up', 'down'])
+    expect(isStopwatchOnlyExercise({ muscleGroup: 'Cardio' })).toBe(false)
+    expect(isStopwatchOnlyExercise({ muscleGroup: 'Core', measureMode: 'time' })).toBe(false)
   })
 })

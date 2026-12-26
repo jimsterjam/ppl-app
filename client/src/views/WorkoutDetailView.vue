@@ -939,12 +939,19 @@
           {{ t('workoutDetail.trackOneRepMax') }}
         </label>
         <!-- Messart (Absprache Jimmy 16.10.): Gewicht + Wdh., Zeit halten oder Wdh. in fester Zeit - für jede Übung. -->
-        <label v-if="showTrainingTypeControl" class="exercise-menu-field">
+        <label v-if="showTrainingTypeControl && !isStopwatchOnlyExercise(exerciseMenuExercise)" class="exercise-menu-field">
           <span>{{ t('exercises.measureModeLabel') }}</span>
           <select :value="sanitizeMeasureMode(exerciseMenuExercise.measureMode)" @change="setExerciseMeasureMode(exerciseMenuIndex, $event.target.value)">
             <option value="weight">{{ t('exercises.measureMode_weight') }}</option>
             <option value="time">{{ t('exercises.measureMode_time') }}</option>
             <option value="repsTime">{{ t('exercises.measureMode_repsTime') }}</option>
+          </select>
+        </label>
+        <!-- Art der Uhr vorab wählbar (Jim 26.12.): Zeit-Übungen; bei Cardio nur Stoppuhr hoch/runter -->
+        <label v-if="showTrainingTypeControl && exerciseMenuExercise.measureMode === 'time'" class="exercise-menu-field">
+          <span>{{ t('exercises.timerKindLabel') }}</span>
+          <select :value="exerciseMenuTimerKind" @change="setExerciseTimerKind(exerciseMenuIndex, $event.target.value)">
+            <option v-for="k in availableTimerKinds(exerciseMenuExercise)" :key="k" :value="k">{{ t(`exercises.timerKind_${k}`) }}</option>
           </select>
         </label>
         <button type="button" class="exercise-menu-btn danger" @click="exerciseMenuRemove">
@@ -1217,7 +1224,7 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
-import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds } from '@/utils/timerKind'
+import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds, availableTimerKinds, isStopwatchOnlyExercise } from '@/utils/timerKind'
 import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
 import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
@@ -2658,6 +2665,7 @@ const focusCurrent = computed(() => {
     setTotal: (ex.setDetails || []).filter((r) => r && !r.isWarmup).length,
     mode,
     timerKind: mode === 'time' ? getTimerKind(ex) : 'hold',
+    timerKinds: availableTimerKinds(ex),
     row,
     targetText
   }
@@ -3169,6 +3177,17 @@ const exerciseMenuExercise = computed(() => workout.value?.exercises?.[exerciseM
 const exerciseMenuName = computed(() => getTranslatedExerciseName(exerciseMenuExercise.value?.name || ''))
 
 // Messart einer Übung ändern (Menü ⋮). Eingetragene Werte bleiben erhalten, die Satzzeile zeigt nur die passenden Felder.
+const exerciseMenuTimerKind = computed(() => {
+  void timerKindVersion.value
+  return exerciseMenuExercise.value ? getTimerKind(exerciseMenuExercise.value) : 'hold'
+})
+function setExerciseTimerKind(index, kind) {
+  const ex = workout.value?.exercises?.[index]
+  if (!ex || ex.measureMode !== 'time') return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
 function setExerciseMeasureMode(index, value) {
   const ex = workout.value?.exercises?.[index]
   if (!ex) return

@@ -78,6 +78,13 @@ describe('Großansicht: Stoppuhr bei Zeit-Übungen', () => {
     }
   })
 
+  it('Cardio-Gerät: „Halten“ wird nicht angeboten, nur Stoppuhr hoch/runter', () => {
+    const { wrapper } = setup({ ...current('up'), timerKinds: ['up', 'down'] })
+    const labels = wrapper.findAll('.fm-kind-btn').map((b) => b.text())
+    expect(labels).toHaveLength(2)
+    expect(labels.join()).not.toContain('Halten')
+  })
+
   it('Gegenfall: Halten bleibt der bisherige Countdown ohne Stoppuhr-Elemente', () => {
     const { wrapper } = setup(current('hold', { durationSeconds: 60 }))
     expect(wrapper.find('.fm-chip-btn').exists()).toBe(false)
