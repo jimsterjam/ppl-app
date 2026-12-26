@@ -1,7 +1,16 @@
 <template>
   <!-- "Dein Workout des Tages": schmale Zeile unter der Karte "Heute" (Absprache 07.12.), öffnet die Seite "Workout des Tages" (Absprache 13.12.). Sichtbarkeit: utils/wodAccess.js -->
   <template v-if="access === 'enabled' && wod">
-    <button type="button" class="wod-row" :class="{ 'wod-row--primary': primary }" :aria-label="t('wod.rowAria')" data-testid="wod-row" :data-wod-id="wod.id" @click="onRowClick">
+    <!-- Signal-Design (Mockup „Heute“): ohne Plan für heute die große Lime-Karte mit Name, Umfang und Start-Taste -->
+    <section v-if="primary" class="wod-card" data-testid="wod-card" :data-wod-id="wod.id" :aria-label="t('wod.rowAria')">
+      <p class="wod-card-eyebrow">{{ t('wod.title') }} · {{ scopeText }}</p>
+      <h3 class="wod-card-name">{{ nameText }}</h3>
+      <button type="button" class="wod-card-start" data-testid="wod-card-start" @click="onRowClick">
+        <span>{{ timerLine || t('plans.startShort') }}</span>
+        <ChevronRight aria-hidden="true" />
+      </button>
+    </section>
+    <button v-else type="button" class="wod-row" :aria-label="t('wod.rowAria')" data-testid="wod-row" :data-wod-id="wod.id" @click="onRowClick">
       <span class="wod-ico" aria-hidden="true"><RunningManIcon :size="22" /></span>
       <span class="wod-text">
         <span class="wod-line">
@@ -27,6 +36,7 @@ import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
 import { formatClock } from '@/utils/wodTimerPlan'
+import { wodDisplayName, wodScopeText } from '@/utils/wodDisplay'
 
 defineProps({
   // Signal-Design: ohne Plan-Karte ist das Workout des Tages die Hauptfläche (Lime)
@@ -47,6 +57,9 @@ function onRowClick() {
   if (timerShown.value && timer.status === 'active') timer.expand()
   else router.push({ name: 'wod-today' })
 }
+
+const nameText = computed(() => wodDisplayName(wod.value, t))
+const scopeText = computed(() => (wod.value ? wodScopeText(wod.value, t) : ''))
 
 // Läuft ein Timer (auch bei geschlossener Seite): Stand direkt in der Zeile, Tippen führt zurück
 const timerLine = computed(() => {
@@ -109,18 +122,44 @@ watch(access, (state) => {
 .wod-meta--live { color: var(--accent-text, var(--accent)); font-weight: 700; font-variant-numeric: tabular-nums; }
 .wod-chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }
 
-.wod-row--primary {
-  border: none;
+/* Große Hauptkarte (Signal-Design): Lime-Fläche mit Name und Start-Taste */
+.wod-card {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--card-radius);
   background: var(--accent);
   color: var(--accent-contrast, #060606);
+  flex-shrink: 0;
 }
-.wod-row--primary .wod-ico {
+.wod-card-eyebrow { margin: 0; font-size: 0.85rem; font-weight: 700; color: var(--accent-contrast, #060606); }
+.wod-card-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--accent-contrast, #060606);
+  overflow-wrap: anywhere;
+}
+.wod-card-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 0 16px;
   border: none;
+  border-radius: 8px;
   background: var(--accent-contrast, #060606);
   color: var(--accent);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }
-.wod-row--primary .wod-name { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.03em; }
-.wod-row--primary .wod-meta,
-.wod-row--primary .wod-meta--live,
-.wod-row--primary .wod-chev { color: var(--accent-contrast, #060606); }
+.wod-card-start svg { width: 22px; height: 22px; }
 </style>

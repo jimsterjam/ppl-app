@@ -43,14 +43,23 @@ describe('WodDailyRow (Dashboard-Zeile "Your Workout of the Day")', () => {
     expect(env.router.currentRoute.value.name).toBe('wod-today')
   })
 
-  it('Signal-Design: nur mit primary (kein Plan für heute) ist die Zeile die Lime-Hauptfläche, sonst bleibt sie ruhig', async () => {
+  it('Signal-Design: nur mit primary (kein Plan für heute) erscheint die große Lime-Karte mit Name und Start, sonst die ruhige Zeile', async () => {
     const env = makeEnv()
     const plain = mount(WodDailyRow, mountOptions(env))
     await flushPromises()
-    expect(plain.find('[data-testid="wod-row"]').classes()).not.toContain('wod-row--primary')
+    expect(plain.find('[data-testid="wod-row"]').exists()).toBe(true)
+    expect(plain.find('[data-testid="wod-card"]').exists()).toBe(false)
     const main = mount(WodDailyRow, { ...mountOptions(env), props: { primary: true } })
     await flushPromises()
-    expect(main.find('[data-testid="wod-row"]').classes()).toContain('wod-row--primary')
+    const wod = wodForDate(new Date())
+    const card = main.find('[data-testid="wod-card"]')
+    expect(card.exists()).toBe(true)
+    expect(main.find('[data-testid="wod-row"]').exists()).toBe(false)
+    expect(card.attributes('data-wod-id')).toBe(wod.id)
+    expect(card.text()).toContain(env.i18n.global.t(`wod.items.${wod.key}.name`))
+    await main.find('[data-testid="wod-card-start"]').trigger('click')
+    await flushPromises()
+    expect(env.router.currentRoute.value.name).toBe('wod-today')
   })
 
   it('lädt für freigeschaltete Konten die Einträge vom Server', async () => {
