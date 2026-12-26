@@ -5,7 +5,7 @@
 import { isAdminUid } from '@/config/admin'
 
 export const PRO_PURCHASE_ENABLED = true
-export const PRO_PURCHASE_ADMIN_ONLY = true
+export const PRO_PURCHASE_ADMIN_ONLY = false
 
 /** Darf dieses Konto den Pro-Kauf in der App sehen? (reine Regel, getestet) */
 export function proPurchaseVisibleFor(uid) {

@@ -7,6 +7,7 @@ Stand 17.12.2026. Alles, was im Repo möglich war, ist vorbereitet (Kaufseite, A
 - App: Kaufseite mit allen Pflichtangaben, „Käufe wiederherstellen“, Abo-Karte in den Einstellungen, Plan-Import für Pro (PR 254).
 - Datenschutzerklärung (App und Website): RevenueCat als Empfänger, Satz zum Abo, Stand 17.12.2026.
 - Schalter `PRO_PURCHASE_ENABLED` steht seit 20.12. auf `true`, aber `PRO_PURCHASE_ADMIN_ONLY` ebenfalls: den Kauf sehen nur Admin-Konten. **Vor der Einreichung bei Apple `PRO_PURCHASE_ADMIN_ONLY = false` setzen** (eigener PR), sonst kann Apples Prüfung nicht kaufen und lehnt ab.
+- Freigabe für alle Konten: Branch `claude/pro-purchase-open` setzt `PRO_PURCHASE_ADMIN_ONLY = false`; erst mergen, wenn Monatsabo und Jahresabo mit einem normalen Konto getestet sind.
 
 ## 1. Render (`ppl-app-server`)
 - [ ] *Environment* → `REVENUECAT_WEBHOOK_AUTH` = langer Zufallswert (ca. 40 Zeichen, Buchstaben und Zahlen). Geheimnis: nicht in Chat oder Repo. Ohne die Variable antwortet der Webhook 503 und ändert nichts.

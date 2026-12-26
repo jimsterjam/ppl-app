@@ -14,7 +14,7 @@ import { useSubscriptionStore } from '../subscriptionStore.js'
 
 // Gegenannahme (Absprache 20.12.): Solange PRO_PURCHASE_ADMIN_ONLY gilt, darf nur ein Admin-Konto kaufen; jedes andere Konto,
 // auch eingeloggt, bekommt weder Kauf noch Wiederherstellen und Apple wird nie aufgerufen.
-describe('Pro-Kauf nur für Admin-Konten', () => {
+describe.runIf(PRO_PURCHASE_ADMIN_ONLY)('Pro-Kauf nur für Admin-Konten', () => {
   it('Regel: Schalter an + nur Admin; Gast und fremde Konten sehen nichts', () => {
     expect(PRO_PURCHASE_ENABLED).toBe(true)
     expect(PRO_PURCHASE_ADMIN_ONLY).toBe(true)
@@ -44,5 +44,23 @@ describe('Pro-Kauf nur für Admin-Konten', () => {
     const store = useSubscriptionStore()
     expect(await store.purchasePro({ raw: {} })).toEqual({ status: 'cancelled' })
     expect(purchasesMock.purchase).toHaveBeenCalledWith(ADMIN_UIDS[0], { raw: {} })
+  })
+})
+
+// Nach dem Ausrollen (PRO_PURCHASE_ADMIN_ONLY = false): jedes angemeldete Konto sieht den Kauf, der Schalter bleibt der einzige Aus-Knopf.
+describe.runIf(!PRO_PURCHASE_ADMIN_ONLY)('Pro-Kauf für alle Konten', () => {
+  it('Regel: Schalter an, jedes Konto sieht den Kauf', () => {
+    expect(PRO_PURCHASE_ENABLED).toBe(true)
+    expect(proPurchaseVisibleFor('normal-user')).toBe(true)
+    expect(proPurchaseVisibleFor(ADMIN_UIDS[0])).toBe(true)
+  })
+
+  it('normales Konto: der Kauf wird an Apple weitergereicht', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+    setActivePinia(createPinia())
+    activeUid.value = 'normal-user'
+    purchasesMock.purchase.mockResolvedValue('cancelled')
+    const store = useSubscriptionStore()
+    expect(await store.purchasePro({ raw: {} })).toEqual({ status: 'cancelled' })
   })
 })

@@ -3,9 +3,10 @@ import { setActivePinia, createPinia } from 'pinia'
 import { usePurchaseEnabled } from '../usePurchaseEnabled.js'
 import { useAuthStore } from '@/stores/authStore'
 import { ADMIN_UIDS } from '@/config/admin'
+import { PRO_PURCHASE_ADMIN_ONLY } from '@/config/features'
 
 // Absprache 20.12.: Der Pro-Kauf ist in der App zunächst nur für Admin-Konten sichtbar (config/features.js).
-describe('usePurchaseEnabled', () => {
+describe.runIf(PRO_PURCHASE_ADMIN_ONLY)('usePurchaseEnabled (nur Admin)', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
   it('Admin-Konto sieht den Kauf', () => {
@@ -29,5 +30,18 @@ describe('usePurchaseEnabled', () => {
     expect(enabled.value).toBe(true)
     auth.$patch({ user: { uid: 'some-normal-user' } })
     expect(enabled.value).toBe(false)
+  })
+})
+
+describe.runIf(!PRO_PURCHASE_ADMIN_ONLY)('usePurchaseEnabled (für alle)', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('normales und Admin-Konto sehen den Kauf', () => {
+    const auth = useAuthStore()
+    const enabled = usePurchaseEnabled()
+    auth.$patch({ user: { uid: 'some-normal-user' } })
+    expect(enabled.value).toBe(true)
+    auth.$patch({ user: { uid: ADMIN_UIDS[0] } })
+    expect(enabled.value).toBe(true)
   })
 })

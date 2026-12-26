@@ -12,6 +12,7 @@ vi.mock('@/components/HeaderBar.vue', () => ({ default: { props: ['title'], temp
 import WodListView from '../../views/WodListView.vue'
 import { makeEnv, mountOptions } from './wodTestHelpers'
 import { FREE_WODS, FREE_WOD_IDS, WODS } from '@/data/wods'
+import { PRO_PURCHASE_ADMIN_ONLY } from '@/config/features'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
@@ -55,8 +56,9 @@ describe('Liste der Workouts des Tages (Free: 1 frei, Rest nur mit Namen)', () =
     expect(w.find('.wod-modal').exists()).toBe(false) // das normale Workout-Fenster bleibt zu
     expect(w.text()).not.toContain('Aufgabe')
     const confirm = w.find('.wod-pro-modal .btn.primary')
-    expect(confirm.text()).toBe('Pro kommt bald')
-    expect(confirm.attributes('disabled')).toBeDefined()
+    // Kauf nur für Admin-Konten: normales Konto sieht „Pro kommt bald“; nach dem Ausrollen den Weg zur Kaufseite.
+    expect(confirm.text()).toBe(PRO_PURCHASE_ADMIN_ONLY ? 'Pro kommt bald' : 'Mit Pro freischalten')
+    expect(confirm.attributes('disabled') !== undefined).toBe(PRO_PURCHASE_ADMIN_ONLY)
     expect(api.saveWodLog).not.toHaveBeenCalled()
   })
 
