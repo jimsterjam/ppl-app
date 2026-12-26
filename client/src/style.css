@@ -797,7 +797,7 @@ h1, h2, h3, h4, h5, h6 {
 /* Einheitlich (Wunsch Jimmy 26.12.): Seiten-, Abschnitts- und Dialogtitel (h1-h3) immer in Großbuchstaben.
    Ausnahmen sind Zeilen in Listen (Karten-/FAQ-Einträge) und der Tagesname im Dashboard. */
 h1, h2, h3 { text-transform: uppercase; }
-h3.card-title, h3.today-title { text-transform: none; }
+h2.card-title, h3.card-title, h3.today-title { text-transform: none; }
 
 /* Signal-Design: Schlagzeile in großen, engen Großbuchstaben, endet auf dem Punkt.
    Nur für kurze Titel verwenden (Heute, Übungsname, Abschluss) - Beschriftungen bleiben normal. */

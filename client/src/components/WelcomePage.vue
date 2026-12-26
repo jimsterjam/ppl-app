@@ -536,11 +536,8 @@ watch(() => route.query?.emailVerified, (val) => {
         background: #000;
         color: #fff;
         border: 1px solid var(--line-strong);
-        padding: 12px 24px;
         border-radius: 8px;
         cursor: pointer;
-        font-size: 16px;
-        font-weight: 500;
         transition: all 0.3s ease;
         display: flex;
         align-items: center;

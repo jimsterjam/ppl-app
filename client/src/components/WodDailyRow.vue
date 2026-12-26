@@ -2,9 +2,9 @@
   <!-- "Dein Workout des Tages": schmale Zeile unter der Karte "Heute" (Absprache 07.12.), öffnet die Seite "Workout des Tages" (Absprache 13.12.). Sichtbarkeit: utils/wodAccess.js -->
   <template v-if="access === 'enabled' && wod">
     <!-- Signal-Design (Mockup „Heute“): ohne Plan für heute die große Lime-Karte mit Name, Umfang und Start-Taste -->
-    <section v-if="primary" class="wod-card" data-testid="wod-card" :data-wod-id="wod.id" :aria-label="t('wod.rowAria')">
+    <section v-if="primary" class="wod-card" data-testid="wod-card" :data-wod-id="wod.id" :aria-labelledby="`wod-card-name-${wod.id}`">
       <p class="wod-card-eyebrow">{{ t('wod.title') }} · {{ scopeText }}</p>
-      <h3 class="wod-card-name">{{ nameText }}</h3>
+      <h3 :id="`wod-card-name-${wod.id}`" class="wod-card-name">{{ nameText }}</h3>
       <button type="button" class="wod-card-start" data-testid="wod-card-start" @click="onRowClick">
         <span>{{ timerLine || t('plans.startShort') }}</span>
         <ChevronRight aria-hidden="true" />

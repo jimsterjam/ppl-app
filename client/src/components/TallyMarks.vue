@@ -16,7 +16,7 @@ const props = defineProps({
 
 const STEP = 7 // Abstand der Striche
 const GROUP_GAP = 12 // Abstand zwischen Fünfergruppen
-const PAD = 3
+const PAD = 5
 
 const safeCount = computed(() => Math.max(0, Math.min(60, Math.floor(Number(props.count) || 0))))
 

@@ -72,9 +72,6 @@ export const messages = {
       continueGoogle: 'Mit Google fortfahren',
       continueApple: 'Mit Apple fortfahren',
       orEmail: 'oder mit E‑Mail',
-      modeSignUp: 'Neues Konto registrieren',
-      modeSignIn: 'Anmeldung',
-      signUpPrompt: 'Erstelle ein neues Konto mit E‑Mail und Passwort.',
       offlineExpired: 'Deine Offline‑Sitzung ist abgelaufen. Bitte einmal online anmelden.',
       confirmationSentBanner: 'Bestätigungs‑E‑Mail wurde gesendet. Bitte öffne deine E‑Mail und klicke den Bestätigungslink.',
       resendEmail: 'E‑Mail erneut senden',
@@ -90,7 +87,6 @@ export const messages = {
       signUp: 'Registrieren',
       haveAccount: 'Hast du schon ein Konto? Anmelden',
       noAccount: 'Kein Konto? Registrieren',
-      or: 'oder',
       loading: 'Lädt...',
       forgotPassword: 'Passwort vergessen?'
     },
@@ -1418,7 +1414,6 @@ export const messages = {
     },
     welcome: {
       tagline: "Dein Trainingstagebuch mit KI-Coach.",
-      signInPrompt: 'Bitte melde dich an, um fortzufahren.',
       redirectingTitle: 'Weiterleitung...',
       redirectingMsg: 'Du wirst zum Dashboard weitergeleitet.',
       skip: 'Überspringen'
@@ -2447,9 +2442,6 @@ export const messages = {
       continueGoogle: 'Continue with Google',
       continueApple: 'Continue with Apple',
       orEmail: 'or with email',
-      modeSignUp: 'Create new account',
-      modeSignIn: 'Sign in',
-      signUpPrompt: 'Create a new account with email and password.',
       offlineExpired: 'Your offline session has expired. Please sign in online once.',
       confirmationSentBanner: 'Confirmation email sent. Please open your email and click the confirmation link.',
       resendEmail: 'Resend email',
@@ -2465,7 +2457,6 @@ export const messages = {
       signUp: 'Sign up',
       haveAccount: 'Already have an account? Sign in',
       noAccount: 'No account? Sign up',
-      or: 'or',
       loading: 'Loading...',
       forgotPassword: 'Forgot password?'
     },
@@ -3770,7 +3761,6 @@ export const messages = {
     },
     welcome: {
       tagline: "Your training log with an AI coach.",
-      signInPrompt: 'Please sign in to continue.',
       redirectingTitle: 'Redirecting...',
       redirectingMsg: 'You will be redirected to the dashboard.',
       skip: 'Skip'

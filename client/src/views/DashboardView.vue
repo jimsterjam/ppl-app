@@ -492,7 +492,6 @@ function onSessionTime({ totalMs, formattedTime }) {
 const weeklyGoal = computed(() => Number(settings.weeklyGoal) || 4)
 // Diese Woche = Montag bis Sonntag (passend zum Wochenstreifen), nicht mehr „die letzten 7 Tage“.
 const weeklyCount = computed(() => countWeekWorkouts({ workouts: store.workouts || [] }))
-// Wochenserie: Wochen in Folge mit erreichtem Wochenziel (Absprache Jimmy 29.10.).
 
 // Kacheln „Selbst zusammenstellen“: nur der Name (der Begriff erklärt sich selbst, Absprache Jimmy 29.10.).
 const typeTiles = computed(() => [
@@ -1510,10 +1509,6 @@ onActivated(async () => {
   min-height: 46px;
 }
 
-/* Mit laufendem Workout ist wenig Platz: die Wochenserie wartet bis zum nächsten Öffnen. */
-.dashboard-content.has-draft :deep(.week-streak) {
-  display: none;
-}
 
 .dashboard-content.has-draft .week-strip {
   gap: 4px;
