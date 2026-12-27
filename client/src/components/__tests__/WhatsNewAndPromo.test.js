@@ -21,14 +21,14 @@ import { useAuthStore } from '@/stores/authStore'
 import { useOnboardingStore } from '@/stores/onboardingStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 
-function setup({ uid = 'u1', completed = true, premium = false } = {}) {
+function setup({ uid = 'u1', completed = true, premium = false, known = true, fresh = true } = {}) {
   const pinia = createPinia(); setActivePinia(pinia)
   setActiveUid(uid)
   const auth = useAuthStore(); auth.user = { uid, emailVerified: true }
   vi.spyOn(auth, 'isAuthenticated', 'get').mockReturnValue(true)
-  const onboarding = useOnboardingStore(); onboarding.statusReady = true; onboarding.completed = completed
+  const onboarding = useOnboardingStore(); onboarding.statusReady = true; onboarding.statusKnown = known; onboarding.completed = completed
   const sub = useSubscriptionStore(); sub.subscription.plan = premium ? 'pro' : 'free'
-  vi.spyOn(sub, 'checkSubscription').mockResolvedValue(sub.subscription)
+  vi.spyOn(sub, 'checkSubscription').mockImplementation(() => (fresh ? Promise.resolve(sub.subscription) : new Promise(() => {})))
   return { pinia, auth, onboarding, sub }
 }
 const mountIt = (comp, pinia) => mount(comp, { global: { plugins: [pinia, createI18nInstance()], stubs: { teleport: true } } })
@@ -78,6 +78,23 @@ describe('Neuerungen-Seite', () => {
     w = mountIt(WhatsNewModal, pinia); await flushPromises()
     expect(w.find('[data-testid="whats-new"]').exists()).toBe(false)
     expect(readPref(WHATS_NEW_PREF, 'u3')).toBe(WHATS_NEW_ID)
+  })
+  it('Gegenannahme: Netzwerkfehler beim Onboarding-Status (Standardwert) markiert nichts als gesehen', async () => {
+    const { pinia } = setup({ completed: false, known: false })
+    const w = mountIt(WhatsNewModal, pinia); await flushPromises()
+    expect(w.find('[data-testid="whats-new"]').exists()).toBe(false)
+    expect(readPref(WHATS_NEW_PREF, 'u1')).toBe(null)
+  })
+  it('Gegenannahme: Abo-Status nicht aktuell (Zeitüberschreitung): keine Pro-Seite für einen womöglich zahlenden Nutzer', async () => {
+    vi.useFakeTimers()
+    try {
+      const { pinia } = setup({ fresh: false })
+      const w = mountIt(WhatsNewModal, pinia)
+      await vi.advanceTimersByTimeAsync(3500); await flushPromises()
+      expect(w.find('[data-testid="whats-new"]').exists()).toBe(true)
+      expect(w.find('[data-testid="whats-new-next"]').exists()).toBe(false)
+      expect(w.find('[data-testid="whats-new-done"]').exists()).toBe(true)
+    } finally { vi.useRealTimers() }
   })
   it('ohne sichtbaren Kauf: nur Neuerungen', async () => {
     state.visible = false

@@ -45,6 +45,8 @@
       modal-class="wod-after-free-modal"
       @confirm="goPro"
     />
+    <!-- Eigenes Fenster für den Hinweis oben: Schließen lässt die Seite stehen (das andere führt danach zum Dashboard) -->
+    <UpgradeModal v-if="proPurchaseEnabled" :show="showUpgradeHint" @close="showUpgradeHint = false" @upgraded="showUpgradeHint = false" />
     <UpgradeModal v-if="proPurchaseEnabled" :show="showUpgrade" @close="leave" @upgraded="leave" />
   </div>
 </template>

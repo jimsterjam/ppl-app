@@ -1559,7 +1559,7 @@ export const messages = {
         deload: { title: 'Deload-Erkennung', text: 'Die App fragt nach, wenn du bewusst leichter trainierst (Deload: eine leichtere Einheit zur Erholung).' },
         fromText: { title: 'Workout aus Text (Pro)', text: 'Beschreibe dein Training in deinen Worten, die App baut es.' }
       },
-      proIntro: 'Teste Pro kostenlos.',
+      proIntro: 'Alles, was Pro bietet.',
       proIntroTrial: 'Teste Pro {days} Tage kostenlos.',
       proLegal: 'Nach der Testphase verlängert sich das Abo automatisch. Du kannst es jederzeit in den Apple-Einstellungen kündigen. Preise und Bedingungen siehst du vor dem Start.',
       next: 'Weiter',
@@ -1567,7 +1567,7 @@ export const messages = {
       done: 'Los geht’s'
     },
     proPromo: {
-      title: 'Pro kostenlos testen',
+      title: 'Pro entdecken',
       text: 'Alle Workouts des Tages, Baukasten, Monatsbericht.',
       button: 'Pro ansehen',
       dismissAria: 'Pro-Hinweis ausblenden'
@@ -3931,7 +3931,7 @@ export const messages = {
         deload: { title: 'Deload detection', text: 'The app asks when you train lighter on purpose (deload: a lighter session to recover).' },
         fromText: { title: 'Workout from text (Pro)', text: 'Describe your training in your own words and the app builds it.' }
       },
-      proIntro: 'Try Pro for free.',
+      proIntro: 'Everything Pro includes.',
       proIntroTrial: 'Try Pro free for {days} days.',
       proLegal: 'After the trial the subscription renews automatically. You can cancel any time in your Apple settings. You see prices and terms before you start.',
       next: 'Next',
@@ -3939,7 +3939,7 @@ export const messages = {
       done: 'Let’s go'
     },
     proPromo: {
-      title: 'Try Pro for free',
+      title: 'Discover Pro',
       text: 'All Workouts of the Day, builder, monthly report.',
       button: 'See Pro',
       dismissAria: 'Hide Pro hint'

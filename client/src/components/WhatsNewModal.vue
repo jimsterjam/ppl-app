@@ -86,6 +86,7 @@ function decide() {
     authenticated: authStore.isAuthenticated,
     uid: authStore.uid,
     statusReady: onboardingStore.statusReady,
+    statusKnown: onboardingStore.statusKnown,
     onboardingCompleted: onboardingStore.completed,
     seenId: readPref(WHATS_NEW_PREF, authStore.uid || ''),
     currentId: WHATS_NEW_ID,
@@ -93,12 +94,18 @@ function decide() {
   })
 }
 
-// Höchstens 3 s auf den Serverstatus warten (Pro oder nicht), sonst gilt der gespeicherte Stand (offline).
+// Höchstens 3 s auf den Serverstatus warten. Gibt true zurück, wenn der Status aktuell ist; sonst (Zeitüberschreitung,
+// offline) bleibt der Pro-Block weg, damit ein Abonnent mit altem gespeicherten Stand kein Angebot sieht.
 async function refreshPlan() {
   try {
-    await Promise.race([subscriptionStore.checkSubscription(), new Promise((resolve) => setTimeout(resolve, 3000))])
+    const result = await Promise.race([
+      subscriptionStore.checkSubscription().then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), 3000))
+    ])
+    return result
   } catch (error) {
     logger.warn('[WhatsNew] Abo-Status nicht aktuell', error?.message)
+    return false
   }
 }
 
@@ -120,10 +127,10 @@ async function evaluate() {
   if (decision !== 'show') return
   checking = true
   try {
-    await refreshPlan()
+    const planFresh = await refreshPlan()
     // Während des Wartens kann sich Konto oder Seite geändert haben
     if (authStore.uid !== uid || decide() !== 'show') return
-    proBlock.value = promo.value
+    proBlock.value = planFresh && promo.value
     if (proBlock.value) await loadOffers(uid)
     if (authStore.uid !== uid || decide() !== 'show') return
     writePref(WHATS_NEW_PREF, WHATS_NEW_ID, uid) // gleich beim Anzeigen: erscheint nie ein zweites Mal
@@ -133,10 +140,16 @@ async function evaluate() {
     checking = false
   }
 }
+// Hat sich während der Prüfung Konto oder Seite geändert, einmal neu entscheiden (der Watcher war währenddessen gesperrt)
+let rerun = false
+async function evaluateAgain() {
+  await evaluate()
+  if (!visible.value && !checking && !rerun) { rerun = true; try { await evaluate() } finally { rerun = false } }
+}
 
 watch(
-  () => [authStore.isAuthenticated, authStore.uid, onboardingStore.statusReady, onboardingStore.completed, route.name],
-  () => { evaluate() },
+  () => [authStore.isAuthenticated, authStore.uid, onboardingStore.statusReady, onboardingStore.statusKnown, onboardingStore.completed, route.name],
+  () => { evaluateAgain() },
   { immediate: true }
 )
 

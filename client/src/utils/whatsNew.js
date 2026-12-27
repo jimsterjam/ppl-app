@@ -8,10 +8,11 @@ import { isAdminUid } from '@/config/admin'
  *  - 'show': anzeigen
  * Nie mitten im Workout oder Timer: nur auf dem Dashboard.
  */
-export function whatsNewDecision({ authenticated, uid, statusReady, onboardingCompleted, seenId, currentId, routeName }) {
+export function whatsNewDecision({ authenticated, uid, statusReady, statusKnown = true, onboardingCompleted, seenId, currentId, routeName }) {
   if (!authenticated || !uid || !statusReady) return 'wait'
   if (seenId === currentId) return 'none'
-  if (!onboardingCompleted) return 'mark'
+  // „Nicht abgeschlossen“ zählt nur, wenn es wirklich bekannt ist (nicht der Standardwert nach einem Netzwerkfehler)
+  if (!onboardingCompleted) return statusKnown ? 'mark' : 'wait'
   if (routeName !== 'dashboard') return 'wait'
   return 'show'
 }

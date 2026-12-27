@@ -14,6 +14,9 @@ describe('whatsNewDecision', () => {
   it('zeigt sie nach einer neuen ID wieder', () => {
     expect(whatsNewDecision({ ...base, seenId: 'v0' })).toBe('show')
   })
+  it('unbekannter Onboarding-Status (Netzwerkfehler) wird nie als „neues Konto“ gewertet', () => {
+    expect(whatsNewDecision({ ...base, onboardingCompleted: false, statusKnown: false })).toBe('wait')
+  })
   it('wartet, solange Anmeldung oder Onboarding-Status fehlen', () => {
     expect(whatsNewDecision({ ...base, authenticated: false })).toBe('wait')
     expect(whatsNewDecision({ ...base, uid: '' })).toBe('wait')
