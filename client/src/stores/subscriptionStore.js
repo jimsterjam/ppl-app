@@ -38,7 +38,7 @@ import { getAuthToken } from '@/utils/authToken'
 import { fetchSubscriptionStatus } from '@/api/subscription'
 import { purchases } from '@/utils/purchases'
 import { getActiveUid } from '@/utils/userScopedStorage'
-import { PRO_PURCHASE_ENABLED } from '@/config/features'
+import { proPurchaseVisibleFor } from '@/config/features'
 import { readPlanOverrideConfig } from '@/utils/planOverrideConfig'
 // Avoid calling useClerk/useAuth here: Pinia stores run outside a component setup
 // context and calling useClerk() may throw. We will rely on getAuthToken()
@@ -335,7 +335,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
 
   /** @returns {Promise<{ status: 'active'|'pending'|'cancelled' }>} 'pending' = bezahlt, Freischaltung folgt gleich */
   const purchasePro = async (described) => {
-    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    if (!proPurchaseVisibleFor(getActiveUid())) throw new Error('Pro purchase is disabled')
     const epoch = userEpoch
     const result = await purchases.purchase(getActiveUid(), described)
     if (result === 'cancelled') return { status: 'cancelled' }
@@ -345,7 +345,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
 
   /** Käufe dieses Apple-Kontos wiederherstellen; Pro gilt danach, sobald der Server es meldet. */
   const restorePro = async () => {
-    if (!PRO_PURCHASE_ENABLED) throw new Error('Pro purchase is disabled')
+    if (!proPurchaseVisibleFor(getActiveUid())) throw new Error('Pro purchase is disabled')
     const epoch = userEpoch
     const hasPro = await purchases.restore(getActiveUid())
     // RevenueCat meldet nichts zu holen: nur noch einmal den Server fragen, nicht 30 Sekunden warten.

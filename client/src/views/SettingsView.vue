@@ -29,7 +29,7 @@
       </SettingsSectionCard>
 
       <!-- Abo: erst sichtbar, wenn Pro kaufbar ist (config/features.js). -->
-      <SettingsSectionCard v-if="PRO_PURCHASE_ENABLED" class="card" :title="$t('subscriptionSettings.title')">
+      <SettingsSectionCard v-if="proPurchaseEnabled" class="card" :title="$t('subscriptionSettings.title')">
         <SubscriptionSettings />
       </SettingsSectionCard>
 
@@ -449,7 +449,7 @@ import { exportAccountData } from '@/api/account'
 import { isAdminUid } from '@/config/admin'
 import SettingsSectionCard from '../components/SettingsSectionCard.vue'
 import SubscriptionSettings from '../components/SubscriptionSettings.vue'
-import { PRO_PURCHASE_ENABLED } from '@/config/features'
+import { usePurchaseEnabled } from '@/composables/usePurchaseEnabled'
 import ToggleSwitch from '../components/ToggleSwitch.vue'
 import TrainingReminderSettings from '../components/TrainingReminderSettings.vue'
 import { getTrainingReminderDiagnostics } from '@/utils/trainingReminder'
@@ -459,6 +459,8 @@ import { App as CapacitorApp } from '@capacitor/app'
 import AiQuotaCard from '../components/AiQuotaCard.vue'
 import VerifierAuditPanel from '../components/VerifierAuditPanel.vue'
 import { KEEP_AWAKE_MODES, getKeepAwakeMode, setKeepAwakeMode } from '../utils/keepAwakeGuard'
+
+const proPurchaseEnabled = usePurchaseEnabled()
 
 const themeStore = useThemeStore()
 const { theme, colorMode, cardTone } = storeToRefs(themeStore)

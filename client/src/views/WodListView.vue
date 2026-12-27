@@ -111,14 +111,14 @@
       v-model="showPro"
       :title="proTitle"
       :message="t('wod.list.proPitch', { n: WODS.length - FREE_WODS.length })"
-      :confirm-text="PRO_PURCHASE_ENABLED ? t('wod.list.proUnlock') : t('wod.list.proSoon')"
-      :confirm-disabled="!PRO_PURCHASE_ENABLED"
+      :confirm-text="proPurchaseEnabled ? t('wod.list.proUnlock') : t('wod.list.proSoon')"
+      :confirm-disabled="!proPurchaseEnabled"
       :cancel-text="t('common.close')"
       type="info"
       modal-class="wod-pro-modal"
       @confirm="goPro"
     />
-    <UpgradeModal v-if="PRO_PURCHASE_ENABLED" :show="showUpgrade" @close="showUpgrade = false" @upgraded="showUpgrade = false" />
+    <UpgradeModal v-if="proPurchaseEnabled" :show="showUpgrade" @close="showUpgrade = false" @upgraded="showUpgrade = false" />
   </div>
 </template>
 
@@ -129,7 +129,7 @@ import { useRouter } from 'vue-router'
 import { ChevronDown, ChevronRight, Lock, Pencil, Trash2 } from 'lucide-vue-next'
 import AppModal from '@/components/AppModal.vue'
 import HeaderBar from '@/components/HeaderBar.vue'
-import { PRO_PURCHASE_ENABLED } from '@/config/features'
+import { usePurchaseEnabled } from '@/composables/usePurchaseEnabled'
 import UpgradeModal from '@/components/UpgradeModal.vue'
 import { useWodAccess } from '@/composables/useWodAccess'
 import { FREE_WODS, WODS, WOD_FORMATS, isFreeWod } from '@/data/wods'
@@ -139,6 +139,8 @@ import { useWodCustomStore } from '@/stores/wodCustomStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useWodTodayStore } from '@/stores/wodTodayStore'
+
+const proPurchaseEnabled = usePurchaseEnabled()
 
 const { t } = useI18n()
 const router = useRouter()
@@ -202,7 +204,7 @@ function metaOf(wod) {
 // Nur erreichbar, wenn Pro kaufbar ist (sonst ist der Knopf ausgegraut): öffnet die Kaufseite
 const showUpgrade = ref(false)
 function goPro() {
-  if (PRO_PURCHASE_ENABLED) showUpgrade.value = true
+  if (proPurchaseEnabled.value) showUpgrade.value = true
 }
 </script>
 
