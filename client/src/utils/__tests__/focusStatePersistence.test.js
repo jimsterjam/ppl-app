@@ -113,3 +113,16 @@ describe('focusStatePersistence', () => {
     })
   })
 })
+
+describe('Tracker: clear(workoutId) löscht nur den eigenen Eintrag', () => {
+  it('lässt den Eintrag eines anderen Workouts stehen, löscht den eigenen', () => {
+    const mem = new Map()
+    const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) }
+    saveFocusState(storage, { workoutId: 'draft', active: true, minimized: false })
+    const tracker = createFocusStateTracker(storage)
+    tracker.clear('other')
+    expect(readFocusState(storage, 'draft')).not.toBeNull()
+    tracker.clear('draft')
+    expect(readFocusState(storage, 'draft')).toBeNull()
+  })
+})

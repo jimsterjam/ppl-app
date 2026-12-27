@@ -222,7 +222,7 @@ function save() {
 .day-card { display: grid; gap: 10px; }
 .day-card--error { border-color: var(--danger); }
 .day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.day-title { font-family: var(--font-heading); }
+.day-title { font-family: var(--font-display); }
 .day-actions, .row-actions, .sets { display: inline-flex; align-items: center; gap: 2px; }
 .icon-btn { min-width: 40px; min-height: 40px; border: none; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 0.95rem; cursor: pointer; }
 .icon-btn:disabled { opacity: 0.25; cursor: default; }

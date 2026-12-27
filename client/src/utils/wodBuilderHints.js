@@ -3,6 +3,7 @@
 // „üblich“; deutlich darüber (mehr als das 1,5-Fache) kommt ein Hinweis. Rein rechnerisch, ohne Vue und Speicher.
 import { WODS } from '@/data/wods'
 import { builderExerciseById } from '@/data/wodBuilderExercises'
+import '@/utils/wodBuilderCatalog'
 
 export const HIGH_FACTOR = 1.5
 

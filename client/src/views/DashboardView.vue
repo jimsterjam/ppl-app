@@ -16,7 +16,7 @@
 
     <main class="dashboard-content" :class="{ 'has-draft': hasDraft }">
       <CoachMarks :marks="coachMarks" :active="coachActive" />
-      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" :streak="weekStreak" />
+      <WeekStrip class="dashboard-week" :workouts="store.workouts || []" :wod-logs="weekWodLogs" :caption="weeklyProgressLabel" />
 
       <SessionStopwatch v-if="showStopwatchCard" @session-time="onSessionTime" />
 
@@ -48,7 +48,7 @@
       />
 
       <!-- "Your Workout of the Day": nur für freigeschaltete Konten sichtbar (utils/wodAccess.js) -->
-      <WodDailyRow v-if="!showStartOptions && !hasDraft" />
+      <WodDailyRow v-if="!showStartOptions && !hasDraft" :primary="!todayPlan" />
 
       <section class="quick-start" :class="{ 'quick-start--home': !showStartOptions, 'qs-first': !showStartOptions && showFirstHint }">
         <div v-if="!showStartOptions" class="quick-area">
@@ -294,6 +294,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
 import { useSessionStopwatchStore } from '@/stores/sessionStopwatch'
 import { useRestTimerStore } from '@/stores/restTimerStore'
+import { useFocusModeStore } from '@/stores/focusModeStore'
+import { saveFocusState } from '@/utils/focusStatePersistence'
 import { useWarmupTimerStore } from '@/stores/warmupTimerStore'
 import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { isOnline, getWorkoutOffline, saveWorkoutOffline } from '@/utils/offlineStorage'
@@ -338,7 +340,7 @@ import WeekStrip from '@/components/WeekStrip.vue'
 import WodDailyRow from '@/components/WodDailyRow.vue'
 import TrainingReminderAsk from '@/components/TrainingReminderAsk.vue'
 import CoachMarks from '@/components/CoachMarks.vue'
-import { countWeekWorkouts, countWeekStreak } from '@/utils/weekStrip'
+import { countWeekWorkouts } from '@/utils/weekStrip'
 import { Star, ClipboardList, Timer } from 'lucide-vue-next'
 import { findPlansUsingFavorite, removeFavoriteFromPlan } from '@/utils/trainingPlan'
 import { sanitizeWorkoutGoal, WORKOUT_GOALS, GENERATOR_GOALS, WORKOUT_GOAL_LABEL_KEYS } from '@/utils/workoutGoal'
@@ -355,6 +357,7 @@ const authStore = useAuthStore()
 const { weekWodLogs } = useWeekWodLogs()
 const sessionStopwatchStore = useSessionStopwatchStore()
 const restTimerStore = useRestTimerStore()
+const focusModeStore = useFocusModeStore()
 const warmupTimerStore = useWarmupTimerStore()
 const wodTimerStore = useWodTimerStore()
 const draftStateVersion = ref(0)
@@ -489,8 +492,6 @@ function onSessionTime({ totalMs, formattedTime }) {
 const weeklyGoal = computed(() => Number(settings.weeklyGoal) || 4)
 // Diese Woche = Montag bis Sonntag (passend zum Wochenstreifen), nicht mehr „die letzten 7 Tage“.
 const weeklyCount = computed(() => countWeekWorkouts({ workouts: store.workouts || [] }))
-// Wochenserie: Wochen in Folge mit erreichtem Wochenziel (Absprache Jimmy 29.10.).
-const weekStreak = computed(() => countWeekStreak({ workouts: store.workouts || [], goal: weeklyGoal.value }))
 
 // Kacheln „Selbst zusammenstellen“: nur der Name (der Begriff erklärt sich selbst, Absprache Jimmy 29.10.).
 const typeTiles = computed(() => [
@@ -1260,6 +1261,9 @@ async function discardDraft() {
   // Abgebrochenes Workout: Gesamtzeit, Pause und Warm-up-Timer enden mit.
   sessionStopwatchStore.reset()
   restTimerStore.clear()
+  focusModeStore.close()
+  focusModeStore.removeSavedTimer()
+  saveFocusState(localStorage, { workoutId: '', active: false, minimized: false })
   if (warmupTimerStore.isActive) warmupTimerStore.cancel()
   // Aktiven Draft aus localStorage entfernen (verhindert Re-Anzeige des Banners)
   const uid = getActiveDraftUserId()
@@ -1505,13 +1509,8 @@ onActivated(async () => {
   min-height: 46px;
 }
 
-/* Mit laufendem Workout ist wenig Platz: die Wochenserie wartet bis zum nächsten Öffnen. */
-.dashboard-content.has-draft :deep(.week-streak) {
-  display: none;
-}
 
 .dashboard-content.has-draft .week-strip {
-  padding: 6px 8px 4px;
   gap: 4px;
 }
 
@@ -1534,8 +1533,10 @@ onActivated(async () => {
   margin: 0;
   padding: 8px 14px;
   border-radius: var(--card-radius);
-  border: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
+  /* Signal-Design: die eine Hauptfläche des Tages in Lime, alles andere bleibt ruhig */
+  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast, #060606);
 }
 
 .today-text {
@@ -1547,7 +1548,7 @@ onActivated(async () => {
 
 .today-eyebrow {
   margin: 0;
-  color: var(--accent);
+  color: var(--accent-contrast, #060606);
   font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
   font-size: 0.72rem;
   font-weight: 800;
@@ -1557,8 +1558,11 @@ onActivated(async () => {
 
 .today-title {
   margin: 0;
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
-  font-size: 1.25rem;
+  color: var(--accent-contrast, #060606);
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-size: 1.3rem;
   overflow-wrap: anywhere;
 }
 
@@ -1570,7 +1574,7 @@ onActivated(async () => {
   min-height: 32px;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
@@ -1579,12 +1583,13 @@ onActivated(async () => {
 .today-sub,
 .today-warn {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.8rem;
+  color: var(--accent-contrast, #060606);
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 
 .today-warn {
-  color: var(--danger);
+  font-weight: 800;
 }
 
 .today-start {
@@ -1593,9 +1598,9 @@ onActivated(async () => {
   min-height: 44px;
   padding: 0 18px;
   border: none;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-contrast, #060606);
+  border-radius: 10px;
+  background: var(--accent-contrast, #060606);
+  color: var(--accent);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
@@ -1607,7 +1612,7 @@ onActivated(async () => {
   padding: 0;
   border: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 0.75rem;
   text-decoration: underline;
@@ -1724,9 +1729,10 @@ onActivated(async () => {
   border: 1px solid var(--card-border);
   background: var(--card-bg);
   color: var(--fg);
-  font-family: "Sora", "Space Grotesk", "SF Pro Display", sans-serif;
+  font-family: var(--font-display);
   font-size: 1.8rem;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.03em;
   text-align: center;
   line-height: 1.15;
   white-space: pre-line; /* „Freies Workout“ steht zweizeilig (Platz), Jimmy 14.12. */
@@ -1736,7 +1742,8 @@ onActivated(async () => {
 
 .type-tile.is-next {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+  background: var(--card-bg);
+  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
 /* Hover nur mit Maus: auf dem iPhone bliebe die Kachel nach dem Tippen sonst „hängen“ (wirkt wie ausgewählt). */
@@ -2026,11 +2033,14 @@ onActivated(async () => {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 10px;
+  padding: 12px 14px;
   border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  background: var(--card-soft);
-  font-size: 0.85rem;
+  /* Signal-Design: angefangenes Workout = die Hauptfläche (dann sind Plan-Karte und Workout des Tages ausgeblendet) */
+  border: none;
+  background: var(--accent);
+  color: var(--accent-contrast, #060606);
+  font-size: 0.95rem;
+  font-weight: 700;
   flex-wrap: wrap;
   margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
 }
@@ -2059,6 +2069,23 @@ onActivated(async () => {
 .cta-inline.danger {
   border-color: var(--danger);
   color: var(--danger-text);
+}
+
+/* Auf der Lime-Fläche: Weitermachen = dunkle Taste, Verwerfen = Textlink */
+.draft-note .cta-inline {
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  min-height: 44px;
+  background: var(--accent-contrast, #060606);
+  color: var(--accent);
+  font-weight: 800;
+}
+.draft-note .cta-inline.danger {
+  background: transparent;
+  color: var(--accent-contrast, #060606);
+  text-decoration: underline;
+  font-weight: 700;
 }
 
 @media (max-width: 520px) {
@@ -2253,7 +2280,7 @@ onActivated(async () => {
   background: var(--accent);
   color: var(--bg);
   border-color: var(--accent);
-  box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: none;
 }
 
 :deep(.modal.quick-cta-modal .btn.secondary) {

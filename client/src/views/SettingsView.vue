@@ -3,9 +3,9 @@
     <HeaderBar :title="$t('settings.title')" />
     
     <div class="settings-content">
-      <SettingsSectionCard class="card" :title="$t('onboarding.restartTitle')">
+      <SettingsSectionCard v-slot="{ close }" class="card" :title="$t('onboarding.restartTitle')">
         <p class="hint">{{ $t('onboarding.restartSubtitle') }}</p>
-        <button class="legal-btn" :disabled="restartingOnboarding" @click="handleRestartOnboarding">
+        <button class="legal-btn" :disabled="restartingOnboarding" @click="handleRestartOnboarding(close)">
           <span v-if="restartingOnboarding" class="spinner spin-indicator" aria-hidden="true"></span>
           <span v-else>🔄</span>
           <span>{{ $t('onboarding.restartTitle') }}</span>
@@ -508,9 +508,11 @@ function resetCoachMarks() {
 function writeFeedbackMail() { sendFeedbackMail({ t: $t, toast }) }
 const restartingOnboarding = ref(false)
 
-async function handleRestartOnboarding() {
+async function handleRestartOnboarding(closeSection) {
   if (restartingOnboarding.value) return
   restartingOnboarding.value = true
+  // Das Einstellungs-Fenster mit dem Knopf muss zu sein, sonst bleibt es nach dem Guide offen stehen.
+  closeSection?.()
   try {
     const token = await getIdTokenSafe()
     await onboardingStore.restartFlow(token)

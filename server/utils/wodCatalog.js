@@ -51,9 +51,9 @@ export function isFreeWodId(id) {
   return FREE_WOD_IDS.includes(id);
 }
 
-// Baukasten für eigene Workouts (Pro, Absprache 19.12.): Auswahl nur aus den Übungen der fertigen Workouts. So haben
-// alle Übungen Bild, deutschen Du-Text und Warm-up-Zuordnung. Der Server nimmt nur diese IDs und setzt den Namen
-// selbst (nie vom Client). Einheit je Übung: 'reps' (Wiederholungen), 'seconds' (Sekunden), 'meters' (Meter).
+// Baukasten für eigene Workouts (Pro): Die 26 Übungen der fertigen Workouts haben feste Werte (Einheit, hier gelistet);
+// alle übrigen Übungen des Katalogs löst utils/wodCustom.js (resolveBuilderExercise) auf (Absprache 20.12.: ganze
+// Übungsliste). Der Server setzt den Namen immer selbst (nie vom Client). Einheit je Übung: 'reps' (Wiederholungen), 'seconds' (Sekunden), 'meters' (Meter).
 // Muss mit WOD_BUILDER_EXERCISES im Client (client/src/data/wodBuilderExercises.js) übereinstimmen (Test wodCatalog.test.js).
 export const WOD_BUILDER_EXERCISES = Object.freeze({
   '0001': Object.freeze({ name: '3/4 sit-up', unit: 'reps' }),

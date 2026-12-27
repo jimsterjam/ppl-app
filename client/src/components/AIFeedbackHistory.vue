@@ -617,8 +617,8 @@ onBeforeUnmount(() => {
 .header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .header h3 {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: 1.35rem;
+  font-weight: 800;
 }
 
 .state-message {

@@ -3,7 +3,7 @@ import { textSetter, TEXT_LIMITS } from '../utils/textLimits.js';
 import { WOD_CUSTOM_FORMATS } from '../utils/wodCustom.js';
 
 // Eigenes Tages-Workout aus dem Baukasten (Pro). Der Aufbau wird beim Speichern in utils/wodCustom.js geprüft und
-// bereinigt (feste Übungsliste, begrenzte Mengen); die Übungslisten liegen deshalb als Mixed im Dokument.
+// bereinigt (nur bekannte Übungen aus den festen Werten oder dem Katalog, begrenzte Mengen); die Übungslisten liegen deshalb als Mixed im Dokument.
 // Ergebnisse dazu stehen wie bei den fertigen Workouts in WodLog (wodId = id dieses Dokuments).
 const wodCustomSchema = new mongoose.Schema({
   userId: { type: String, required: true },

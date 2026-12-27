@@ -38,7 +38,8 @@ const { t } = useI18n()
     pointer-events: none;
   }
   .toast-host.top { display: none; }
-  .toast-host.bottom { bottom: var(--safe-bottom); }
+  /* Native iOS-Tab-Leiste liegt über der Web-Ansicht: Meldungen darüber statt dahinter (--native-tab-bar-clearance, siehe utils/nativeTabBar.js). */
+  .toast-host.bottom { bottom: calc(var(--safe-bottom) + var(--native-tab-bar-clearance, 0px)); }
   /* Animation: von unten ins Bild */
   .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
   .toast-enter-active, .toast-leave-active { transition: all .2s ease; }

@@ -2,6 +2,7 @@
 // Entwürfe anlegen und prüfen. Rein rechnerisch, ohne Speicher und ohne Vue (testbar).
 // Der Server prüft alles noch einmal (server/utils/wodCustom.js); dies ist die Vorab-Prüfung für die Anzeige.
 import { WOD_AMOUNT_LIMITS, builderExerciseById } from '@/data/wodBuilderExercises'
+import '@/utils/wodBuilderCatalog'
 
 export const CUSTOM_WOD_ID = /^cwod_[A-Za-z0-9]{10,40}$/
 export const isCustomWodId = (id) => typeof id === 'string' && CUSTOM_WOD_ID.test(id)
