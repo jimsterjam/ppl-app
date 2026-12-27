@@ -229,7 +229,7 @@ function deletePlan() {
 .num { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; }
 .day.now .num { background: var(--accent); color: var(--accent-contrast, #060606); }
 .day-text { display: grid; gap: 2px; min-width: 0; }
-.day-name { font-family: var(--font-heading); font-weight: 700; overflow-wrap: anywhere; }
+.day-name { font-family: var(--font-display); font-weight: 700; overflow-wrap: anywhere; }
 .move { display: flex; flex-direction: column; gap: 2px; flex: 0 0 auto; }
 .move button { min-width: 44px; min-height: 28px; padding: 0; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-size: 0.85rem; cursor: pointer; }
 .move button:disabled { opacity: 0.25; cursor: default; }

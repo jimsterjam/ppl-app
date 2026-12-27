@@ -41,6 +41,7 @@
       </div>
       <!-- Nur die selbst angelegten Übungen zeigen (Absprache Jimmy 11.12.). Rein lokaler Filter. -->
       <button
+        v-if="showCustomFilter"
         type="button"
         class="card custom-only-toggle"
         :class="{ active: onlyCustom }"
@@ -249,6 +250,11 @@ const props = defineProps({
   userId: { 
     type: String, 
     default: '' 
+  },
+  // Filter „Nur eigene“: der Baukasten für Tages-Workouts kennt keine eigenen Übungen und blendet ihn aus
+  showCustomFilter: {
+    type: Boolean,
+    default: true
   }
 })
 const emit = defineEmits(['toggle', 'custom-added'])
@@ -702,14 +708,14 @@ onBeforeUnmount(() => mediaLock.unlock())
   align-items: center;
   gap: 6px;
   padding: 9px 16px;
-  border-radius: 999px;
+  border-radius: 10px;
   border: none;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  background: var(--accent);
   color: var(--accent-contrast, #0b1220);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: none;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -726,7 +732,7 @@ onBeforeUnmount(() => mediaLock.unlock())
 }
 
 .add-custom-exercise-btn:hover {
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: none;
 }
 
 .add-custom-exercise-btn:disabled {

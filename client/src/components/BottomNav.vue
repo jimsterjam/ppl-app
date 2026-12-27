@@ -1,5 +1,6 @@
 <template>
   <nav
+    v-if="!nativeTabBarReady"
     class="app-nav"
     :class="{ 'ios-device': isIOS }"
     role="navigation"
@@ -77,6 +78,18 @@
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ref, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
+import { scrollLocked } from '@/composables/useScrollLock'
+import {
+  nativeTabBarReady,
+  probeNativeTabBar,
+  registerNativeTabBarConsumer,
+  setNativeTabBarTabs,
+  setNativeTabBarHidden,
+  setNativeTabBarStyle,
+  buildNativeTabsState,
+  shouldHideNativeTabBar,
+  resolveTintColor
+} from '@/utils/nativeTabBar'
 import { useUserStore } from '@/stores/userStore'
 import { useAuthStore } from '@/stores/authStore'
 import { createSwipeTracker } from '@/utils/swipeNavigation'
@@ -278,6 +291,91 @@ const orderedNavItems = computed(() => {
     items.push({ key: WORKOUT_KEY, path: `/workouts/${activeWorkout.value._id}` })
   }
   return items
+})
+
+// ── Native iOS-Tab-Leiste (Liquid Glass ab iOS 26) ─────────────────────────────────────────────
+// Auf iOS ersetzt die echte UITabBar (Swift-Plugin NativeTabBar) diese Vue-Leiste. Die Vue-Leiste bleibt für Web/Android
+// und als Rückfall, falls das Plugin fehlt oder ausfällt (nativeTabBarReady). Die Logik (Wischen zwischen Seiten, Tab-Liste,
+// Workout-Tab statt FAQ) bleibt hier, die native Leiste bekommt nur die Liste und meldet die Auswahl zurück.
+const themeTick = ref(0)
+const landscapeFullscreen = ref(false)
+let styleObserver = null
+let nativeUnregister = null
+let lastSentSelected = null
+let lastSentSignature = null
+
+const nativeLabelFor = (key) => (key === WORKOUT_KEY ? t('nav.workout') : (links.find(l => l.path === key)?.label ?? ''))
+
+const nativeState = computed(() => {
+  const items = orderedNavItems.value.map(item => ({ key: item.key, label: nativeLabelFor(item.key) }))
+  return buildNativeTabsState(items, currentActiveKey())
+})
+
+function onNativeSelect(id) {
+  const item = orderedNavItems.value.find(entry => entry.key === id)
+  if (!item) return
+  // Wie die Vue-Leiste: gleicher Tab = nichts tun (router.push auf dieselbe Route ist ohnehin wirkungslos)
+  if (item.key !== WORKOUT_KEY && route.path.startsWith(item.path)) return
+  if (item.key === WORKOUT_KEY && route.path.startsWith('/workouts')) return
+  router.push(item.path)
+}
+
+function readBodyFlags() {
+  landscapeFullscreen.value = document.body?.classList.contains('timer-landscape-fullscreen') === true
+  themeTick.value++
+}
+
+// Alles in einem Ablauf (Reihenfolge: Leiste anlegen, Aussehen, Sichtbarkeit), damit die Leiste nie kurz sichtbar ist, wenn gerade
+// ein Fenster offen ist. Werte werden bei jedem Schritt frisch gelesen, so gewinnt bei überlappenden Läufen immer der letzte Stand.
+// immediate: nach Abmelden und erneutem Anmelden ist nativeTabBarReady schon true, die Leiste muss trotzdem neu aufgebaut werden.
+async function syncNativeTabBar() {
+  if (!nativeTabBarReady.value) return
+  // Zuerst Sichtbarkeit: eine neu angelegte Leiste soll bei offenem Fenster nie kurz sichtbar sein.
+  await setNativeTabBarHidden(
+    shouldHideNativeTabBar({ scrollLocked: scrollLocked.value, landscapeFullscreen: landscapeFullscreen.value })
+  )
+  // Auswahl nur senden, wenn sie sich geändert hat (oder die Tab-Liste neu ist): sonst springt die Anzeige zurück, solange
+  // eine träge Seite nach dem Tippen noch lädt und die Route noch die alte ist.
+  const state = nativeState.value
+  const signature = state.tabs.map(tab => tab.id).join('|')
+  const sendSelected = state.selected !== lastSentSelected || signature !== lastSentSignature
+  lastSentSelected = state.selected
+  lastSentSignature = signature
+  await setNativeTabBarTabs(sendSelected ? state : { ...state, selected: null })
+  const dark = document.documentElement.getAttribute('data-theme') !== 'light'
+  const tint = resolveTintColor('var(--accent-text)')
+  await setNativeTabBarStyle({ dark, tint: tint || undefined })
+}
+
+// Drehen des Geräts ändert die Höhe der Leiste: Höhe neu melden lassen (Abstände von Pausen-Leiste und Mitteilungen).
+function onNativeResize() {
+  if (!nativeTabBarReady.value) return
+  setTimeout(() => { lastSentSignature = null; syncNativeTabBar() }, 250)
+}
+
+watch(
+  [nativeTabBarReady, nativeState, scrollLocked, landscapeFullscreen, themeTick],
+  syncNativeTabBar,
+  { immediate: true }
+)
+
+onMounted(async () => {
+  readBodyFlags()
+  styleObserver = new MutationObserver(readBodyFlags)
+  styleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-accent', 'data-card-tone'] })
+  styleObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  nativeUnregister = registerNativeTabBarConsumer(onNativeSelect)
+  window.addEventListener('resize', onNativeResize)
+  const ok = await probeNativeTabBar()
+  nativeTabBarReady.value = ok
+})
+
+onBeforeUnmount(() => {
+  styleObserver?.disconnect()
+  styleObserver = null
+  window.removeEventListener('resize', onNativeResize)
+  nativeUnregister?.()
+  nativeUnregister = null
 })
 
 // ── Gooey-Pill: Position, Snap-Animation, Drag-Interaktion ──────────────────

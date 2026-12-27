@@ -1,5 +1,5 @@
-// Übungen für den Baukasten "Eigenes Workout" (Pro, Absprache 19.12.): bewusst nur die Übungen der fertigen Workouts.
-// Alle haben Bild, deutschen Du-Text und eine Warm-up-Zuordnung (Test wodBuilderExercises.test.js stellt das sicher).
+// Übungen für den Baukasten "Eigenes Workout" (Pro): die Übungen der fertigen Workouts (Bild, deutscher Du-Text, Warm-up-Zuordnung)
+// mit festen Einheiten und Startmengen. Übungen darüber hinaus siehe unten (Katalog).
 // Muss mit WOD_BUILDER_EXERCISES in server/utils/wodCatalog.js übereinstimmen (Test wodCatalog.test.js).
 //
 //   exerciseId   Katalog-ID
@@ -47,4 +47,12 @@ export const WOD_BUILDER_EXERCISES = Object.freeze([
 ])
 
 const byId = new Map(WOD_BUILDER_EXERCISES.map((x) => [x.exerciseId, x]))
-export const builderExerciseById = (id) => byId.get(id) || null
+
+// Alle anderen Übungen der App kommen aus dem Katalog (Absprache 20.12.: der Baukasten hat die ganze Übungsliste).
+// Dieses Modul bleibt frei von Vue und JSON (der Server-Test importiert es); die Katalog-Anbindung meldet sich über
+// setBuilderCatalogResolver an (utils/wodBuilderCatalog.js). Die 26 oben haben Vorrang (Einheit, Startmenge).
+let catalogResolver = () => null
+export function setBuilderCatalogResolver(fn) {
+  catalogResolver = typeof fn === 'function' ? fn : () => null
+}
+export const builderExerciseById = (id) => byId.get(id) || catalogResolver(id)

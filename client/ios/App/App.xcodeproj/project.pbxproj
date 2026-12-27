@@ -45,6 +45,7 @@
 		7A1E5D100024A1B2C3D4E5F6 /* timer-melody-marimba.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7A1E5D100023A1B2C3D4E5F6 /* timer-melody-marimba.wav */; };
 		7A1E5D100026A1B2C3D4E5F6 /* timer-melody-bright.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7A1E5D100025A1B2C3D4E5F6 /* timer-melody-bright.wav */; };
 		7A1E5D100028A1B2C3D4E5F6 /* TimerSoundPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E5D100027A1B2C3D4E5F6 /* TimerSoundPlugin.swift */; };
+		7A1E5D1000A2A1B2C3D4E5F6 /* NativeTabBarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E5D1000A1A1B2C3D4E5F6 /* NativeTabBarPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -90,6 +91,7 @@
 		7A1E5D100023A1B2C3D4E5F6 /* timer-melody-marimba.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "timer-melody-marimba.wav"; sourceTree = "<group>"; };
 		7A1E5D100025A1B2C3D4E5F6 /* timer-melody-bright.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "timer-melody-bright.wav"; sourceTree = "<group>"; };
 		7A1E5D100027A1B2C3D4E5F6 /* TimerSoundPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerSoundPlugin.swift; sourceTree = "<group>"; };
+		7A1E5D1000A1A1B2C3D4E5F6 /* NativeTabBarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTabBarPlugin.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -171,6 +173,7 @@
 				7A1E5D100023A1B2C3D4E5F6 /* timer-melody-marimba.wav */,
 				7A1E5D100025A1B2C3D4E5F6 /* timer-melody-bright.wav */,
 				7A1E5D100027A1B2C3D4E5F6 /* TimerSoundPlugin.swift */,
+				7A1E5D1000A1A1B2C3D4E5F6 /* NativeTabBarPlugin.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -342,6 +345,7 @@
 				5E57E2D3A1B2C3D4E5F60718 /* RestAlarmPlugin.swift in Sources */,
 				5E57E2D5A1B2C3D4E5F60718 /* MainViewController.swift in Sources */,
 				7A1E5D100028A1B2C3D4E5F6 /* TimerSoundPlugin.swift in Sources */,
+				7A1E5D1000A2A1B2C3D4E5F6 /* NativeTabBarPlugin.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				1A704AE52FFBE523008493A5 /* SceneDelegate.swift in Sources */,
 			);

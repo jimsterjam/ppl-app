@@ -104,28 +104,30 @@
         </div>
 
         <!-- Deload-Workout (Absprache Jimmy 18.12.): bewusst leichte Einheit. Beim Einschalten rechnet die App Sätze und
-             Gewichte um (utils/deloadWorkout.js); der Schalter lässt sich bis zum ersten abgehakten Satz zurücknehmen. -->
+             Gewichte um (utils/deloadWorkout.js); der Schalter bleibt jederzeit nutzbar (nach dem ersten abgehakten Satz und bei gespeicherten Workouts nur als Markierung, ohne Umrechnung). -->
         <div v-if="showDeloadSwitch" class="deload-card" :class="{ 'deload-card--on': isDeload }" data-testid="deload-card">
           <label class="deload-row">
             <span class="deload-title">{{ t('deload.title') }}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              class="deload-switch"
-              :checked="isDeload"
-              :disabled="deloadLocked"
-              :aria-label="t('deload.switchAria')"
-              @change="onDeloadToggle($event.target.checked)"
-            />
+            <span class="switch" :class="{ 'switch--on': isDeload, 'switch--busy': deloadMarking }">
+              <input
+                type="checkbox"
+                role="switch"
+                class="switch-input"
+                :checked="isDeload"
+                :disabled="deloadMarking"
+                :aria-label="t('deload.switchAria')"
+                @change="onDeloadToggle($event.target.checked)"
+              />
+              <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+            </span>
           </label>
-          <p class="deload-hint">{{ isDeload ? t('deload.hintOn') : t('deload.hintOff') }}</p>
+          <p class="deload-hint">{{ deloadHintText }}</p>
           <OneTimeHint
-            v-if="!isDeload"
+            v-if="!isDeload && workout?.completed !== true"
             hint-id="deload-switch"
             :title="t('onboarding.hintDeloadTitle')"
             :text="t('onboarding.hintDeloadText')"
           />
-          <p v-if="deloadLocked" class="deload-hint deload-hint--locked">{{ t('deload.locked') }}</p>
         </div>
 
           <!-- Warm-up (Absprache Jimmy 11.10.): fest oben im laufenden Workout, nicht einklappbar. -->
@@ -199,22 +201,25 @@
             v-for="(ex, i) in workout.exercises || []"
             :key="ex.exerciseId || i"
             :data-ex-index="i"
+            :data-drag-index="isReordering ? i : null"
             class="ex-item"
-                  :class="{ reordering: isReordering, dragging: draggingIndex === i, 'drop-target': dropTargetIndex === i }"
-                  :draggable="isReordering && !isMobile"
-                    @pointerdown="onPointerDown($event, i)"
-                @dragstart="onDragStart(i)"
-                @dragover.prevent="onDragOver(i)"
-                @dragleave.prevent="onDragLeave(i)"
-                @drop.prevent="onDrop(i)"
-                @dragend="stopDrag()"
+            :class="{ reordering: isReordering, 'ex-item--lift': isReordering && drag.draggingIndex.value === i, 'ex-item--drop-before': isReordering && isDropBefore(i), 'ex-item--drop-after': isReordering && isDropAfter(i) }"
+            :style="isReordering && drag.draggingIndex.value === i ? { transform: `translateY(${drag.offsetY.value}px)` } : null"
           >
               <button
                 v-if="isReordering"
+                type="button"
                 class="drag-handle"
                 :title="t('workoutDetail.dragToReorder')"
-                @touchstart.prevent="onTouchStart($event, i)"
-                @pointerdown="onPointerDown($event, i)"
+                :aria-label="t('workoutDetail.dragAria', { name: getTranslatedExerciseName(ex.name) })"
+                :data-drag-handle="i"
+                data-testid="workout-drag-handle"
+                @pointerdown="drag.onPointerDown($event, i)"
+                @pointermove="drag.onPointerMove"
+                @pointerup="drag.onPointerUp"
+                @pointercancel="drag.onPointerCancel"
+                @lostpointercapture="drag.onPointerCancel"
+                @keydown="drag.onKeydown($event, i, (workout.exercises || []).length)"
               ><GripVertical class="btn-icon" aria-hidden="true" /></button>
             <div class="ex-info" :class="{ minimal: isReordering }">
               <template v-if="isReordering">
@@ -319,7 +324,7 @@
                 class="progression-callout"
                 :class="`progression-callout--${progressionStateFor(i)}`"
               >
-                <span>{{ progressionHintText(i) }}</span>
+                <span>{{ progressionHintText(i) }}<template v-if="hintSuggestsWeight(i)"> <b>{{ t('workoutDetail.suggestionOnlyHint') }}</b></template></span>
                 <!-- Erklärung (FAQ-Text) als Fenster direkt im Workout: kein Seitenwechsel, laufende
                      Stoppuhr/Timer bleiben unberührt. -->
                 <button
@@ -640,7 +645,7 @@
                 <span class="ex-note-actions">
                   <button class="link" :class="{ 'has-note': !!getNote(i) }" :aria-expanded="!!(showNote && showNote[i])" :aria-label="t('workoutDetail.noteAdd')" @click="toggleNote(i)">
                     <StickyNote class="btn-icon btn-icon--inline" aria-hidden="true" />
-                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span>
+                    {{ t('workoutDetail.noteShort') }}<span v-if="getNote(i)" class="note-check" aria-hidden="true"> ✓</span><span v-if="isInheritedNote(workout.exercises[i])" class="note-old-badge"> {{ t('workoutDetail.noteFromPreviousBadge') }}</span>
                   </button>
                 </span>
               </div>
@@ -650,6 +655,7 @@
                   :title="t('onboarding.hintFirstNoteTitle')"
                   :text="t('onboarding.hintFirstNoteText')"
                 />
+                <p v-if="isInheritedNote(workout.exercises[i])" class="note-from-previous" role="note">{{ t('workoutDetail.noteFromPreviousHint') }}</p>
                 <textarea :value="getNote(i)" rows="2" maxlength="500" style="width:100%;resize:vertical" :placeholder="t('workoutDetail.notePlaceholder')" @input="setNote(i, $event.target.value)"></textarea>
                 <!-- Löschen unter der Notiz statt in der (schon vollen) Aktionsreihe. -->
                 <div v-if="getNote(i)" class="ex-note-delete-row">
@@ -758,6 +764,20 @@
       :cancel-text="t('common.cancel')"
       type="warning"
       @confirm="confirmLeave"
+    />
+
+    <!-- Deload-Rückfrage vor dem Speichern (nur wenn markiert, Jim 20.12.) -->
+    <AppModal
+      v-model="showDeloadConfirmModal"
+      :title="t(deloadSuggested ? 'deload.suggestTitle' : 'deload.confirmTitle')"
+      :message="t(deloadSuggested ? 'deload.suggestText' : 'deload.confirmText')"
+      :confirm-text="t(deloadSuggested ? 'deload.suggestYes' : 'deload.confirmYes')"
+      :cancel-text="t(deloadSuggested ? 'deload.suggestNo' : 'deload.confirmNo')"
+      type="info"
+      dismiss-separately
+      @confirm="onDeloadConfirmYes"
+      @cancel="onDeloadConfirmNo"
+      @dismiss="onDeloadConfirmDismiss"
     />
 
     <!-- Favorit-Frage beim ersten Speichern (Absprache Jimmy 13.11., utils/favoriteAsk.js) -->
@@ -920,12 +940,19 @@
           {{ t('workoutDetail.trackOneRepMax') }}
         </label>
         <!-- Messart (Absprache Jimmy 16.10.): Gewicht + Wdh., Zeit halten oder Wdh. in fester Zeit - für jede Übung. -->
-        <label v-if="showTrainingTypeControl" class="exercise-menu-field">
+        <label v-if="showTrainingTypeControl && !isStopwatchOnlyExercise(exerciseMenuExercise)" class="exercise-menu-field">
           <span>{{ t('exercises.measureModeLabel') }}</span>
           <select :value="sanitizeMeasureMode(exerciseMenuExercise.measureMode)" @change="setExerciseMeasureMode(exerciseMenuIndex, $event.target.value)">
             <option value="weight">{{ t('exercises.measureMode_weight') }}</option>
             <option value="time">{{ t('exercises.measureMode_time') }}</option>
             <option value="repsTime">{{ t('exercises.measureMode_repsTime') }}</option>
+          </select>
+        </label>
+        <!-- Art der Uhr vorab wählbar (Jim 26.12.): Zeit-Übungen; bei Cardio nur Stoppuhr hoch/runter -->
+        <label v-if="showTrainingTypeControl && exerciseMenuExercise.measureMode === 'time'" class="exercise-menu-field">
+          <span>{{ t('exercises.timerKindLabel') }}</span>
+          <select :value="exerciseMenuTimerKind" @change="setExerciseTimerKind(exerciseMenuIndex, $event.target.value)">
+            <option v-for="k in availableTimerKinds(exerciseMenuExercise)" :key="k" :value="k">{{ t(`exercises.timerKind_${k}`) }}</option>
           </select>
         </label>
         <button type="button" class="exercise-menu-btn danger" @click="exerciseMenuRemove">
@@ -997,7 +1024,7 @@
       @remember="rememberRestForExercise"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
       @undo-last-set="undoLastSet"
     />
     <!-- Übergangs-Stoppuhr nach der letzten Übung (startet in toggleRowDone, endet mit "Übung starten"). -->
@@ -1008,9 +1035,9 @@
       @start="onTransitionStart"
       @minimize="focus.minimize()"
       @adjust-next="onNextSetAdjust"
-      @spin-next="onNextSetSpin"
+      @set-next="onNextSetSet"
     />
-    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @spin="onFocusSpin" @open="openFocus" />
+    <FocusMode :current="focusCurrent" @done="onFocusDone" @skip="onFocusSkip" @adjust="onFocusAdjust" @set="onFocusSet" @kind="onFocusKind" @open="openFocus" />
     <button v-if="showFocusStart" type="button" class="focus-start-btn" @click="startFocus">
       {{ focusWarmupPending ? t('focus.startWarmupSet', { n: focusWarmupPending.number }) : t('focus.startSet', { n: doneBarCurrent.setNumber }) }}
     </button>
@@ -1100,6 +1127,12 @@ function onAddExerciseConfirm() {
   }))
   showAddExerciseModal.value = false
   selectedExerciseToAdd.value = null
+  // Notiz-/1RM-Listen laufen nach Position parallel zu den Übungen: die neue Übung bekommt leere Einträge (keine Notiz).
+  padParallelLists(
+    [exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value],
+    workout.value.exercises.length,
+    ['', false, false, undefined, false]
+  )
   ensureSetDetailsStructure()
   try { triggerAutoSave() } catch {}
   // Lädt ein evtl. bereits für diese Übung hinterlegtes 1RM nach (z.B. wenn dieselbe Übung
@@ -1114,8 +1147,9 @@ import { getCurrentInstance } from 'vue'
 import NumberPicker from '@/components/NumberPicker.vue'
 import { useExerciseTranslation, getEnglishExerciseName } from '@/utils/exerciseTranslation'
 import { loadDefaultExercises } from '@/utils/defaultExercisesLoader'
-import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor } from '@/utils/weightSuggestion'
+import { getRepTarget, getProgressionStatus, isNoLoadExercise, resolveExerciseGoal, sanitizeExerciseTrainingType, classifyExercise, compatibleSessions, splitMainAndBackoffSets, getWorkingSets, incrementFor, progressionStateSuggestsWeight } from '@/utils/weightSuggestion'
 import { buildDeloadExercises, deloadWeight, isAddedLoadExercise } from '@/utils/deloadWorkout'
+import { looksLikeDeload } from '@/utils/deloadDetection'
 import { prepareHistoryCandidates, findRecentSessionExercises, COMPATIBLE_LOOKBACK_SESSIONS } from '@/utils/lastSessionLookup'
 import { sanitizeWorkoutGoal } from '@/utils/workoutGoal'
 import { findPendingWarmup } from '@/utils/focusWarmup'
@@ -1125,7 +1159,8 @@ import { resolveExerciseMedia, buildExerciseMediaUrl } from '@/utils/assetResolv
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useFirebaseAuth } from '@/utils/firebaseAuth'
 import { getWorkoutOffline, getExerciseOffline, getAllExercisesOffline, getAllWorkoutsOffline, saveWorkoutOffline, db, deleteMetadata } from '@/utils/offlineStorage'
-import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi } from '@/api/workouts'
+import { fetchWorkout, deleteWorkout as deleteWorkoutApi, fetchOneRepMaxForExercises, saveOneRepMax as saveOneRepMaxApi, saveTrackOneRepMax as saveTrackOneRepMaxApi, setWorkoutDeload } from '@/api/workouts'
+import { moveParallelLists, padParallelLists, isInheritedNote, effectiveNote, collectInheritedNotes, restoreInheritedNotes, syncNotesIntoExercises, carryNotesByIdentity } from '@/utils/exerciseNoteSync'
 import { isDefaultExerciseOneRepMaxEligible, isAddedWeightOneRepMaxExercise } from '@/utils/oneRepMaxExercises'
 // import { fetchExercise, fetchExercises } from '@/api/exercises'
 import { useUserStore } from '@/stores/userStore'
@@ -1196,7 +1231,9 @@ import TransitionTimer from '@/components/timer/TransitionTimer.vue'
 import FocusMode from '@/components/FocusMode.vue'
 import { undoRestSet, findRowPosition } from '@/utils/undoRestSet'
 import { useFocusModeStore } from '@/stores/focusModeStore'
-import { createFocusStateTracker, applyFocusState } from '@/utils/focusStatePersistence'
+import { getTimerKind, setTimerKind, isStopwatchKind, stopwatchTargetSeconds, availableTimerKinds, isStopwatchOnlyExercise } from '@/utils/timerKind'
+import { createFocusStateTracker, applyFocusState, saveFocusState } from '@/utils/focusStatePersistence'
+import { getActiveUid } from '@/utils/userScopedStorage'
 import { buildSaveReview, markAllSetsDone, saveReviewActions } from '@/utils/saveReview'
 import { isExerciseNotDone } from '@/utils/notDoneExercises'
 import { showsReps, showsTime, showsWeight, sanitizeMeasureMode, buildAddedExercise, DURATION_MAX_SECONDS, DURATION_STEP_SECONDS } from '@/utils/measureMode'
@@ -1308,6 +1345,8 @@ const athleteBodyweightKg = computed({
     if (!workout.value) return
     const num = Number(val)
     const clean = (val === null || val === '' || !Number.isFinite(num)) ? null : Math.max(0, Math.min(400, num))
+    // Neu zuweisen liest die Notizen aus den Übungen neu: vorher die getippten Notizen dort eintragen.
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, athleteBodyweightKg: clean }
     triggerAutoSave()
   }
@@ -1419,19 +1458,20 @@ const {
 
 const {
   isReordering,
-  draggingIndex,
-  dropTargetIndex,
   exListRef,
   toggleReorder,
-  onDragStart,
-  onDragOver,
-  onDragLeave,
-  onDrop,
-  onPointerDown,
-  onTouchStart,
-  stopDrag,
-  cleanupPointerDragListeners
-} = useWorkoutExerciseOrdering(workout)
+  drag
+} = useWorkoutExerciseOrdering(workout, {
+  // Notizen und die übrigen Listen nach Position wandern mit der Übung (utils/exerciseNoteSync.js).
+  onMove: (from, to) => {
+    moveParallelLists([exerciseNotes.value, showNote.value, showOneRepMax.value, oneRepMaxInputs.value, oneRepMaxSaving.value], from, to)
+    try { triggerAutoSave() } catch {}
+  }
+})
+
+// Linie an der Zielstelle: beim Nachuntenziehen unter der Zielzeile, beim Nachobenziehen darüber
+const isDropBefore = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value > i
+const isDropAfter = (i) => drag.draggingIndex.value !== null && drag.dropIndex.value === i && drag.draggingIndex.value < i
 
 function shouldKeepAsDraft(workoutLike) {
   return shouldKeepAsDraftUtil({ route, workoutLike, isFavoriteSourceRoute })
@@ -1905,12 +1945,19 @@ const toggleNote = (idx) => {
 const getNote = (idx) => {
   return (exerciseNotes.value && typeof exerciseNotes.value[idx] !== 'undefined') ? exerciseNotes.value[idx] : ''
 }
+// Der Nutzer fasst die Notiz an (bearbeiten oder löschen): sie gehört dann zum aktuellen Workout, die Markierung „vom letzten Workout“ entfällt.
+function claimNote(idx) {
+  const exercise = workout.value?.exercises?.[idx]
+  if (exercise && 'noteFromPrevious' in exercise) delete exercise.noteFromPrevious
+}
 const setNote = (idx, val) => {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = val
   try { triggerAutoSave() } catch {}
 }
 
 function deleteNote(idx) {
+  claimNote(idx)
   if (exerciseNotes.value) exerciseNotes.value[idx] = ''
   if (showNote.value) showNote.value[idx] = false
   try { triggerAutoSave() } catch {}
@@ -2068,7 +2115,7 @@ function computeSaveReview() {
   return buildSaveReview({
     exercises: workout.value?.exercises || [],
     trackingActive: setTrackingActive.value,
-    getNote,
+    getNote: (idx) => effectiveNote(workout.value?.exercises?.[idx], getNote(idx)),
     lastSessions: lastSessionByIndex.value,
     repTargets: repTargetsByIndex.value,
     // Technik-Übungen: keine Gewichts-/Wiederholungsprüfung (der Nutzer entscheidet selbst)
@@ -2186,6 +2233,7 @@ const favoriteAdjustGoal = computed({
   set: (value) => {
     const goal = sanitizeWorkoutGoal(value)
     if (!workout.value || !goal || !isFavoriteAdjustMode.value) return
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, goal }
   }
 })
@@ -2198,19 +2246,65 @@ const showProgressionHints = computed(() =>
 const isDeload = computed(() => workout.value?.deload === true)
 // Originalstand vor dem Umrechnen, damit "Ausschalten" ihn zurückgibt (nur für diese Ansicht, nicht gespeichert).
 const deloadSnapshot = ref(null)
-// Sichtbar nur im laufenden Workout (nicht beim Bearbeiten eines abgeschlossenen und nicht beim Anpassen eines Favoriten).
+// Nachträgliches Markieren eines gespeicherten Workouts läuft über den Server (eine Anfrage zur Zeit).
+const deloadMarking = ref(false)
+// Immer sichtbar außer beim Favoriten-Anpassen und beim Umsortieren (Jim 20.12.: jederzeit markierbar, auch nach dem Speichern).
 const showDeloadSwitch = computed(() =>
-  !!workout.value && workout.value.completed !== true && !isFavoriteAdjustMode.value && !isReordering.value
+  !!workout.value && !isFavoriteAdjustMode.value && !isReordering.value
 )
-// Nach dem ersten abgehakten Arbeitssatz ist der Wechsel gesperrt (sonst würden erledigte Sätze umgerechnet).
-const deloadLocked = computed(() =>
+const hasDoneWorkingSets = computed(() =>
   (workout.value?.exercises || []).some((ex) => (ex?.setDetails || []).some((row) => row && !row.isWarmup && row.done === true))
 )
+const deloadHintText = computed(() => {
+  if (workout.value?.completed === true) return t(isDeload.value ? 'deload.hintCompletedOn' : 'deload.hintCompletedOff')
+  return isDeload.value ? `${t('deload.hintOn')} ${t('deload.weightsHint')}` : t('deload.hintOff')
+})
+
+// Neu zuweisen von workout.value liest die Notizen aus den Übungen neu (watch(workout)): vorher die getippten dort eintragen.
+function flushNotesIntoExercises() {
+  if (workout.value) syncNotesIntoExercises(workout.value.exercises, exerciseNotes.value)
+}
+
+async function setCompletedDeload(on) {
+  if (deloadMarking.value || !workout.value) return
+  deloadMarking.value = true
+  try {
+    const id = String(workout.value._id || route.params.id || '').trim()
+    const token = await getIdToken().catch(() => null)
+    await setWorkoutDeload(id, on, token)
+    flushNotesIntoExercises()
+    workout.value = { ...workout.value, deload: on }
+    // Lokale Kopie angleichen (nur die Markierung, nie den Ansichtsstand), und die Listen im Speicher.
+    try {
+      const stored = await getWorkoutOffline(id)
+      if (stored) await saveWorkoutOffline({ ...stored, deload: on })
+    } catch {}
+    try {
+      const entry = (store.workouts || []).find((item) => String(item?._id) === id)
+      if (entry) entry.deload = on
+    } catch {}
+    toast.show(t(on ? 'deload.toastLaterOn' : 'deload.toastLaterOff'), { type: 'success', duration: 3000 })
+  } catch {
+    toast.show(t('deload.toastLaterFailed'), { type: 'error', duration: 3500 })
+  } finally {
+    deloadMarking.value = false
+  }
+}
 
 function onDeloadToggle(on) {
-  if (!workout.value || deloadLocked.value) return
-  if (on === isDeload.value) return
-  if (on) {
+  if (!workout.value || on === isDeload.value) return
+  if (workout.value.completed === true) {
+    setCompletedDeload(on)
+    return
+  }
+  flushNotesIntoExercises()
+  deloadConfirmDone = false
+  if (on && hasDoneWorkingSets.value) {
+    // Schon abgehakte Sätze bleiben unverändert: nur markieren, nichts umrechnen.
+    deloadSnapshot.value = null
+    workout.value = { ...workout.value, deload: true }
+    toast.show(t('deload.toastOnMarked'), { type: 'success', duration: 3500 })
+  } else if (on) {
     const original = JSON.parse(JSON.stringify(workout.value.exercises || []))
     const infoFor = (ex) => progressionInfo({
       name: ex?.name, exerciseId: ex?.exerciseId, _id: ex?._id, category: ex?.category,
@@ -2226,14 +2320,56 @@ function onDeloadToggle(on) {
       { type: 'success', duration: 3500 }
     )
   } else {
-    const snapshot = deloadSnapshot.value
+    // Ausschalten: den Originalstand zurückgeben, solange noch nichts abgehakt ist (sonst nur die Markierung).
+    const snapshot = hasDoneWorkingSets.value ? null : deloadSnapshot.value
     workout.value = snapshot
-      ? { ...workout.value, deload: false, exercises: snapshot }
+      ? { ...workout.value, deload: false, exercises: carryNotesByIdentity(snapshot, workout.value.exercises) }
       : { ...workout.value, deload: false }
     toast.show(t(snapshot ? 'deload.toastOff' : 'deload.toastOffKept'), { type: 'success', duration: 3000 })
     deloadSnapshot.value = null
   }
   try { triggerAutoSave() } catch {}
+}
+
+// Rückfrage vor dem Speichern - nur, wenn der Nutzer das laufende Workout als Deload markiert hat (Jim 20.12.).
+const showDeloadConfirmModal = ref(false)
+let deloadConfirmDone = false
+let pendingUpdateFavoriteAfterDeloadConfirm = false
+// Automatische Erkennung (Jim 21.12.): sieht das Workout im Vergleich zur letzten normalen Einheit nach Deload aus, fragt die App
+// einmal VOR den Fragen am Ende. Markiert wird nur bei "Ja", Sätze und Gewichte bleiben dabei, wie sie sind.
+const deloadSuggested = ref(false)
+let deloadSuggestDone = false
+function onDeloadConfirmYes() {
+  if (deloadSuggested.value) {
+    deloadSuggested.value = false
+    deloadSuggestDone = true
+    flushNotesIntoExercises()
+    workout.value = { ...workout.value, deload: true }
+    deloadConfirmDone = true
+    saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+    return
+  }
+  deloadConfirmDone = true
+  saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+}
+function onDeloadConfirmNo() {
+  if (deloadSuggested.value) {
+    deloadSuggested.value = false
+    deloadSuggestDone = true
+    saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+    return
+  }
+  // "Nein, normal speichern": Markierung entfernen (Sätze und Gewichte bleiben, wie sie sind) und speichern.
+  flushNotesIntoExercises()
+  workout.value = { ...workout.value, deload: false }
+  deloadSnapshot.value = null
+  deloadConfirmDone = true
+  saveWorkout(pendingUpdateFavoriteAfterDeloadConfirm)
+}
+// Fenster geschlossen (✕, daneben tippen): nicht speichern, die Frage kommt beim nächsten Speichern wieder.
+function onDeloadConfirmDismiss() {
+  deloadSuggested.value = false
+  deloadConfirmDone = false
 }
 
 // --- Sätze abhaken ------------------------------------------------------------------------
@@ -2356,6 +2492,7 @@ const warmupSpecific = computed(() => {
 function onWarmupUpdate(next) {
   const clean = sanitizeWarmup(next)
   if (!clean || !workout.value) return
+  flushNotesIntoExercises()
   workout.value = { ...workout.value, warmup: clean }
   try { triggerAutoSave() } catch {}
 }
@@ -2364,6 +2501,7 @@ function onWarmupUpdate(next) {
 // (= übersprungen) lässt sich so von Workouts ohne Karte (null, ältere Daten) unterscheiden.
 watch([setTrackingActive, () => workout.value?._id, () => !!workout.value], () => {
   if (!setTrackingActive.value || !workout.value || workout.value.warmup) return
+  flushNotesIntoExercises()
   workout.value = { ...workout.value, warmup: emptyWarmup() }
   try { triggerAutoSave() } catch {}
 }, { immediate: true })
@@ -2499,7 +2637,10 @@ function onFocusSkip() {
   finishFocusWarmup(focusCurrent.value)
 }
 
+// Art des Satz-Timers (Haltezeit/Stoppuhr) ist je Übung gespeichert, aber nicht reaktiv: Zähler erzwingt die Neuberechnung.
+const timerKindVersion = ref(0)
 const focusCurrent = computed(() => {
+  void timerKindVersion.value
   const cur = doneBarCurrent.value
   if (!cur) return null
   const exercises = workout.value?.exercises || []
@@ -2537,6 +2678,8 @@ const focusCurrent = computed(() => {
     setNumber: cur.setNumber,
     setTotal: (ex.setDetails || []).filter((r) => r && !r.isWarmup).length,
     mode,
+    timerKind: mode === 'time' ? getTimerKind(ex) : 'hold',
+    timerKinds: availableTimerKinds(ex),
     row,
     targetText
   }
@@ -2589,36 +2732,28 @@ function onFocusAdjust(field, direction) {
   if (cur) adjustSetField(cur.exIndex, cur.rowIndex, field, direction)
 }
 
-// Wiederholungen/Gewicht in der Großansicht wie in der Übersicht (Absprache Jimmy 24.10.): Gewicht in 0,25-kg-Schritten,
-// gedrückt halten wiederholt und beschleunigt.
-function onFocusSpin(field, direction, active) {
-  const cur = focusCurrent.value
-  if (!cur) return
-  const row = cur.row
-  if (!active) {
-    stopSpin(row, field)
-    return
-  }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(cur.exIndex, cur.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
-  }
+// Drehräder (Großansicht, Pause, Übergang): direkt gewählter Wert statt Schritten. Nur ganze Wdh. 1–500 und Gewicht
+// 0–1000 (auf 2 Nachkommastellen, nie auf 0,25 gerundet) werden übernommen (Server kürzt/prüft zusätzlich beim Speichern).
+function applyWheelValue(row, field, value) {
+  const n = Number(value)
+  if (!row || !Number.isFinite(n)) return
+  if (field === 'reps') row.reps = Math.min(500, Math.max(1, Math.round(n)))
+  else if (field === 'weight') row.weight = Math.min(1000, Math.max(0, Math.round(n * 100) / 100))
+  // Zielzeit der Stoppuhr (Herunterzählen): 10 Sekunden bis 60 Minuten
+  else if (field === 'durationSeconds') row.durationSeconds = Math.min(DURATION_MAX_SECONDS, Math.max(10, Math.round(n)))
+  else return
+  try { triggerAutoSave() } catch {}
 }
 
-// Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen (gleiche Schritte wie in der Großansicht).
-function onNextSetSpin(field, direction, active) {
+function onFocusSet(field, value) {
+  applyWheelValue(focusCurrent.value?.row, field, value)
+}
+
+// Pausen-/Übergangsansicht: nächsten Satz vor dem Start noch per Drehrad anpassen.
+function onNextSetSet(field, value) {
   const next = restNextSet.value || transitionNextSet.value
   const row = next ? workout.value?.exercises?.[next.exIndex]?.setDetails?.[next.rowIndex] : null
-  if (!row) return
-  if (!active) { stopSpin(row, field); return }
-  if (field === 'reps') {
-    if (Number(row.reps) > 0) startSpin(row, 'reps', direction, 1, 1, 500)
-    else adjustSetField(next.exIndex, next.rowIndex, 'reps', direction)
-  } else if (field === 'weight') {
-    startSpin(row, 'weight', direction, 0.25, 0, 1000)
-  }
+  applyWheelValue(row, field, value)
 }
 
 // Pausen-Ansicht: nächsten Satz vor dem Start noch anpassen.
@@ -2635,7 +2770,15 @@ function completeFocusSet(cur, seconds = 0) {
   try { if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(30) } catch {}
 }
 
-function onFocusDone({ early } = {}) {
+function onFocusKind(kind) {
+  const cur = focusCurrent.value
+  const ex = workout.value?.exercises?.[cur?.exIndex]
+  if (!cur || !ex || cur.mode !== 'time' || focus.timerStarted) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+function onFocusDone({ early, stopwatch } = {}) {
   const cur = focusCurrent.value
   if (!cur) return
   if (cur.isWarmup) {
@@ -2644,6 +2787,11 @@ function onFocusDone({ early } = {}) {
     return
   }
   let seconds = 0
+  // Stoppuhr: gelaufene Zeit speichern (am Ziel endet der Satz von selbst, siehe finishedKey).
+  if (stopwatch && cur.mode === 'time' && focus.countUp && focus.timerKey === cur.key && !focus.inPrep) {
+    completeFocusSet(cur, Math.min(7200, Math.max(1, Math.round(focus.upElapsedMs / 1000))))
+    return
+  }
   if (early && cur.mode === 'time' && focus.timerKey === cur.key && focus.timerStarted) {
     seconds = Math.round(focus.durationSec - focus.remainingMs / 1000)
   }
@@ -2682,6 +2830,10 @@ watch(() => restTimer.showFinished, (finished) => {
   }
   restTimer.clear()
   focus.expand()
+  if (cur.mode === 'time' && isStopwatchKind(cur.timerKind)) {
+    focus.startStopwatch(cur.key, cur.timerKind === 'down' ? stopwatchTargetSeconds(cur.row) : 0)
+    return
+  }
   const planned = Number(cur.row?.durationSeconds)
   focus.startTimer(cur.key, planned > 0 ? planned : 60)
 })
@@ -2689,6 +2841,7 @@ watch(() => restTimer.showFinished, (finished) => {
 // Großansicht über ein Neuladen der Seite hinweg merken (iOS beendet die Web-Ansicht im Hintergrund; die Pause läuft
 // weiter, die Großansicht war bisher weg und die App stand in der Übersicht). Siehe utils/focusStatePersistence.js.
 const focusStateTracker = createFocusStateTracker(localStorage)
+watch(() => getViewStateWorkoutId(), (id) => focus.bindWorkout(id), { immediate: true })
 watch([() => focus.active, () => focus.minimized, () => getViewStateWorkoutId()], ([active, minimized, workoutId]) => {
   focusStateTracker.save({ workoutId, active, minimized })
 })
@@ -2698,6 +2851,7 @@ async function restoreFocusAfterReload() {
   if (focus.active || !saved) return
   await nextTick()
   if (!setTrackingActive.value || !doneBarCurrent.value) return
+  focus.restoreTimer(getViewStateWorkoutId(), (key) => key === focusCurrent.value?.key)
   applyFocusState({ saved, focus, restTimer, transition })
 }
 
@@ -2714,9 +2868,21 @@ watch(() => focus.minimized, (minimized) => {
     try { document.querySelector('.set-done-strip')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch {}
   })
 })
+// Seitenwechsel (Menü) oder Verlassen: ein laufender/pausierter Satz-Timer bleibt erhalten und die Großansicht öffnet
+// sich beim Zurückkehren wieder (Fund 24.12.: Timer sprang auf "Start" zurück). Ohne Timer wird alles beendet.
 onBeforeUnmount(() => {
-  focus.close()
-  focusStateTracker.clear()
+  const workoutId = getViewStateWorkoutId()
+  // Nur behalten, wenn das Workout noch läuft und der Timer zu seinem aktuellen Satz gehört (nicht bei Löschen/Abmelden).
+  const keepTimer = focus.timerStarted && setTrackingActive.value && focus.timerKey === focusCurrent.value?.key &&
+    !!getActiveUid()
+  if (keepTimer) {
+    const wasMinimized = focus.minimized
+    focus.suspend()
+    saveFocusState(localStorage, { workoutId, active: true, minimized: wasMinimized })
+  } else {
+    focus.close()
+    focusStateTracker.clear(workoutId)
+  }
 })
 
 // Pausentimer-Vollbild: nächster offener Arbeitssatz ab der Übung der laufenden Pause (diese
@@ -2971,6 +3137,7 @@ function onSwapExercise({ entry, scope }) {
   if (!old || !entry) return
   workout.value.exercises.splice(index, 1, { ...buildSwappedExercise(old, entry), replacedScope: 'today' })
   if (Array.isArray(exerciseNotes.value)) exerciseNotes.value[index] = ''
+  if (Array.isArray(showNote.value)) showNote.value[index] = false
   ensureSetDetailsStructure()
   if (!isFavoriteAdjustMode.value) {
     try { triggerAutoSave() } catch {}
@@ -3002,9 +3169,25 @@ const exerciseMenuExercise = computed(() => workout.value?.exercises?.[exerciseM
 const exerciseMenuName = computed(() => getTranslatedExerciseName(exerciseMenuExercise.value?.name || ''))
 
 // Messart einer Übung ändern (Menü ⋮). Eingetragene Werte bleiben erhalten, die Satzzeile zeigt nur die passenden Felder.
+const exerciseMenuTimerKind = computed(() => {
+  void timerKindVersion.value
+  return exerciseMenuExercise.value ? getTimerKind(exerciseMenuExercise.value) : 'hold'
+})
+function setExerciseTimerKind(index, kind) {
+  const ex = workout.value?.exercises?.[index]
+  if (!ex || ex.measureMode !== 'time' || timerRunsForExercise(index)) return
+  setTimerKind(ex, kind)
+  timerKindVersion.value += 1
+}
+
+// Läuft gerade ein Satz-Timer dieser Übung, lassen sich Uhr-Art und Messart nicht ändern (Fund Self-Review).
+function timerRunsForExercise(index) {
+  return focus.timerStarted && String(focus.timerKey).startsWith(`${index}:`)
+}
+
 function setExerciseMeasureMode(index, value) {
   const ex = workout.value?.exercises?.[index]
-  if (!ex) return
+  if (!ex || timerRunsForExercise(index)) return
   const mode = sanitizeMeasureMode(value)
   if (mode === 'weight') delete ex.measureMode
   else ex.measureMode = mode
@@ -3114,6 +3297,11 @@ function progressionHintText(index) {
     : t('workoutDetail.repTargetExplain', { reps: target?.target })
   // Übung ohne Verlauf (z. B. neu aus einer Plan-Vorlage): erklären, womit man startet.
   return lastSessionByIndex.value[index] ? base : `${base} ${t('workoutDetail.startWeightHint')}`
+}
+
+// Hinweise, in denen die App ein berechnetes Gewicht nennt (Steigern bzw. zurück zum letzten Gewicht): zusätzlich klar sagen, dass es nur ein Vorschlag ist.
+function hintSuggestsWeight(index) {
+  return progressionStateSuggestsWeight(progressionStatusByIndex.value[index]?.state)
 }
 
 function formatKg(value) {
@@ -4091,8 +4279,13 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       exerciseNotes: exerciseNotes.value,
       sessionStopwatchStore,
       userId: resolvedUserId,
-      trackingActive: trackingAtSave
+      trackingActive: trackingAtSave,
+      // Favorit anpassen bearbeitet die Notizen des Favoriten selbst - dort nichts entfernen.
+      keepInheritedNotes: String(route.query?.favoriteAdjust || '') === '1'
     })
+    // „Favorit aktualisieren“ behält unangetastete Notizen des Favoriten (nur das neue Workout bekommt sie nicht).
+    const inheritedNotesForFavorite = collectInheritedNotes(w.exercises, exerciseNotes.value)
+    const favoriteSyncSource = (payload) => ({ ...payload, exercises: restoreInheritedNotes(payload?.exercises, inheritedNotesForFavorite) })
     // Wird weiter unten für die Erfolgsmeldung ("Gespeichert. Dauer: X min") gebraucht -
     // aus dem normalisierten Ergebnis lesen statt separat neu zu berechnen.
     const finalDurationMinutes = normalized.duration
@@ -4240,7 +4433,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
       if (realId) {
         await store.updateWorkout(realId, normalized, token)
-        if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: realId })
+        if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: realId }))
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         if (updateFavorite) {
           saveMsg.value += ' · Favorit aktualisiert'
@@ -4307,7 +4500,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
       } catch {}
 
       store.invalidateStatsCache()
-      if (updateFavorite) syncStartedFavoriteFromWorkout({ ...createPayload, _id: savedWorkout?._id || id })
+      if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...createPayload, _id: savedWorkout?._id || id }))
       if (!saveMsg.value) {
         saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
         saveError.value = false
@@ -4331,7 +4524,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 
     let token = await getIdToken().catch(() => null)
     await store.updateWorkout(id, normalized, token)
-    if (updateFavorite) syncStartedFavoriteFromWorkout({ ...normalized, _id: id })
+    if (updateFavorite) syncStartedFavoriteFromWorkout(favoriteSyncSource({ ...normalized, _id: id }))
     saveMsg.value = finalDurationMinutes > 0 ? `Gespeichert. Dauer: ${finalDurationMinutes} min` : 'Gespeichert.'
     if (updateFavorite) {
       saveMsg.value += ' · Favorit aktualisiert'
@@ -4352,6 +4545,7 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
     // workout.value.completed wurde vor dem ersten await auf true gesetzt.
     // Bei Fehler zurücksetzen, damit persistInProgressDraft() den Draft noch retten kann.
     if (workout.value) {
+      flushNotesIntoExercises()
       workout.value = { ...workout.value, completed: false, _isDraft: true, isDraft: true }
     }
     suppressDraftPersistence.value = false
@@ -4372,6 +4566,20 @@ async function performSaveWorkout(updateFavorite = false, { deferAiFeedback = fa
 // verknüpfte Favoriten-Template unangetastet, auch wenn diese Session ursprünglich aus einem
 // Favoriten gestartet wurde.
 async function saveWorkout(updateFavorite = false, { deferAiFeedback = false } = {}) {
+  // Deload-Rückfrage zuerst (nur bei einem laufenden Workout, das als Deload markiert ist).
+  if (workout.value?.deload === true && workout.value.completed !== true && !isFavoriteAdjustMode.value && !deloadConfirmDone) {
+    pendingUpdateFavoriteAfterDeloadConfirm = updateFavorite
+    showDeloadConfirmModal.value = true
+    return
+  }
+  // Erkennung: normales, laufendes Workout, das wie ein Deload aussieht (nur Nachfrage, einmal pro Workout).
+  if (!deloadSuggestDone && workout.value && workout.value.deload !== true && workout.value.completed !== true
+    && !isFavoriteAdjustMode.value && looksLikeDeload(workout.value, progressionHistory.value)) {
+    pendingUpdateFavoriteAfterDeloadConfirm = updateFavorite
+    deloadSuggested.value = true
+    showDeloadConfirmModal.value = true
+    return
+  }
   // Favorit-Frage zuerst (Absprache Jimmy 13.11., utils/favoriteAsk.js): einmal pro Workout, danach "Kurz prüfen".
   if (!favoriteAskDone) {
     const decision = decideFavoriteAsk({
@@ -4707,6 +4915,7 @@ watch(() => String(route.params.id || ''), (newId, oldId) => {
     !newId.startsWith('offline_') &&
     wasTempId
   ) {
+    flushNotesIntoExercises()
     workout.value = { ...workout.value, _id: newId }
 
     // Sofort-Migration des Active-Drafts, um die Race Condition oben zu schließen.
@@ -4847,7 +5056,6 @@ onBeforeUnmount(() => {
   if (!suppressDraftPersistence.value) {
     persistActiveDraft('before-unmount').catch(() => {})
   }
-  cleanupPointerDragListeners()
 })
 </script>
 
@@ -4988,11 +5196,9 @@ onBeforeUnmount(() => {
 .reorder-hint { color: var(--muted); margin: 0 0 8px; font-size: 0.85rem; }
 .ex-item { padding: 10px 0; border-bottom: 1px solid var(--card-border); }
 .ex-item:last-child { border-bottom: none; }
-.ex-list.reordering { touch-action: pan-y; }
-.ex-item.reordering { cursor: move; }
-.ex-item.dragging { touch-action: none; }
-.ex-item.dragging { opacity: 0.6; transform: scale(0.98); background: color-mix(in oklab, var(--accent) 10%, transparent); border-radius: 8px; }
-.ex-item.drop-target { outline: 2px dashed color-mix(in oklab, var(--accent) 60%, transparent); outline-offset: 4px; background: color-mix(in oklab, var(--accent) 14%, transparent); border-radius: 8px; }
+.ex-item--lift { position: relative; z-index: 2; background: var(--card-bg, var(--surface)); border-radius: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); outline: 2px solid var(--accent); outline-offset: -2px; }
+.ex-item--drop-before { box-shadow: 0 -3px 0 0 var(--accent); }
+.ex-item--drop-after { box-shadow: 0 3px 0 0 var(--accent); }
 .media-overlay {
   position: fixed;
   inset: 0;
@@ -5026,7 +5232,8 @@ onBeforeUnmount(() => {
   line-height: 1.35;
   text-align: center;
 }
-.drag-handle { background: transparent; border: none; color: var(--muted); cursor: grab; font-size: 16px; margin-right: 4px; padding: 0; }
+.drag-handle { background: transparent; border: none; color: var(--fg); opacity: 0.7; cursor: grab; font-size: 16px; margin-right: 4px; padding: 0; min-width: 40px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.drag-handle:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
 /* Einheitliches Icon-Set (lucide) statt Emoji/ASCII-Mix (🗑️/📝/⋮⋮/▲▼/＋/−). Icons erben per
    currentColor die Textfarbe des jeweiligen Buttons, damit z.B. der "Entfernen"-Button weiter
    rot bleibt, ohne die Farbe an jeder Stelle neu zu definieren. */
@@ -5184,20 +5391,59 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--fg-strong);
 }
-.deload-switch {
-  width: 22px;
-  height: 22px;
+/* Schieberegler statt Kästchen (Jim 20.12.: ein Kästchen ist schwer zu erkennen). */
+.switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 30px;
+}
+.switch-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   margin: 0;
-  accent-color: var(--accent);
+  opacity: 0;
+  cursor: pointer;
+}
+.switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s ease;
+  pointer-events: none;
+}
+.switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+}
+.switch--on .switch-track {
+  background: var(--accent);
+}
+.switch--on .switch-knob {
+  transform: translateX(22px);
+}
+.switch--busy {
+  opacity: 0.6;
+}
+.switch-input:focus-visible + .switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .deload-hint {
   margin: 6px 0 0;
   font-size: 0.82rem;
   color: var(--muted);
-}
-.deload-hint--locked {
-  color: var(--fg);
 }
 .bodyweight-row {
   display: flex;
@@ -5525,6 +5771,8 @@ onBeforeUnmount(() => {
 .ex-note-actions .has-note { color: var(--fg); }
 .note-check { color: var(--accent-text); }
 .ex-note-field { margin-top: 4px; }
+.note-old-badge { color: var(--muted, var(--fg)); font-size: 0.8em; font-weight: 500; }
+.note-from-previous { margin: 4px 0 6px; font-size: 0.85rem; color: var(--muted, var(--fg)); }
 .ex-note-delete-row { display: flex; justify-content: flex-end; margin-top: 6px; }
 .ex-note-delete { min-height: 44px; padding: 0 14px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; font-weight: 600; }
 .exercise-menu-actions { display: flex; flex-direction: column; gap: 8px; }
@@ -5597,13 +5845,13 @@ onBeforeUnmount(() => {
   gap: 12px;
   min-height: 64px;
   border: none;
-  border-radius: 18px;
-  background: linear-gradient(120deg, var(--accent), var(--accent-strong));
+  border-radius: 10px;
+  background: var(--accent);
   color: var(--accent-contrast, #060606);
   font: inherit;
   font-size: 1.25rem;
   font-weight: 800;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }

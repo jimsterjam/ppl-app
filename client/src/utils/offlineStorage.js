@@ -652,7 +652,8 @@ export async function cacheCustomExercises(exercises) {
 // v5: Calisthenics-Übungen (ids 9012-9018) ergänzt, damit bestehende Installationen sie erhalten.
 // v6: Halteübungen (Planche, Front Lever, L-Sit, Side Plank …) tragen jetzt measureMode "time".
 // v7: Calisthenics-Halteübungen (ids 9019-9030: Plank, Hollow/Arch Body Hold, Dead Hang, Back-Lever-Stufen …) ergänzt.
-const DEFAULT_EXERCISES_SEED_VERSION = 7
+// v8: Dauer-Cardio (Ergometer, Laufband, Stepper, Laufen, Seilspringen) trägt measureMode "time" (Stoppuhr statt Wdh. + kg).
+const DEFAULT_EXERCISES_SEED_VERSION = 8
 const DEFAULT_EXERCISES_SEED_VERSION_KEY = 'default_exercises_seed_version'
 
 /**
