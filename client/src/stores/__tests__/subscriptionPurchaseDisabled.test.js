@@ -8,7 +8,7 @@ vi.mock('@/api/subscription', () => ({ fetchSubscriptionStatus: vi.fn().mockReso
 vi.mock('@/utils/authToken', () => ({ getAuthToken: vi.fn().mockResolvedValue('token') }))
 vi.mock('@/utils/userScopedStorage', () => ({ getActiveUid: () => activeUid.value }))
 
-import { PRO_PURCHASE_ENABLED, PRO_PURCHASE_ADMIN_ONLY, proPurchaseVisibleFor } from '@/config/features'
+import { PRO_PURCHASE_ENABLED, PRO_PURCHASE_ADMIN_ONLY, proPurchaseVisibleFor, purchaseVisibleRule } from '@/config/features'
 import { ADMIN_UIDS } from '@/config/admin'
 import { useSubscriptionStore } from '../subscriptionStore.js'
 
@@ -62,5 +62,26 @@ describe.runIf(!PRO_PURCHASE_ADMIN_ONLY)('Pro-Kauf für alle Konten', () => {
     purchasesMock.purchase.mockResolvedValue('cancelled')
     const store = useSubscriptionStore()
     expect(await store.purchasePro({ raw: {} })).toEqual({ status: 'cancelled' })
+  })
+})
+
+// Gegenannahme für den Notfall-Aus-Knopf: Ist PRO_PURCHASE_ENABLED aus, sieht NIEMAND den Kauf, auch kein Admin
+// (die Regel wird mit beiden Schalterwerten geprüft, unabhängig vom aktuellen Wert in config/features.js).
+describe('Regel für die Sichtbarkeit des Pro-Kaufs', () => {
+  it('Haupt-Schalter aus: niemand, auch kein Admin', () => {
+    for (const adminOnly of [true, false]) {
+      expect(purchaseVisibleRule({ enabled: false, adminOnly, uid: ADMIN_UIDS[0] })).toBe(false)
+      expect(purchaseVisibleRule({ enabled: false, adminOnly, uid: 'normal-user' })).toBe(false)
+    }
+  })
+
+  it('an + nur Admin: Admin ja, andere und leere UID nein', () => {
+    expect(purchaseVisibleRule({ enabled: true, adminOnly: true, uid: ADMIN_UIDS[0] })).toBe(true)
+    expect(purchaseVisibleRule({ enabled: true, adminOnly: true, uid: 'normal-user' })).toBe(false)
+    expect(purchaseVisibleRule({ enabled: true, adminOnly: true, uid: null })).toBe(false)
+  })
+
+  it('an + für alle: jedes Konto', () => {
+    expect(purchaseVisibleRule({ enabled: true, adminOnly: false, uid: 'normal-user' })).toBe(true)
   })
 })

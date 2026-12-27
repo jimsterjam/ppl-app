@@ -6,5 +6,5 @@ import { proPurchaseVisibleFor } from '@/config/features'
 // Regel steht in config/features.js (proPurchaseVisibleFor): Schalter an, und solange PRO_PURCHASE_ADMIN_ONLY gilt, nur für Admin-Konten.
 export function usePurchaseEnabled() {
   const authStore = useAuthStore()
-  return computed(() => proPurchaseVisibleFor(authStore.user?.uid || authStore.uid))
+  return computed(() => proPurchaseVisibleFor(authStore.uid))
 }

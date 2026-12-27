@@ -6,8 +6,7 @@ Stand 17.12.2026. Alles, was im Repo möglich war, ist vorbereitet (Kaufseite, A
 - Server: Webhook `POST /api/revenuecat/webhook`, Produkte `fbe_pro_monthly` und `fbe_pro_yearly`, Ablauf wird auch ohne Webhook durchgesetzt (PR 250, gemergt).
 - App: Kaufseite mit allen Pflichtangaben, „Käufe wiederherstellen“, Abo-Karte in den Einstellungen, Plan-Import für Pro (PR 254).
 - Datenschutzerklärung (App und Website): RevenueCat als Empfänger, Satz zum Abo, Stand 17.12.2026.
-- Schalter `PRO_PURCHASE_ENABLED` steht seit 20.12. auf `true`, aber `PRO_PURCHASE_ADMIN_ONLY` ebenfalls: den Kauf sehen nur Admin-Konten. **Vor der Einreichung bei Apple `PRO_PURCHASE_ADMIN_ONLY = false` setzen** (eigener PR), sonst kann Apples Prüfung nicht kaufen und lehnt ab.
-- Freigabe für alle Konten: Branch `claude/pro-purchase-open` setzt `PRO_PURCHASE_ADMIN_ONLY = false`; erst mergen, wenn Monatsabo und Jahresabo mit einem normalen Konto getestet sind.
+- Schalter: `PRO_PURCHASE_ENABLED = true` und `PRO_PURCHASE_ADMIN_ONLY = false` (Freigabe für alle Konten, 27.12.). Notfall-Aus: `PRO_PURCHASE_ENABLED = false` (neuer Build nötig). Die Kaufseite zeigt Monats- und Jahresabo je mit 7 Tagen gratis, sobald Apple die Testphase zusagt.
 
 ## 1. Render (`ppl-app-server`)
 - [ ] *Environment* → `REVENUECAT_WEBHOOK_AUTH` = langer Zufallswert (ca. 40 Zeichen, Buchstaben und Zahlen). Geheimnis: nicht in Chat oder Repo. Ohne die Variable antwortet der Webhook 503 und ändert nichts.
@@ -57,7 +56,7 @@ Stand 17.12.2026. Alles, was im Repo möglich war, ist vorbereitet (Kaufseite, A
 4. [ ] Build-Nummer erhöhen (zuletzt 1.0.1 (12)), archivieren.
 
 ## 5. Sandbox-Test auf dem iPhone (vor dem Umlegen des Schalters)
-Für den Test lokal `PRO_PURCHASE_ENABLED = true` in `client/src/config/features.js` setzen und einen Debug-Build starten. Prüfen:
+Dafür nichts umstellen, ein Debug-Build reicht (Schalter stehen schon richtig). Mit einem **normalen** Konto testen, Admin-Konten zählen als Pro und sehen die Kaufseite nicht. Prüfen:
 1. [ ] Kaufseite öffnet (gesperrtes Workout des Tages antippen → „Mit Pro freischalten“). Echte Preise, Jahresabo vorgewählt, „7 Tage gratis testen“, Enddatum der Testphase, Hinweis zur Verlängerung, Links zu Nutzungsbedingungen und Datenschutz. **Hier die Prüf-Screenshots für Apple machen.**
 2. [ ] Kauf mit Sandbox-Tester: nach wenigen Sekunden schaltet die App Pro frei; Abo-Karte zeigt „Testphase“. In den Render-Logs steht `[revenuecat] set: übernommen`.
 3. [ ] Alle 30 Workouts des Tages und der Plan-Import sind offen, als Free-Konto nicht.
@@ -68,7 +67,7 @@ Für den Test lokal `PRO_PURCHASE_ENABLED = true` in `client/src/config/features
 (Sandbox-Abos laufen stark verkürzt ab; die Dauer zeigt RevenueCat im Dashboard.)
 
 ## 6. Freischalten und einreichen
-1. [ ] `PRO_PURCHASE_ADMIN_ONLY = false` in einem eigenen PR (kommt von Claude) direkt vor der Einreichung, Server vorher deployt, `REVENUECAT_WEBHOOK_AUTH` gesetzt.
+1. [x] `PRO_PURCHASE_ADMIN_ONLY = false` (PR 281). Server vorher deployt, `REVENUECAT_WEBHOOK_AUTH` gesetzt.
 2. [ ] App-Version in App Store Connect anlegen, „Was ist neu“ (Abschnitt 7) eintragen, Abos auswählen, zur Prüfung einreichen.
 
 ## 7. Texte
