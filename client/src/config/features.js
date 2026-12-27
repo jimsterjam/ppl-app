@@ -10,6 +10,7 @@ export const PRO_PURCHASE_ADMIN_ONLY = false
 /** Reine Regel (testbar mit beiden Schaltern): Aus-Schalter zuerst, dann optional nur Admin-Konten. */
 export function purchaseVisibleRule({ enabled, adminOnly, uid }) {
   if (!enabled) return false
+  if (!uid) return false // ohne angemeldetes Konto gibt es keinen Kauf (RevenueCat braucht die UID)
   return adminOnly ? isAdminUid(uid) : true
 }
 

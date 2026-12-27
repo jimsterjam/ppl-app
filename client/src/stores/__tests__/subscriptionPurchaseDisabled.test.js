@@ -62,6 +62,8 @@ describe.runIf(!PRO_PURCHASE_ADMIN_ONLY)('Pro-Kauf für alle Konten', () => {
     purchasesMock.purchase.mockResolvedValue('cancelled')
     const store = useSubscriptionStore()
     expect(await store.purchasePro({ raw: {} })).toEqual({ status: 'cancelled' })
+    // Die Zuordnung: RevenueCat bekommt genau die UID des angemeldeten normalen Kontos.
+    expect(purchasesMock.purchase).toHaveBeenLastCalledWith('normal-user', { raw: {} })
   })
 })
 
@@ -83,5 +85,13 @@ describe('Regel für die Sichtbarkeit des Pro-Kaufs', () => {
 
   it('an + für alle: jedes Konto', () => {
     expect(purchaseVisibleRule({ enabled: true, adminOnly: false, uid: 'normal-user' })).toBe(true)
+  })
+
+  it('Gegenfall: ohne angemeldetes Konto (null, leer) nie sichtbar, auch nicht für alle', () => {
+    for (const adminOnly of [true, false]) {
+      expect(purchaseVisibleRule({ enabled: true, adminOnly, uid: null })).toBe(false)
+      expect(purchaseVisibleRule({ enabled: true, adminOnly, uid: '' })).toBe(false)
+      expect(purchaseVisibleRule({ enabled: true, adminOnly, uid: undefined })).toBe(false)
+    }
   })
 })
