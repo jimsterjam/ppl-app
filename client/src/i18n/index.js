@@ -107,7 +107,7 @@ export const messages = {
       heroTitle: 'Bereit für dein Training?',
       title: 'Startbereich',
       weeklyProgress: "Wochenfortschritt: {done}/{goal} Trainings",
-      firstHint: "Wähle, was du heute trainierst: Push = Drücken, Pull = Ziehen, Legs = Beine, Freies Workout = alles. Favoriten sind gespeicherte Vorlagen, „Timer“ ist ein Intervall-Timer.",
+      firstHint: "Favoriten sind deine gespeicherten Favoriten.",
       // Platzhalter im Header, solange kein Anzeigename gesetzt ist - klickbar (siehe
       // HeaderBar.vue titleClickable), führt direkt zum Namens-Bearbeiten-Modal im Dashboard.
       yourNamePlaceholder: 'Dein Name',
@@ -1562,6 +1562,7 @@ export const messages = {
       proIntro: 'Teste Pro kostenlos.',
       proIntroTrial: 'Teste Pro {days} Tage kostenlos.',
       proLegal: 'Nach der Testphase verlängert sich das Abo automatisch. Du kannst es jederzeit in den Apple-Einstellungen kündigen. Preise und Bedingungen siehst du vor dem Start.',
+      next: 'Weiter',
       later: 'Später',
       done: 'Los geht’s'
     },
@@ -1915,7 +1916,7 @@ export const messages = {
       badgeExample: 'Beispiel',
       badgeNew: 'Neu',
       exampleBannerPro: 'Beispielbericht mit erfundenen Daten. Er verschwindet, sobald dein erster echter Bericht da ist (nach 4 Wochen, mit mindestens 12 Einheiten).',
-      exampleBannerFree: 'Beispielbericht mit erfundenen Daten. Berichte über dein eigenes Training folgen in einer späteren Version.',
+      exampleBannerFree: 'Beispielbericht mit erfundenen Daten. Berichte über dein eigenes Training erstellt die App nur für Pro-Nutzer.',
       upgrade: 'Pro ansehen',
       loading: 'Bericht wird geladen …',
       error: 'Der Bericht ist gerade nicht verfügbar. Versuch es später noch einmal.',
@@ -2501,7 +2502,7 @@ export const messages = {
       heroTitle: 'Ready for your workout?',
       title: 'Launchpad',
       weeklyProgress: "Weekly progress: {done}/{goal} workouts",
-      firstHint: "Pick what you train today: Push = pressing, Pull = pulling, Legs = legs, Free Workout = everything. Favorites are saved templates, “Timer” is an interval timer.",
+      firstHint: "Favorites are your saved favorites.",
       yourNamePlaceholder: 'Your Name',
       greetingMorning: 'Good morning',
       greetingDay: 'Good day',
@@ -3933,6 +3934,7 @@ export const messages = {
       proIntro: 'Try Pro for free.',
       proIntroTrial: 'Try Pro free for {days} days.',
       proLegal: 'After the trial the subscription renews automatically. You can cancel any time in your Apple settings. You see prices and terms before you start.',
+      next: 'Next',
       later: 'Later',
       done: 'Let’s go'
     },
@@ -4286,7 +4288,7 @@ export const messages = {
       badgeExample: 'Example',
       badgeNew: 'New',
       exampleBannerPro: 'Example report with made-up data. It goes away once your first real report is ready (after 4 weeks, with at least 12 sessions).',
-      exampleBannerFree: 'Example report with made-up data. Reports about your own training will follow in a later version.',
+      exampleBannerFree: 'Example report with made-up data. The app creates reports about your own training for Pro users only.',
       upgrade: 'See Pro',
       loading: 'Loading report …',
       error: 'The report is not available right now. Please try again later.',

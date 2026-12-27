@@ -40,7 +40,13 @@ describe('Neuerungen-Seite', () => {
     const { pinia } = setup()
     const w = mountIt(WhatsNewModal, pinia); await flushPromises()
     expect(w.find('[data-testid="whats-new"]').exists()).toBe(true)
+    // Seite 1: nur Neuerungen, kein Schließen-Kreuz, unten „Weiter“; Pro erst auf Seite 2
+    expect(w.find('[data-testid="whats-new-pro"]').exists()).toBe(false)
+    expect(w.find('[data-testid="whats-new-close"]').exists()).toBe(false)
+    await w.find('[data-testid="whats-new-next"]').trigger('click')
     expect(w.find('[data-testid="whats-new-pro"]').exists()).toBe(true)
+    await w.find('[data-testid="whats-new-later"]').trigger('click')
+    expect(w.find('[data-testid="whats-new"]').exists()).toBe(false)
     expect(readPref(WHATS_NEW_PREF, 'u1')).toBe(WHATS_NEW_ID)
     w.unmount()
     const w2 = mountIt(WhatsNewModal, pinia); await flushPromises()
@@ -58,6 +64,8 @@ describe('Neuerungen-Seite', () => {
     const w = mountIt(WhatsNewModal, pinia); await flushPromises()
     expect(w.find('[data-testid="whats-new"]').exists()).toBe(true)
     expect(w.find('[data-testid="whats-new-pro"]').exists()).toBe(false)
+    expect(w.find('[data-testid="whats-new-next"]').exists()).toBe(false)
+    expect(w.find('[data-testid="whats-new-done"]').exists()).toBe(true)
   })
   it('Gegenannahme: nicht mitten im Workout und nicht im Einführungsflow', async () => {
     state.routeName = 'workout'
