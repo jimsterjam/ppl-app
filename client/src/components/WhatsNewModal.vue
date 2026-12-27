@@ -79,7 +79,8 @@ const step = ref(1)
 const offers = ref([])
 let checking = false
 
-const trialDays = computed(() => offers.value.find((o) => o.trialDays)?.trialDays || null)
+// Der Kaufdialog wählt zuerst das Jahresabo (erstes Angebot) vor: die Testphase muss zu diesem Angebot gehören
+const trialDays = computed(() => offers.value[0]?.trialDays || null)
 
 function decide() {
   return whatsNewDecision({
@@ -97,12 +98,15 @@ function decide() {
 // Höchstens 3 s auf den Serverstatus warten. Gibt true zurück, wenn der Status aktuell ist; sonst (Zeitüberschreitung,
 // offline) bleibt der Pro-Block weg, damit ein Abonnent mit altem gespeicherten Stand kein Angebot sieht.
 async function refreshPlan() {
+  const before = subscriptionStore.serverConfirmationCount()
   try {
-    const result = await Promise.race([
-      subscriptionStore.checkSubscription().then(() => true),
-      new Promise((resolve) => setTimeout(() => resolve(false), 3000))
+    // force: ein kurz zuvor gelesener Stand zählt nicht; checkSubscription gibt bei einem Netzwerkfehler den gespeicherten Stand zurück,
+    // darum entscheidet der Zähler der Serverantworten, ob der Status wirklich frisch ist.
+    await Promise.race([
+      subscriptionStore.checkSubscription(null, { force: true }),
+      new Promise((resolve) => setTimeout(resolve, 3000))
     ])
-    return result
+    return subscriptionStore.serverConfirmationCount() > before
   } catch (error) {
     logger.warn('[WhatsNew] Abo-Status nicht aktuell', error?.message)
     return false
@@ -120,6 +124,8 @@ async function loadOffers(uid) {
 }
 
 async function evaluate() {
+  // Offenes Fenster, aber die App ist nicht mehr auf dem Dashboard (Wiederherstellung, externe Navigation): schließen
+  if (visible.value && route.name !== 'dashboard') { close(); return }
   if (visible.value || checking) return
   const uid = authStore.uid || ''
   const decision = decide()

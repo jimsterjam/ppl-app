@@ -21,6 +21,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useOnboardingStore } from '@/stores/onboardingStore'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
 
+let counter = 0
 function setup({ uid = 'u1', completed = true, premium = false, known = true, fresh = true } = {}) {
   const pinia = createPinia(); setActivePinia(pinia)
   setActiveUid(uid)
@@ -28,7 +29,8 @@ function setup({ uid = 'u1', completed = true, premium = false, known = true, fr
   vi.spyOn(auth, 'isAuthenticated', 'get').mockReturnValue(true)
   const onboarding = useOnboardingStore(); onboarding.statusReady = true; onboarding.statusKnown = known; onboarding.completed = completed
   const sub = useSubscriptionStore(); sub.subscription.plan = premium ? 'pro' : 'free'
-  vi.spyOn(sub, 'checkSubscription').mockImplementation(() => (fresh ? Promise.resolve(sub.subscription) : new Promise(() => {})))
+  vi.spyOn(sub, 'serverConfirmationCount').mockImplementation(() => counter)
+  vi.spyOn(sub, 'checkSubscription').mockImplementation(() => { if (fresh) counter += 1; return fresh ? Promise.resolve(sub.subscription) : Promise.resolve(sub.subscription) })
   return { pinia, auth, onboarding, sub }
 }
 const mountIt = (comp, pinia) => mount(comp, { global: { plugins: [pinia, createI18nInstance()], stubs: { teleport: true } } })
@@ -95,6 +97,16 @@ describe('Neuerungen-Seite', () => {
       expect(w.find('[data-testid="whats-new-next"]').exists()).toBe(false)
       expect(w.find('[data-testid="whats-new-done"]').exists()).toBe(true)
     } finally { vi.useRealTimers() }
+  })
+  it('Gegenannahme: Fenster schließt, wenn die App währenddessen vom Dashboard weg navigiert (kein Fenster mitten im Workout)', async () => {
+    const { pinia } = setup()
+    const w = mountIt(WhatsNewModal, pinia); await flushPromises()
+    expect(w.find('[data-testid="whats-new"]').exists()).toBe(true)
+    state.routeName = 'workout'
+    // useRoute ist hier ein einfacher Getter; ein Auslöser der Beobachter ist nötig
+    useOnboardingStore().completed = false; useOnboardingStore().completed = true
+    await flushPromises()
+    expect(w.find('[data-testid="whats-new"]').exists()).toBe(false)
   })
   it('ohne sichtbaren Kauf: nur Neuerungen', async () => {
     state.visible = false
