@@ -1548,6 +1548,29 @@ export const messages = {
       settingsRevoked: 'Erlaubnis widerrufen. Es werden keine Daten mehr an die KI gesendet.',
       settingsError: 'Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuche es erneut.'
     },
+    whatsNew: {
+      title: 'Neu in der App',
+      intro: 'Das hat sich verändert. Alles andere bleibt wie gewohnt.',
+      items: {
+        design: { title: 'Neues Design', text: 'Größere Schrift und ein ruhigeres Dashboard.' },
+        wod: { title: 'Workout des Tages und Baukasten', text: 'Fertige Workouts mit Timer. Mit Pro baust du auch eigene.' },
+        wheels: { title: 'Drehräder für Gewicht und Wiederholungen', text: 'Schneller eintragen, ohne Tastatur.' },
+        stopwatch: { title: 'Stoppuhr für Cardio', text: 'Hochzählen oder mit einem Ziel herunterzählen.' },
+        deload: { title: 'Deload-Erkennung', text: 'Die App fragt nach, wenn du bewusst leichter trainierst (Deload: eine leichtere Einheit zur Erholung).' },
+        fromText: { title: 'Workout aus Text (Pro)', text: 'Beschreibe dein Training in deinen Worten, die App baut es.' }
+      },
+      proIntro: 'Teste Pro kostenlos.',
+      proIntroTrial: 'Teste Pro {days} Tage kostenlos.',
+      proLegal: 'Nach der Testphase verlängert sich das Abo automatisch. Du kannst es jederzeit in den Apple-Einstellungen kündigen. Preise und Bedingungen siehst du vor dem Start.',
+      later: 'Später',
+      done: 'Los geht’s'
+    },
+    proPromo: {
+      title: 'Pro kostenlos testen',
+      text: 'Alle Workouts des Tages, Baukasten, Monatsbericht.',
+      button: 'Pro ansehen',
+      dismissAria: 'Pro-Hinweis ausblenden'
+    },
     upgrade: {
       title: 'Form Beats Ego Pro',
       intro: 'Schalte alle Pro-Funktionen frei.',
@@ -2236,6 +2259,7 @@ export const messages = {
       todayPage: {
         title: 'Workout des Tages',
         pick: 'Anderes Workout auswählen',
+        proHint: 'Nur dieses Workout ist gratis. Die anderen {n} gibt es mit Pro.',
         picked: 'Für heute ausgewählt.',
         back: 'Zurück zum Vorschlag',
         blocked: 'Solange ein Timer läuft oder ein Ergebnis noch offen ist, bleibt dieses Workout.'
@@ -3895,6 +3919,29 @@ export const messages = {
       settingsRevoked: 'Permission withdrawn. No more data is sent to the AI.',
       settingsError: 'That did not work. Please check your connection and try again.'
     },
+    whatsNew: {
+      title: 'New in the app',
+      intro: 'Here is what changed. Everything else works as before.',
+      items: {
+        design: { title: 'New design', text: 'Bigger type and a calmer dashboard.' },
+        wod: { title: 'Workout of the Day and builder', text: 'Ready-made workouts with a timer. With Pro you can build your own too.' },
+        wheels: { title: 'Wheels for weight and reps', text: 'Log faster, without the keyboard.' },
+        stopwatch: { title: 'Stopwatch for cardio', text: 'Count up, or count down to a goal.' },
+        deload: { title: 'Deload detection', text: 'The app asks when you train lighter on purpose (deload: a lighter session to recover).' },
+        fromText: { title: 'Workout from text (Pro)', text: 'Describe your training in your own words and the app builds it.' }
+      },
+      proIntro: 'Try Pro for free.',
+      proIntroTrial: 'Try Pro free for {days} days.',
+      proLegal: 'After the trial the subscription renews automatically. You can cancel any time in your Apple settings. You see prices and terms before you start.',
+      later: 'Later',
+      done: 'Let’s go'
+    },
+    proPromo: {
+      title: 'Try Pro for free',
+      text: 'All Workouts of the Day, builder, monthly report.',
+      button: 'See Pro',
+      dismissAria: 'Hide Pro hint'
+    },
     upgrade: {
       title: 'Form Beats Ego Pro',
       intro: 'Unlock all Pro features.',
@@ -4583,6 +4630,7 @@ export const messages = {
       todayPage: {
         title: 'Workout of the day',
         pick: 'Choose another workout',
+        proHint: 'Only this workout is free. The other {n} come with Pro.',
         picked: 'Chosen for today.',
         back: 'Back to the suggestion',
         blocked: 'While a timer is running or a result is still open, this workout stays.'

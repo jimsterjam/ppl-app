@@ -14,6 +14,11 @@
           <span v-if="!fullAccess" class="pick-lock"><Lock :size="13" aria-hidden="true" /> {{ t('wod.list.proCount', { n: lockedCount }) }}</span>
           <ChevronRight class="chev" aria-hidden="true" />
         </button>
+        <!-- Pro früh sichtbar (Jimmy 27.12.): schon vor dem Tippen auf „Anderes Workout auswählen“ -->
+        <p v-if="!fullAccess && proPurchaseEnabled" class="pro-hint" data-testid="wod-today-pro-hint">
+          <strong>{{ t('wod.todayPage.proHint', { n: lockedCount }) }}</strong>
+          <button type="button" class="link-btn" data-testid="wod-today-pro-hint-btn" @click="showUpgradeHint = true">{{ t('wod.list.proCardButton') }}</button>
+        </p>
         <p v-if="blocked" class="hint" data-testid="wod-pick-blocked">{{ t('wod.todayPage.blocked') }}</p>
         <p v-else-if="picked" class="hint" data-testid="wod-picked">
           {{ t('wod.todayPage.picked') }}
@@ -83,6 +88,7 @@ watch(access, (state) => { if (state !== 'enabled') router.replace({ name: 'dash
 // Ausnahme: Ein Free-Konto hat gerade das freie Workout gespeichert – dann erst der Pro-Hinweis, danach Dashboard.
 const showAfterFree = ref(false)
 const showUpgrade = ref(false)
+const showUpgradeHint = ref(false)
 let leaving = false
 function leave() {
   if (leaving) return
@@ -111,6 +117,9 @@ function goPro() {
 .chev { flex: 0 0 auto; width: 22px; height: 22px; color: var(--muted); }
 .wod-title { margin: 4px 2px 0; font-size: 1.3rem; line-height: 1.25; overflow-wrap: anywhere; }
 .hint { margin: 0; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+.pro-hint { margin: 0; padding: 10px 12px; border-radius: var(--card-radius); border: 1px solid var(--card-border); font-size: 0.85rem; line-height: 1.4; color: var(--muted); }
+.pro-hint strong { color: var(--fg); margin-right: 6px; }
+.pro-hint .link-btn { color: var(--accent-text, var(--accent)); min-height: 32px; }
 .link-btn { min-height: 44px; padding: 0 6px; border: none; background: transparent; color: var(--muted); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .save-btn { min-height: 48px; padding: 0 18px; border-radius: 12px; border: none; background: var(--accent); color: var(--accent-contrast, #000); font: inherit; font-weight: 700; cursor: pointer; }
 </style>

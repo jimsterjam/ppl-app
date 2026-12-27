@@ -56,6 +56,8 @@
           <button class="quick-bar-btn plan-entry-btn" type="button" @click="openPlanEntry">
             <ClipboardList :size="21" aria-hidden="true" /><span>{{ $t(planEntry.labelKey) }}</span>
           </button>
+          <!-- Pro früh sichtbar (Jimmy 27.12.): ruhige, schließbare Zeile nur ohne Pro -->
+          <ProPromoRow />
           <p class="quick-section-label">
             <span class="quick-section-title">{{ $t('dashboard.freeTrainingTitle') }}</span>
             <span v-if="lastTypeHint" class="quick-section-last"><span aria-hidden="true"> / </span>{{ lastTypeHint }}</span>
@@ -322,6 +324,7 @@ import WorkoutTimerConfig from '@/components/timer/WorkoutTimerConfig.vue'
 import TimerMenu from '@/components/timer/TimerMenu.vue'
 import RestTimerSettings from '@/components/timer/RestTimerSettings.vue'
 import OneTimeHint from '@/components/OneTimeHint.vue'
+import ProPromoRow from '@/components/ProPromoRow.vue'
 import { logger } from '@/utils/logger'
 import SessionStopwatch from '@/components/SessionStopwatch.vue'
 import MonthlyReportRow from '@/components/MonthlyReportRow.vue'
