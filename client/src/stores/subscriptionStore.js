@@ -490,6 +490,9 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     }
   })
   
+  // Anzahl erfolgreicher Serverantworten (nur zum Vergleich vorher/nachher: kam der Abo-Status wirklich vom Server?)
+  const serverConfirmationCount = () => serverConfirmations
+
   return {
     // State
     subscription,
@@ -501,6 +504,7 @@ export const useSubscriptionStore = defineStore('subscription', () => {
     
     // Actions
     checkSubscription,
+    serverConfirmationCount,
     purchasePro,
     restorePro,
     trackWorkoutCreated,

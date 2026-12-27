@@ -107,7 +107,7 @@ export const messages = {
       heroTitle: 'Bereit für dein Training?',
       title: 'Startbereich',
       weeklyProgress: "Wochenfortschritt: {done}/{goal} Trainings",
-      firstHint: "Wähle, was du heute trainierst: Push = Drücken, Pull = Ziehen, Legs = Beine, Freies Workout = alles. Favoriten sind gespeicherte Vorlagen, „Timer“ ist ein Intervall-Timer.",
+      firstHint: "Favoriten sind deine gespeicherten Favoriten.",
       // Platzhalter im Header, solange kein Anzeigename gesetzt ist - klickbar (siehe
       // HeaderBar.vue titleClickable), führt direkt zum Namens-Bearbeiten-Modal im Dashboard.
       yourNamePlaceholder: 'Dein Name',
@@ -1548,6 +1548,30 @@ export const messages = {
       settingsRevoked: 'Erlaubnis widerrufen. Es werden keine Daten mehr an die KI gesendet.',
       settingsError: 'Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuche es erneut.'
     },
+    whatsNew: {
+      title: 'Neu in der App',
+      intro: 'Das hat sich verändert. Alles andere bleibt wie gewohnt.',
+      items: {
+        design: { title: 'Neues Design', text: 'Größere Schrift und ein ruhigeres Dashboard.' },
+        wod: { title: 'Workout des Tages und Baukasten', text: 'Fertige Workouts mit Timer. Mit Pro baust du auch eigene.' },
+        wheels: { title: 'Drehräder für Gewicht und Wiederholungen', text: 'Schneller eintragen, ohne Tastatur.' },
+        stopwatch: { title: 'Stoppuhr für Cardio', text: 'Hochzählen oder mit einem Ziel herunterzählen.' },
+        deload: { title: 'Deload-Erkennung', text: 'Die App fragt nach, wenn du bewusst leichter trainierst (Deload: eine leichtere Einheit zur Erholung).' },
+        fromText: { title: 'Workout aus Text (Pro)', text: 'Beschreibe dein Training in deinen Worten, die App baut es.' }
+      },
+      proIntro: 'Alles, was Pro bietet.',
+      proIntroTrial: 'Teste Pro {days} Tage kostenlos.',
+      proLegal: 'Nach der Testphase verlängert sich das Abo automatisch. Du kannst es jederzeit in den Apple-Einstellungen kündigen. Preise und Bedingungen siehst du vor dem Start.',
+      next: 'Weiter',
+      later: 'Später',
+      done: 'Los geht’s'
+    },
+    proPromo: {
+      title: 'Pro entdecken',
+      text: 'Alle Workouts des Tages, Baukasten, Monatsbericht.',
+      button: 'Pro ansehen',
+      dismissAria: 'Pro-Hinweis ausblenden'
+    },
     upgrade: {
       title: 'Form Beats Ego Pro',
       intro: 'Schalte alle Pro-Funktionen frei.',
@@ -1892,7 +1916,7 @@ export const messages = {
       badgeExample: 'Beispiel',
       badgeNew: 'Neu',
       exampleBannerPro: 'Beispielbericht mit erfundenen Daten. Er verschwindet, sobald dein erster echter Bericht da ist (nach 4 Wochen, mit mindestens 12 Einheiten).',
-      exampleBannerFree: 'Beispielbericht mit erfundenen Daten. Berichte über dein eigenes Training folgen in einer späteren Version.',
+      exampleBannerFree: 'Beispielbericht mit erfundenen Daten. Berichte über dein eigenes Training erstellt die App nur für Pro-Nutzer.',
       upgrade: 'Pro ansehen',
       loading: 'Bericht wird geladen …',
       error: 'Der Bericht ist gerade nicht verfügbar. Versuch es später noch einmal.',
@@ -2236,6 +2260,7 @@ export const messages = {
       todayPage: {
         title: 'Workout des Tages',
         pick: 'Anderes Workout auswählen',
+        proHint: 'Nur dieses Workout ist gratis. Die anderen {n} gibt es mit Pro.',
         picked: 'Für heute ausgewählt.',
         back: 'Zurück zum Vorschlag',
         blocked: 'Solange ein Timer läuft oder ein Ergebnis noch offen ist, bleibt dieses Workout.'
@@ -2477,7 +2502,7 @@ export const messages = {
       heroTitle: 'Ready for your workout?',
       title: 'Launchpad',
       weeklyProgress: "Weekly progress: {done}/{goal} workouts",
-      firstHint: "Pick what you train today: Push = pressing, Pull = pulling, Legs = legs, Free Workout = everything. Favorites are saved templates, “Timer” is an interval timer.",
+      firstHint: "Favorites are your saved favorites.",
       yourNamePlaceholder: 'Your Name',
       greetingMorning: 'Good morning',
       greetingDay: 'Good day',
@@ -3895,6 +3920,30 @@ export const messages = {
       settingsRevoked: 'Permission withdrawn. No more data is sent to the AI.',
       settingsError: 'That did not work. Please check your connection and try again.'
     },
+    whatsNew: {
+      title: 'New in the app',
+      intro: 'Here is what changed. Everything else works as before.',
+      items: {
+        design: { title: 'New design', text: 'Bigger type and a calmer dashboard.' },
+        wod: { title: 'Workout of the Day and builder', text: 'Ready-made workouts with a timer. With Pro you can build your own too.' },
+        wheels: { title: 'Wheels for weight and reps', text: 'Log faster, without the keyboard.' },
+        stopwatch: { title: 'Stopwatch for cardio', text: 'Count up, or count down to a goal.' },
+        deload: { title: 'Deload detection', text: 'The app asks when you train lighter on purpose (deload: a lighter session to recover).' },
+        fromText: { title: 'Workout from text (Pro)', text: 'Describe your training in your own words and the app builds it.' }
+      },
+      proIntro: 'Everything Pro includes.',
+      proIntroTrial: 'Try Pro free for {days} days.',
+      proLegal: 'After the trial the subscription renews automatically. You can cancel any time in your Apple settings. You see prices and terms before you start.',
+      next: 'Next',
+      later: 'Later',
+      done: 'Let’s go'
+    },
+    proPromo: {
+      title: 'Discover Pro',
+      text: 'All Workouts of the Day, builder, monthly report.',
+      button: 'See Pro',
+      dismissAria: 'Hide Pro hint'
+    },
     upgrade: {
       title: 'Form Beats Ego Pro',
       intro: 'Unlock all Pro features.',
@@ -4239,7 +4288,7 @@ export const messages = {
       badgeExample: 'Example',
       badgeNew: 'New',
       exampleBannerPro: 'Example report with made-up data. It goes away once your first real report is ready (after 4 weeks, with at least 12 sessions).',
-      exampleBannerFree: 'Example report with made-up data. Reports about your own training will follow in a later version.',
+      exampleBannerFree: 'Example report with made-up data. The app creates reports about your own training for Pro users only.',
       upgrade: 'See Pro',
       loading: 'Loading report …',
       error: 'The report is not available right now. Please try again later.',
@@ -4583,6 +4632,7 @@ export const messages = {
       todayPage: {
         title: 'Workout of the day',
         pick: 'Choose another workout',
+        proHint: 'Only this workout is free. The other {n} come with Pro.',
         picked: 'Chosen for today.',
         back: 'Back to the suggestion',
         blocked: 'While a timer is running or a result is still open, this workout stays.'

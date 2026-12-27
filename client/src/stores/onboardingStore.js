@@ -45,6 +45,8 @@ export const useOnboardingStore = defineStore('onboarding', {
     // shouldShowFlow-Nutzung in App.vue: die zeigt den Flow erst, wenn statusReady true ist).
     statusReady: false,
     completed: false,
+    // true nur, wenn „completed“ aus dem Server oder dem gespeicherten Stand stammt (nicht der Standardwert nach einem Netzwerkfehler)
+    statusKnown: false,
     dismissedHints: []
   }),
   actions: {
@@ -57,6 +59,7 @@ export const useOnboardingStore = defineStore('onboarding', {
 
       if (!newUid) {
         this.statusReady = false
+        this.statusKnown = false
         this.completed = false
         this.dismissedHints = []
         return
@@ -67,8 +70,10 @@ export const useOnboardingStore = defineStore('onboarding', {
         this.completed = !!cached.completed
         this.dismissedHints = Array.isArray(cached.dismissedHints) ? cached.dismissedHints : []
         this.statusReady = true
+        this.statusKnown = true
       } else {
         this.statusReady = false
+        this.statusKnown = false
         this.completed = false
         this.dismissedHints = []
       }
@@ -87,6 +92,7 @@ export const useOnboardingStore = defineStore('onboarding', {
       this.completed = !!onboarding.completed
       this.dismissedHints = Array.isArray(onboarding.dismissedHints) ? onboarding.dismissedHints : []
       this.statusReady = true
+      this.statusKnown = true
       this._persistCache()
     },
 

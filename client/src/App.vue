@@ -7,6 +7,7 @@ import WodTimerFullscreen from './components/WodTimerFullscreen.vue'
 import WodStartBlockedNotice from './components/WodStartBlockedNotice.vue'
 import OnboardingFlow from './components/OnboardingFlow.vue'
 import AiConsentModal from './components/AiConsentModal.vue'
+import WhatsNewModal from './components/WhatsNewModal.vue'
 import { initializeDefaultExercises } from './utils/offlineStorage'
 import { logger } from './utils/logger'
 import { useAuthStore } from '@/stores/authStore'
@@ -72,6 +73,7 @@ async function handleOnboardingSkip() {
     <WodStartBlockedNotice />
     <ToastHost />
     <AiConsentModal />
+    <WhatsNewModal />
     <OnboardingFlow
       v-if="showOnboarding"
       @complete="handleOnboardingComplete"
