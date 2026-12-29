@@ -459,6 +459,7 @@ async function bootstrapAuth() {
       applyAccountPreferences(null)
       settingsStore.switchUser(null)
       onboardingStore.switchUser(null)
+      coachMarkStore.endSession()
       coachMarkStore.switchUser(null)
       aiConsentStore.switchUser(null)
       authStore.clearUser()
