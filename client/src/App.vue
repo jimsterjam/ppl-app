@@ -8,6 +8,7 @@ import WodStartBlockedNotice from './components/WodStartBlockedNotice.vue'
 import OnboardingFlow from './components/OnboardingFlow.vue'
 import AiConsentModal from './components/AiConsentModal.vue'
 import WhatsNewModal from './components/WhatsNewModal.vue'
+import UpdateNotice from './components/UpdateNotice.vue'
 import { initializeDefaultExercises } from './utils/offlineStorage'
 import { logger } from './utils/logger'
 import { useAuthStore } from '@/stores/authStore'
@@ -74,6 +75,7 @@ async function handleOnboardingSkip() {
     <ToastHost />
     <AiConsentModal />
     <WhatsNewModal />
+    <UpdateNotice />
     <OnboardingFlow
       v-if="showOnboarding"
       @complete="handleOnboardingComplete"
