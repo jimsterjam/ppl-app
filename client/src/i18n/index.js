@@ -1548,6 +1548,14 @@ export const messages = {
       settingsRevoked: 'Erlaubnis widerrufen. Es werden keine Daten mehr an die KI gesendet.',
       settingsError: 'Das hat nicht geklappt. Bitte prüfe deine Verbindung und versuche es erneut.'
     },
+    appUpdate: {
+      title: 'Neue Version verfügbar',
+      text: 'Es gibt eine neue Version von Form Beats Ego. Aktualisiere, um alle Neuerungen und Verbesserungen zu bekommen.',
+      button: 'Im App Store aktualisieren',
+      later: 'Später',
+      forceTitle: 'Update nötig',
+      forceText: 'Diese Version funktioniert nicht mehr richtig. Bitte aktualisiere, um weiter zu trainieren. Deine Daten bleiben erhalten.'
+    },
     whatsNew: {
       title: 'Neu in der App',
       intro: 'Das hat sich verändert. Alles andere bleibt wie gewohnt.',
@@ -3919,6 +3927,14 @@ export const messages = {
       settingsToggle: 'Allow AI analyses',
       settingsRevoked: 'Permission withdrawn. No more data is sent to the AI.',
       settingsError: 'That did not work. Please check your connection and try again.'
+    },
+    appUpdate: {
+      title: 'New version available',
+      text: 'There is a new version of Form Beats Ego. Update to get all the new features and improvements.',
+      button: 'Update in the App Store',
+      later: 'Later',
+      forceTitle: 'Update required',
+      forceText: 'This version no longer works properly. Please update to keep training. Your data stays safe.'
     },
     whatsNew: {
       title: 'New in the app',
