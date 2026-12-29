@@ -34,6 +34,26 @@ describe('coachMarkStore', () => {
     expect(fresh.isDismissed('coach-week')).toBe(false)
   })
 
+  it('Abmelden (endSession) lässt die Blasen wieder zu, Ein/Aus bleibt', () => {
+    const store = useCoachMarkStore()
+    store.switchUser('u1')
+    store.dismiss('coach-week')
+    store.setEnabled(false)
+    store.endSession()
+    store.switchUser(null)
+    store.switchUser('u1')
+    expect(store.isDismissed('coach-week')).toBe(false)
+    expect(store.enabled).toBe(false)
+  })
+
+  it('ohne endSession (z. B. App-Neustart, Screenwechsel) bleibt „gezeigt“ erhalten', () => {
+    const store = useCoachMarkStore()
+    store.switchUser('u1')
+    store.dismiss('coach-week')
+    store.switchUser('u1')
+    expect(store.isDismissed('coach-week')).toBe(true)
+  })
+
   it('Ausschalten wird gemerkt; Zurücksetzen zeigt alles wieder und schaltet ein', () => {
     const store = useCoachMarkStore()
     store.switchUser('u1')

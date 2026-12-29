@@ -19,6 +19,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCoachMarkStore } from '@/stores/coachMarkStore'
+import { useFocusModeStore } from '@/stores/focusModeStore'
+import { useWodTimerStore } from '@/stores/wodTimerStore'
 import { useScrollLock } from '@/composables/useScrollLock'
 
 // Sprechblasen (Absprache Jimmy 29.10.): zeigt nacheinander die Hinweise einer Seite, jeweils auf das Element gerichtet.
@@ -31,6 +33,11 @@ const props = defineProps({
 
 const { t } = useI18n()
 const store = useCoachMarkStore()
+const focus = useFocusModeStore()
+const wodTimer = useWodTimerStore()
+// Hinweise gehören vor den Start einer Übung (Jim 29.12.): solange eine Timer-Großansicht offen ist oder ein Timer
+// läuft bzw. pausiert, kommt keine Blase. Sie entfällt dann für diese Anmeldung (wird nicht nachgeholt).
+const timerBlocked = computed(() => focus.active || focus.timerStarted || wodTimer.expanded)
 const { lock, unlock } = useScrollLock()
 
 const current = ref(null)
@@ -103,9 +110,15 @@ function measure() {
   layout()
 }
 
+function skipAll() {
+  current.value = null
+  props.marks.forEach((mark) => store.dismiss(mark.id))
+}
+
 function pick() {
   clearTimeout(timer)
   if (!props.active || !store.enabled) { current.value = null; return }
+  if (timerBlocked.value) { skipAll(); return }
   const next = props.marks.find((mark) => !store.isDismissed(mark.id) && targetOf(mark))
   if (!next) {
     current.value = null
@@ -117,6 +130,8 @@ function pick() {
     return
   }
   attempts = 0
+  // Gilt ab dem Erscheinen als gezeigt: Wechselt man vorher den Screen, kommt sie nicht erneut.
+  store.dismiss(next.id)
   const el = targetOf(next)
   // Liegt das Element außerhalb des sichtbaren Bereichs, erst dorthin scrollen.
   try { el.scrollIntoView({ block: 'center', behavior: 'auto' }) } catch {}
@@ -126,11 +141,11 @@ function pick() {
 }
 
 function next() {
-  if (current.value) store.dismiss(current.value.id)
   current.value = null
   nextTick(pick)
 }
 
+watch(timerBlocked, (blocked) => { if (blocked) { clearTimeout(timer); skipAll() } })
 watch(current, (value) => {
   if (value && !locked) { lock(); locked = true }
   if (!value && locked) { unlock(); locked = false }
