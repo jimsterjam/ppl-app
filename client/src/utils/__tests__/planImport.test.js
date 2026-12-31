@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildImportMatcher, matchImportedExercise, buildImportPreview, countImportStats, setExerciseChoice,
-  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, detectWorkoutFocus, setExerciseNumbers, previewToWorkoutExercises, STRENGTH_MAX_REPS, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES
+  customExercisesToCreate, previewToPlanInput, findWeightedVariant, findDuplicateRows, suggestCatalogEntries, pickCatalogEntry, HINT_MIN_SCORE, detectWorkoutFocus, setExerciseNumbers, previewToWorkoutExercises, STRENGTH_MAX_REPS, nameTokens, SIMILAR_MIN_SCORE, IMPORT_ALIASES, unmappedTermReports
 } from '../planImport.js'
 import rawCatalog from '../../data/default-exercises.json'
 import { curateDefaultExercises } from '../exerciseCuration.js'
@@ -495,6 +495,21 @@ describe('Alias-Tabelle gegen den echten Katalog', () => {
     }
   })
 
+  it('deutsche Begriffe (mit Umlauten, ß, Mehrzahl) werden als Vorschlag zugeordnet', () => {
+    const pick = (name) => matchImportedExercise(realMatcher, name)
+    expect(pick('Kreuzheben').entry.name_en).toBe('barbell deadlift')
+    expect(pick('Klimmzüge').entry.name_en).toBe('pull-up')
+    expect(pick('Schulterdrücken').entry.name_en).toBe('barbell seated overhead press')
+    expect(pick('Kniebeugen').entry.name_en).toBe('barbell high bar squat')
+    expect(pick('Beinpresse').entry.name_en).toBe('sled 45° leg press')
+    expect(pick('Rückenstrecker').entry.name_en).toBe('hyperextension')
+    expect(pick('  KLIMMZÜGE ').status).toBe('similar')
+  })
+
+  it('Gegenannahme: ein unbekannter deutscher Begriff bleibt unbekannt und wird nicht geraten', () => {
+    expect(matchImportedExercise(realMatcher, 'Zaubertrank Spezial').status).toBe('unknown')
+  })
+
   it('echter Katalog: Pull-Ups mit 25 kg -> Weighted Pull-Up, ohne Gewicht -> Pull-Up', () => {
     const run = (weightKg) => buildImportPreview({ days: [{ label: 'A', exercises: [{ name: 'Pull-Ups', sets: 3, weightKg, muscleGroup: 'back', timed: false }] }] }, real).days[0].exercises[0]
     expect(run(25).entry.name_en).toBe('weighted pull-up')
@@ -515,5 +530,36 @@ describe('Alias-Tabelle gegen den echten Katalog', () => {
   it('Gegenannahme: Übungen ohne Katalogeintrag bleiben unbekannt (Face Pull, Hip Thrust mit Langhantel)', () => {
     expect(matchImportedExercise(realMatcher, 'Face Pull').status).toBe('unknown')
     expect(matchImportedExercise(realMatcher, 'Zottman Curl With Mars Rover').status).toBe('unknown')
+  })
+})
+
+describe('unmappedTermReports', () => {
+  const row = (extra) => ({ name: 'X', match: 'exact', choice: 'catalog', entry: { _id: 'ex_1' }, ...extra })
+  const preview = (...exercises) => ({ days: [{ exercises }] })
+
+  it('meldet unbekannte Übungen (ohne Ziel) und selbst zugeordnete (mit Katalog-ID)', () => {
+    const out = unmappedTermReports(preview(
+      row({ name: 'Face Pull', match: 'unknown', choice: 'custom', entry: null }),
+      row({ name: 'Butterfly', match: 'unknown', choice: 'catalog', entry: { _id: 'ex_9' }, picked: true }),
+      row({ name: 'Bench Press', match: 'exact' }),
+      row({ name: 'Rudern', match: 'similar', picked: true })
+    ))
+    expect(out).toEqual([{ name: 'Face Pull' }, { name: 'Butterfly', targetId: 'ex_9' }, { name: 'Rudern', targetId: 'ex_1' }])
+  })
+
+  it('Gegenannahme: weggelassene Übungen, exakte und automatisch vorgeschlagene Treffer werden nicht gemeldet', () => {
+    expect(unmappedTermReports(preview(
+      row({ name: 'Face Pull', match: 'unknown', choice: 'skip', entry: null }),
+      row({ name: 'Bench Press' }),
+      row({ name: 'Incline', match: 'similar' })
+    ))).toEqual([])
+    expect(unmappedTermReports(null)).toEqual([])
+  })
+
+  it('höchstens 30 Einträge, Namen auf 60 Zeichen gekürzt', () => {
+    const many = Array.from({ length: 40 }, (_, i) => row({ name: `N${i}${'x'.repeat(80)}`, match: 'unknown', choice: 'custom', entry: null }))
+    const out = unmappedTermReports(preview(...many))
+    expect(out).toHaveLength(30)
+    expect(out[0].name).toHaveLength(60)
   })
 })

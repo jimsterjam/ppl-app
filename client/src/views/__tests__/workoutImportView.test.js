@@ -17,7 +17,7 @@ const toastShow = vi.fn()
 vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => ({ name: 'workout-import', params: {}, query: { type: 'pull' } }) }))
 vi.mock('@/composables/usePlanUserId', () => ({ usePlanUserId: () => uid, formatPlanDate: () => '' }))
 vi.mock('@/utils/firebaseAuth', () => ({ useFirebaseAuth: () => ({ getIdToken: async () => 'token' }) }))
-vi.mock('@/api/planImport', () => ({ parsePlanText: (...args) => parsePlanText(...args) }))
+vi.mock('@/api/planImport', () => ({ parsePlanText: (...args) => parsePlanText(...args), reportUnmappedTerms: vi.fn() }))
 vi.mock('@/api/customExercises', () => ({ createCustomExercise: (...args) => createCustomExercise(...args) }))
 vi.mock('@/api/favoriteWorkouts', () => ({
   fetchFavoriteWorkoutsRemote: vi.fn().mockResolvedValue([]),

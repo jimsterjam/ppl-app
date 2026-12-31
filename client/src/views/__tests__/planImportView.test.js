@@ -10,12 +10,13 @@ const ADMIN = '6zCFJN4TH3eqm470FiLgGBG337r2'
 const uid = ref(ADMIN)
 const router = { push: vi.fn(), replace: vi.fn() }
 const parsePlanText = vi.fn()
+const reportUnmappedTerms = vi.fn()
 const createCustomExercise = vi.fn()
 
 vi.mock('vue-router', () => ({ useRouter: () => router, useRoute: () => ({ params: {}, query: {} }) }))
 vi.mock('@/composables/usePlanUserId', () => ({ usePlanUserId: () => uid, formatPlanDate: () => '' }))
 vi.mock('@/utils/firebaseAuth', () => ({ useFirebaseAuth: () => ({ getIdToken: async () => 'token' }) }))
-vi.mock('@/api/planImport', () => ({ parsePlanText: (...args) => parsePlanText(...args) }))
+vi.mock('@/api/planImport', () => ({ parsePlanText: (...args) => parsePlanText(...args), reportUnmappedTerms: (...args) => reportUnmappedTerms(...args) }))
 vi.mock('@/api/customExercises', () => ({ createCustomExercise: (...args) => createCustomExercise(...args) }))
 vi.mock('@/api/trainingPlans', () => ({
   fetchTrainingPlansRemote: vi.fn().mockResolvedValue([]),
@@ -85,6 +86,7 @@ describe('PlanImportView', () => {
     subscription.isPremium = false
     subscription.checkSubscription.mockReset().mockResolvedValue(undefined)
     parsePlanText.mockReset()
+    reportUnmappedTerms.mockReset()
     createCustomExercise.mockReset()
     parsePlanText.mockResolvedValue({ status: 'ok', plan: SERVER_PLAN })
     createCustomExercise.mockResolvedValue({ _id: 'custom_42' })
@@ -221,6 +223,20 @@ describe('PlanImportView', () => {
     expect(exercises[0].startWeight).toBe(60)
     expect(exercises[1].startWeight).toBe(20)
     expect(router.replace).toHaveBeenCalled()
+    // Admin-Liste: nur der unbekannte Begriff, nicht die weggelassene oder die exakt gefundene Übung
+    expect(reportUnmappedTerms).toHaveBeenCalledTimes(1)
+    expect(reportUnmappedTerms.mock.calls[0][0]).toEqual([{ name: 'Face Pull' }])
+    expect(reportUnmappedTerms.mock.calls[0][1]).toBe('token')
+  })
+
+  it('Gegenannahme: schlägt das Speichern fehl, wird nichts gemeldet', async () => {
+    createCustomExercise.mockRejectedValue(new Error('offline'))
+    const wrapper = mountView()
+    await flushPromises()
+    await fillAndSubmit(wrapper)
+    await wrapper.findAll('button.btn-primary').at(-1).trigger('click')
+    await flushPromises()
+    expect(reportUnmappedTerms).not.toHaveBeenCalled()
   })
 
   it('App auf Englisch: Sprache "en" geht an den Server, Texte sind englisch', async () => {
