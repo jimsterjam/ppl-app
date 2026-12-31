@@ -495,6 +495,21 @@ describe('Alias-Tabelle gegen den echten Katalog', () => {
     }
   })
 
+  it('deutsche Begriffe (mit Umlauten, ß, Mehrzahl) werden als Vorschlag zugeordnet', () => {
+    const pick = (name) => matchImportedExercise(realMatcher, name)
+    expect(pick('Kreuzheben').entry.name_en).toBe('barbell deadlift')
+    expect(pick('Klimmzüge').entry.name_en).toBe('pull-up')
+    expect(pick('Schulterdrücken').entry.name_en).toBe('barbell seated overhead press')
+    expect(pick('Kniebeugen').entry.name_en).toBe('barbell high bar squat')
+    expect(pick('Beinpresse').entry.name_en).toBe('sled 45° leg press')
+    expect(pick('Rückenstrecker').entry.name_en).toBe('hyperextension')
+    expect(pick('  KLIMMZÜGE ').status).toBe('similar')
+  })
+
+  it('Gegenannahme: ein unbekannter deutscher Begriff bleibt unbekannt und wird nicht geraten', () => {
+    expect(matchImportedExercise(realMatcher, 'Zaubertrank Spezial').status).toBe('unknown')
+  })
+
   it('echter Katalog: Pull-Ups mit 25 kg -> Weighted Pull-Up, ohne Gewicht -> Pull-Up', () => {
     const run = (weightKg) => buildImportPreview({ days: [{ label: 'A', exercises: [{ name: 'Pull-Ups', sets: 3, weightKg, muscleGroup: 'back', timed: false }] }] }, real).days[0].exercises[0]
     expect(run(25).entry.name_en).toBe('weighted pull-up')

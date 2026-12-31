@@ -24,7 +24,7 @@ const ABBREVIATIONS = Object.freeze({
 })
 // Gängige Namen aus Trainingsplänen, die der Katalog anders nennt. Das Ergebnis gilt immer nur als Vorschlag ("similar") und
 // ist in der Vorschau sichtbar. Jeder Eintrag muss im Katalog existieren (Test planImport.test.js).
-export const IMPORT_ALIASES = Object.freeze({
+const ENGLISH_ALIASES = {
   'squat': 'barbell high bar squat', 'back squat': 'barbell high bar squat', 'barbell squat': 'barbell high bar squat', 'barbell back squat': 'barbell high bar squat',
   'front squat': 'front squat barbell',
   'deadlift': 'barbell deadlift', 'conventional deadlift': 'barbell deadlift',
@@ -51,6 +51,55 @@ export const IMPORT_ALIASES = Object.freeze({
   'machine shoulder press': 'lever shoulder press',
   'hammer curl': 'dumbbell hammer curl', 'hammer curls': 'dumbbell hammer curl', 'preacher curl': 'dumbbell preacher curl',
   'dumbbell curl': 'dumbbell biceps curl', 'dumbbell curls': 'dumbbell biceps curl'
+}
+
+
+// Deutsche Begriffe aus Trainingsplänen (Absprache Jimmy 31.12.): Die KI soll englisch ausgeben, tut es aber nicht immer.
+// Schreibweise mit Umlauten wie im Text; Schlüssel werden über aliasKey vereinheitlicht. Ziele müssen im Katalog existieren
+// (Test planImport.test.js). Nur Vorschläge ("similar"), nie still übernommen.
+const GERMAN_ALIASES = {
+  'Bankdrücken': 'bench press barbell', 'Langhantel Bankdrücken': 'bench press barbell', 'Flachbankdrücken': 'bench press barbell',
+  'Kurzhantel Bankdrücken': 'dumbbell bench press', 'Hantel Bankdrücken': 'dumbbell bench press',
+  'Schrägbankdrücken': 'barbell incline bench press', 'Langhantel Schrägbankdrücken': 'barbell incline bench press',
+  'Kurzhantel Schrägbankdrücken': 'dumbbell incline bench press', 'Schrägbank Kurzhantel': 'dumbbell incline bench press',
+  'Kreuzheben': 'barbell deadlift', 'Langhantel Kreuzheben': 'barbell deadlift',
+  'Rumänisches Kreuzheben': 'barbell romanian deadlift', 'Rumänisches Kreuzheben Kurzhantel': 'dumbbell romanian deadlift',
+  'Sumo Kreuzheben': 'barbell sumo deadlift', 'Good Mornings': 'barbell good morning',
+  'Kniebeuge': 'barbell high bar squat', 'Kniebeugen': 'barbell high bar squat', 'Langhantel Kniebeugen': 'barbell high bar squat',
+  'Frontkniebeuge': 'front squat barbell', 'Frontkniebeugen': 'front squat barbell', 'Goblet Kniebeuge': 'dumbbell goblet squat',
+  'Bulgarische Kniebeuge': 'dumbbell single leg split squat', 'Bulgarian Split Squat': 'dumbbell single leg split squat',
+  'Kniebeuge an der Multipresse': 'smith squat', 'Hackenschmidt Kniebeuge': 'sled hack squat',
+  'Schulterdrücken': 'barbell seated overhead press', 'Überkopfdrücken': 'barbell seated overhead press', 'Militärpresse': 'barbell seated overhead press',
+  'Kurzhantel Schulterdrücken': 'dumbbell seated shoulder press', 'Arnold Press': 'dumbbell arnold press',
+  'Klimmzug': 'pull-up', 'Klimmzüge': 'pull-up', 'Klimmzüge im Untergriff': 'chin-up', 'Klimmzüge unterstützt': 'assisted pull-up',
+  'Latzug': 'lat pulldown wide grip', 'Latziehen': 'lat pulldown wide grip', 'Latzug breit': 'lat pulldown wide grip',
+  'Rudern': 'barbell bent over row', 'Langhantelrudern': 'barbell bent over row', 'Rudern vorgebeugt': 'barbell bent over row', 'Vorgebeugtes Rudern': 'barbell bent over row',
+  'Kurzhantelrudern': 'dumbbell bent over row', 'Einarmiges Rudern': 'dumbbell bent over row',
+  'Kabelrudern': 'cable seated row', 'Rudern am Kabel': 'cable seated row', 'Sitzendes Rudern': 'cable seated row', 'Rudern sitzend': 'cable seated row',
+  'Umgekehrtes Rudern': 'inverted row', 'Aufrechtes Rudern': 'barbell upright row',
+  'Beinpresse': 'sled 45° leg press', 'Beinstrecker': 'leg extension', 'Beinstrecken': 'leg extension',
+  'Beinbeuger': 'lever lying leg curl', 'Beinbeugen': 'lever lying leg curl', 'Liegender Beinbeuger': 'lever lying leg curl', 'Sitzender Beinbeuger': 'lever seated leg curl',
+  'Seitheben': 'dumbbell lateral raise', 'Seitenheben': 'dumbbell lateral raise', 'Seitheben Kabel': 'cable lateral raise', 'Frontheben': 'dumbbell front raise',
+  'Reverse Flys': 'reverse fly dumbbell', 'Umgekehrte Fliegende': 'reverse fly dumbbell', 'Hintere Schulter Fliegende': 'reverse fly dumbbell',
+  'Fliegende': 'dumbbell fly', 'Butterfly': 'lever seated fly', 'Kabelfliegende': 'cable standing fly', 'Kabelcrossover': 'cable standing fly',
+  'Bizepscurl': 'dumbbell biceps curl', 'Bizeps Curls': 'dumbbell biceps curl', 'Kurzhantelcurls': 'dumbbell biceps curl', 'Langhantelcurls': 'barbell curl', 'Langhantelcurl': 'barbell curl',
+  'Hammercurls': 'dumbbell hammer curl', 'Hammer Curls': 'dumbbell hammer curl', 'Scottcurl': 'dumbbell preacher curl', 'Konzentrationscurl': 'dumbbell concentration curl',
+  'Trizepsdrücken am Kabel': 'cable pushdown', 'Trizeps Pushdown': 'cable pushdown', 'Kabeldrücken': 'cable pushdown', 'Trizepsdrücken mit Seil': 'cable pushdown (with rope attachment)',
+  'Stirndrücken': 'barbell lying triceps extension skull crusher', 'French Press': 'barbell lying triceps extension skull crusher', 'Nackendrücken': 'barbell lying triceps extension skull crusher',
+  'Dips': 'chest dip', 'Barrenstütz': 'chest dip', 'Liegestütze': 'push-up', 'Liegestütz': 'push-up',
+  'Ausfallschritte': 'dumbbell lunge', 'Gehende Ausfallschritte': 'walking lunge',
+  'Wadenheben': 'barbell standing calf raise', 'Wadenheben stehend': 'barbell standing calf raise', 'Wadenheben sitzend': 'lever seated calf raise',
+  'Schulterzucken': 'dumbbell shrug', 'Langhantel Schulterzucken': 'barbell shrug', 'Nackenheben': 'dumbbell shrug',
+  'Rückenstrecker': 'hyperextension', 'Rückenstrecken': 'hyperextension', 'Hyperextensions': 'hyperextension',
+  'Beinheben hängend': 'hanging leg raise', 'Hängendes Beinheben': 'hanging leg raise',
+  'Unterarmstütz': 'plank', 'Planke': 'plank', 'Pullover': 'dumbbell pullover', 'Hüftheben': 'barbell glute bridge', 'Glute Bridge': 'barbell glute bridge',
+  'Bergsteiger': 'mountain climber', 'Burpees': 'burpee', 'Russische Drehung': 'russian twist'
+}
+
+// Schlüssel einheitlich über aliasKey (Umlaute, ß, Satzzeichen); englische Einträge gelten zuerst.
+export const IMPORT_ALIASES = Object.freeze({
+  ...Object.fromEntries(Object.entries(GERMAN_ALIASES).map(([name, target]) => [aliasKey(name), target])),
+  ...ENGLISH_ALIASES
 })
 
 const STOP_WORDS = new Set(['the', 'a', 'an', 'with', 'of', 'on', 'to', 'and', 'der', 'die', 'das', 'mit'])
@@ -90,7 +139,7 @@ function jaccard(a, b) {
 
 /** Schlüssel für die Alias-Tabelle: klein, ohne Satzzeichen, Leerzeichen einfach, Abkürzungen ausgeschrieben. */
 function aliasKey(name) {
-  const words = String(name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+  const words = String(name || '').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
   return words.flatMap((word) => ABBREVIATIONS[word] || [word]).join(' ')
 }
 
