@@ -323,6 +323,23 @@ export function countImportStats(preview) {
   }
 }
 
+/**
+ * Begriffe für die Admin-Liste (Absprache Jimmy 31.12.): Übungen ohne Katalogtreffer und solche, die der Nutzer selbst
+ * einer Katalogübung zugeordnet hat. Nur Name + Katalog-ID, keine Zahlen, kein Text. Übersprungene Übungen zählen nicht.
+ */
+export function unmappedTermReports(preview) {
+  const out = []
+  for (const day of preview?.days || []) {
+    for (const ex of day.exercises || []) {
+      if (ex.choice === 'skip' || !ex.name) continue
+      if (ex.match !== 'unknown' && !ex.picked) continue
+      const id = ex.choice === 'catalog' && ex.entry ? entryId(ex.entry) : ''
+      out.push({ name: String(ex.name).slice(0, 60), ...(id ? { targetId: id } : {}) })
+    }
+  }
+  return out.slice(0, 30)
+}
+
 /** Neue Wahl für eine Übung (ändert die Vorschau nicht, gibt eine neue zurück). 'catalog' nur, wenn es einen Katalogeintrag gibt. */
 export function setExerciseChoice(preview, dayIndex, exIndex, choice) {
   return {

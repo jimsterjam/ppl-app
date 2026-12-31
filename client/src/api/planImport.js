@@ -37,3 +37,21 @@ export async function parsePlanText(text, language, token, mode = 'plan') {
     return { status: 'error' }
   }
 }
+
+// Meldet unbekannte Übungsbegriffe (Server: POST /terms). Bewusst ohne Warteschlange: geht die Meldung verloren (offline,
+// Fehler), ist das unkritisch. Wirft nie.
+export async function reportUnmappedTerms(terms, token) {
+  if (!Array.isArray(terms) || !terms.length || !token) return
+  try {
+    await api.request({
+      url: '/terms',
+      method: 'post',
+      data: { terms },
+      timeout: 10000,
+      headers: { Authorization: `Bearer ${token}` },
+      validateStatus: () => true
+    })
+  } catch (error) {
+    logger.warn('[planImport] Begriffe nicht gemeldet', error?.message)
+  }
+}

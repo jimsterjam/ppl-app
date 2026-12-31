@@ -219,14 +219,14 @@ import { createTrainingPlan, getTrainingPlans } from '@/utils/trainingPlanStorag
 import { canCreatePlan, PLAN_LIMITS } from '@/utils/trainingPlan'
 import { planImportAvailable } from '@/utils/planImportAccess'
 import { useSubscriptionStore } from '@/stores/subscriptionStore'
-import { parsePlanText } from '@/api/planImport'
+import { parsePlanText, reportUnmappedTerms } from '@/api/planImport'
 import { GENERATOR_GOALS } from '@/utils/workoutGoal'
 import { saveFavoriteWorkout, getFavoriteNameValidationError } from '@/utils/workoutFavorites'
 import { buildWorkoutBuilderRoute, normalizeBuilderWorkoutType, saveWorkoutBuilderPrefill } from '@/utils/workoutBuilderFlow'
 import { createCustomExercise } from '@/api/customExercises'
 import {
   buildImportMatcher, buildImportPreview, countImportStats, customExercisesToCreate, detectWorkoutFocus, findDuplicateRows, pickCatalogEntry,
-  previewToPlanInput, previewToWorkoutExercises, setExerciseChoice, setExerciseNumbers, suggestCatalogEntries
+  previewToPlanInput, previewToWorkoutExercises, setExerciseChoice, setExerciseNumbers, suggestCatalogEntries, unmappedTermReports
 } from '@/utils/planImport'
 
 // Plan-Import (Absprache Jimmy 11.12.): Text einfügen -> Vorschau -> Plan speichern. Zunächst nur für das Admin-Konto
@@ -457,6 +457,13 @@ async function createMissingCustomExercises(uid, myEpoch) {
 }
 
 // Workout aus Text: gemeinsamer Anfang von „Jetzt starten“ und „Als Favorit speichern“. Liefert null, wenn nichts zu tun ist.
+// Meldet unbekannte Begriffe an die Admin-Liste; ohne Warten, Fehler bleiben folgenlos.
+function reportTerms(previewValue) {
+  const terms = unmappedTermReports(previewValue)
+  if (!terms.length) return
+  getIdToken().then((token) => reportUnmappedTerms(terms, token)).catch(() => {})
+}
+
 async function prepareWorkout() {
   if (!preview.value) return null
   errorText.value = ''
@@ -482,6 +489,7 @@ async function startNow() {
       errorText.value = t('workoutImport.errorStart')
       return
     }
+    reportTerms(preview.value)
     await router.push(buildWorkoutBuilderRoute(type, { quick: true, favoriteStart: true, goal: goalChoice.value }))
   } catch {
     errorText.value = t('workoutImport.errorStart')
@@ -509,6 +517,7 @@ async function saveAsFavorite() {
       errorText.value = result.code === 'LIMIT_REACHED' ? t('workoutImport.favoriteLimit') : t('workoutImport.errorFavorite')
       return
     }
+    reportTerms(preview.value)
     toast.show(t('workoutImport.favoriteSaved', { name }), { type: 'success' })
     router.replace({ name: 'dashboard' })
   } catch {
@@ -539,6 +548,7 @@ async function save() {
     if (!input.days.length) { errorText.value = t('planImport.errorEmpty'); return }
     const result = createTrainingPlan({ userId: uid, name: input.name, days: input.days })
     if (!result.ok) { errorText.value = result.error === 'limit' ? t('plans.errorLimit') : t('planImport.errorSave'); return }
+    reportTerms(preview.value)
     toast.show(t('planImport.saved', { name: result.plan.name }), { type: 'success' })
     if (result.plan.active) router.replace({ name: 'dashboard' })
     else router.replace({ name: 'plan-detail', params: { id: result.plan.id } })

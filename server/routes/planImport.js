@@ -15,6 +15,7 @@ import {
   sanitizeImportLanguage,
   sanitizeImportText
 } from '../utils/planImport.js';
+import { sanitizeTermReports, TERM_LIMITS } from '../utils/unmappedTerms.js';
 import { claimPlanImportSlot, nextPlanImportReset, readPlanImportLimit, releasePlanImportSlot } from '../utils/planImportQuota.js';
 
 // Plan-Import: Text eines Trainingsplans -> Vorschau (Tage, Übungen, Sätze, Startgewichte). Speichert nichts; der Client legt
@@ -66,6 +67,23 @@ async function defaultRelease(uid, claim) {
   return releasePlanImportSlot({ model: UserProfile, uid, claim });
 }
 
+// Meldung unbekannter Begriffe: Zähler hochsetzen (Upsert je Name), Katalogziel mitzählen (höchstens 5 je Begriff).
+async function defaultRecordTerms(reports) {
+  const { default: Term } = await import('../models/UnmappedExerciseTerm.js');
+  const now = new Date();
+  for (const { term, targetId } of reports) {
+    await Term.updateOne({ term }, { $inc: { count: 1 }, $set: { lastSeenAt: now } }, { upsert: true });
+    if (!targetId) continue;
+    const bumped = await Term.updateOne({ term, 'targets.id': targetId }, { $inc: { 'targets.$.count': 1 } });
+    if (!bumped.matchedCount) {
+      await Term.updateOne(
+        { term, 'targets.id': { $ne: targetId }, [`targets.${TERM_LIMITS.maxTargets - 1}`]: { $exists: false } },
+        { $push: { targets: { id: targetId, count: 1 } } }
+      );
+    }
+  }
+}
+
 async function defaultRunModel(messages, { requestId }) {
   const client = createOpenAIClient({ timeoutMs: AI_TIMEOUT_MS });
   await ensureRelayAwake({ maxWaitMs: 15000 });
@@ -91,6 +109,8 @@ export function createPlanImportRouter(overrides = {}) {
   const consent = overrides.consent || lazyAiConsent;
   const hasAccess = overrides.access || createPlanImportAccess();
   const runModel = overrides.runModel || defaultRunModel;
+  const recordTerms = overrides.recordTerms || defaultRecordTerms;
+  const checkTermLimit = overrides.termLimiter || createUserRateLimiter({ windowMs: RATE_LIMIT_WINDOW_MS, max: 20 });
   const claimSlot = overrides.claim || defaultClaim;
   const releaseSlot = overrides.release || defaultRelease;
   const releaseRetryDelayMs = overrides.releaseRetryDelayMs ?? 300;
@@ -192,6 +212,19 @@ export function createPlanImportRouter(overrides = {}) {
       logger.error('[POST /api/plan-import/parse] Fehler', { requestId, message: error?.message });
       return res.status(500).json({ error: 'Plan import failed' });
     }
+  });
+
+  // Unbekannte Begriffe melden (kein KI-Aufruf, keine Einwilligung nötig: nur Name + Katalog-ID, kein Konto-Bezug).
+  // Antwort immer 204, damit der Client nichts wiederholt; Fehler werden nur protokolliert.
+  router.post('/terms', auth, allowed, (req, res) => {
+    const limit = checkTermLimit(req.auth?.userId);
+    if (!limit.allowed) return res.status(429).json({ error: 'Too many requests', code: 'RATE_LIMITED' });
+    const reports = sanitizeTermReports(req.body);
+    if (!reports.length) return res.status(204).end();
+    res.status(204).end();
+    Promise.resolve(recordTerms(reports)).catch((error) => {
+      logger.warn('[POST /api/plan-import/terms] Speichern fehlgeschlagen', { message: error?.message });
+    });
   });
 
   return router;
