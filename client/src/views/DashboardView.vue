@@ -10,7 +10,12 @@
       <template #leading>
         <AvatarEditor :initials="avatarInitials" />
       </template>
+      <template #actions>
+        <RecapBang />
+      </template>
     </HeaderBar>
+
+    <RecapHost :has-draft="hasDraft" />
 
     <NameEditModal v-model="showNameModal" />
 
@@ -328,6 +333,8 @@ import ProPromoRow from '@/components/ProPromoRow.vue'
 import { logger } from '@/utils/logger'
 import SessionStopwatch from '@/components/SessionStopwatch.vue'
 import MonthlyReportRow from '@/components/MonthlyReportRow.vue'
+import RecapBang from '@/components/RecapBang.vue'
+import RecapHost from '@/components/RecapHost.vue'
 import AvatarEditor from '@/components/AvatarEditor.vue'
 import NameEditModal from '@/components/NameEditModal.vue'
 import WorkoutGoalPicker from '@/components/WorkoutGoalPicker.vue'
