@@ -200,12 +200,12 @@ const workoutSchema = new mongoose.Schema({
     default: 'none'
   },
   ai_pending_since: { type: Date },
-  // Art des Feedbacks: 'first_look' = Erste Einordnung (weniger als 4 gleiche Workouts, ohne Vergleich), 'comparison' =
-  // vergleichendes Feedback. null = älteres Feedback. Setter statt Enum, damit ein unbekannter Wert nie das Speichern stoppt.
+  // Art des Feedbacks: 'first_look' = Erste Einordnung (weniger als 4 gleiche Workouts, ohne Vergleich), 'early_comparison' =
+  // nur Vergleich mit dem letzten Mal (2. und 3. gleiches Workout, ohne Wertung), 'comparison' = vergleichendes Feedback. null = älteres Feedback. Setter statt Enum, damit ein unbekannter Wert nie das Speichern stoppt.
   ai_feedback_kind: {
     type: String,
     default: null,
-    set: (v) => (['first_look', 'comparison', 'coach_check'].includes(v) ? v : null)
+    set: (v) => (['first_look', 'early_comparison', 'comparison', 'coach_check'].includes(v) ? v : null)
   },
   // Coach-Check auf Wunsch (Knopf im Feedback-Verlauf, utils/coachCheck.js) - getrennt vom normalen Feedback, damit es
   // dieses nicht überschreibt. Wird nur vom Server gesetzt (POST /:id/coach-check), nie aus dem Request-Body.

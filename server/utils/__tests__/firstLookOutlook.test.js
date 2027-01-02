@@ -59,3 +59,33 @@ test('Workout.ai_feedback_kind: nur bekannte Werte, sonst null', () => {
   assert.equal(new Workout({ userId: 'u', ai_feedback_kind: 'x' }).ai_feedback_kind, null)
   assert.equal(new Workout({ userId: 'u' }).ai_feedback_kind, null)
 })
+
+// Absprache Jimmy 02.01.: ab dem 2. gleichen Workout nur vergleichen (ohne Wertung/Empfehlung), Bewertung erst ab dem 4.
+test('Art des Feedbacks je Anzahl gleicher Workouts', async () => {
+  const { feedbackKindForCount, EARLY_COMPARISON_MIN } = await import('../firstLookOutlook.js')
+  assert.equal(EARLY_COMPARISON_MIN, 2)
+  assert.equal(feedbackKindForCount(1), 'first_look')
+  assert.equal(feedbackKindForCount(2), 'early_comparison')
+  assert.equal(feedbackKindForCount(3), 'early_comparison')
+  // Gegenannahme: ab dem 4. wird bewertet, nie schon vorher
+  assert.equal(feedbackKindForCount(4), 'comparison')
+  assert.equal(feedbackKindForCount(8), 'comparison')
+  // Env-Schwelle <= 2: kein früher Vergleich
+  assert.equal(feedbackKindForCount(2, 2), 'comparison')
+})
+
+test('Früher Vergleich: fester Hinweis (DE/EN), Prompt verbietet Wertung und Empfehlung, Modell kennt den Wert', async () => {
+  const { applyEarlyComparisonOutlook } = await import('../firstLookOutlook.js')
+  const { getEarlyComparisonDirectiveText } = await import('../../services/OpenAIProvider.js')
+  const de = applyEarlyComparisonOutlook('Text', 'de')
+  assert.match(de, /nur ein Vergleich mit dem letzten Mal, noch keine Bewertung/)
+  assert.match(de, /mindestens 4 gleichen Workouts/)
+  assert.match(applyEarlyComparisonOutlook('Text', 'en'), /at least 4 identical workouts/)
+  const directive = getEarlyComparisonDirectiveText()
+  assert.match(directive, /early_comparison/)
+  assert.match(directive, /KEINE Wertung/)
+  assert.match(directive, /KEINE Empfehlung/)
+  assert.match(getVerifierChecklistText(), /early_comparison/)
+  const w = new Workout({ ai_feedback_kind: 'early_comparison' })
+  assert.equal(w.ai_feedback_kind, 'early_comparison')
+})

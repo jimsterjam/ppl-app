@@ -38,6 +38,9 @@
               <span v-if="item.ai_feedback_kind === 'first_look' && item.ai_feedback" class="pending-badge">
                 {{ t('feedbackHistory.firstLookBadge') }}
               </span>
+              <span v-else-if="item.ai_feedback_kind === 'early_comparison' && item.ai_feedback" class="pending-badge">
+                {{ t('feedbackHistory.earlyComparisonBadge') }}
+              </span>
               <span v-else-if="item.ai_feedback_kind === 'coach_check' && item.ai_feedback" class="pending-badge">
                 {{ t('feedbackHistory.coachCheckBadge') }}
               </span>

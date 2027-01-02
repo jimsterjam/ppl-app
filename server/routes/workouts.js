@@ -60,7 +60,7 @@ import { applyGeneratorRule } from '../utils/repTargets.js';
 import { applyGoalChangeLine } from '../utils/goalChange.js';
 import { parseDeloadFlag } from '../utils/deloadMark.js';
 import { buildNextSessionFocus, buildProgressionStates, applyNextSessionFocus } from '../utils/nextSessionFocus.js';
-import { FIRST_LOOK_COMPARISON_MIN, applyFirstLookOutlook } from '../utils/firstLookOutlook.js';
+import { FIRST_LOOK_COMPARISON_MIN, applyFirstLookOutlook, applyEarlyComparisonOutlook, feedbackKindForCount } from '../utils/firstLookOutlook.js';
 import { applyRestLine } from '../utils/restLine.js';
 import { sanitizeCoachText, buildBodyweightFactLine } from '../utils/feedbackFactGuard.js';
 import { FEEDBACK_LIST_SORT_STAGES } from '../utils/feedbackListSort.js';
@@ -2197,7 +2197,11 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
     // Workouts (Standard 4), fehlt die Vergleichsbasis - die KI ordnet dann nur diese eine Einheit ein (ohne Vergleiche,
     // ohne Empfehlungen; den Ausblick hängt die App selbst an). Ab dem 4. gleichen Workout folgt das vergleichende Feedback.
     // Auch ein ganz neues Workout bekommt so eine Erste Einordnung.
-    const isFirstLookFeedback = matchingCount < AI_FEEDBACK_MIN_REPETITIONS;
+    // Ab dem 2. gleichen Workout nur Vergleich mit dem letzten Mal ohne Wertung/Empfehlung ('early_comparison',
+    // Absprache Jimmy 02.01.); Bewertung erst ab AI_FEEDBACK_MIN_REPETITIONS.
+    const feedbackKind = feedbackKindForCount(matchingCount, AI_FEEDBACK_MIN_REPETITIONS);
+    const isFirstLookFeedback = feedbackKind === 'first_look';
+    const isEarlyComparison = feedbackKind === 'early_comparison';
 
     // 2b'. Ab hier wird wirklich generiert: als "wird erstellt" markieren, damit der
     // Feedback-Verlauf das Workout auch dann zeigt, wenn diese Anfrage scheitert (z.B.
@@ -2467,7 +2471,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
     // `x-app-language` oder Accept-Language). Wird vom Coach-, Prüf- und Korrektur-Prompt gelesen.
     if (structuredAnalysis) {
       structuredAnalysis.response_language = resolveFeedbackLanguage(req);
-      structuredAnalysis.feedback_mode = isFirstLookFeedback ? 'first_look' : 'comparison';
+      structuredAnalysis.feedback_mode = feedbackKind;
     }
 
     // 5. Rufe AI-Service auf (OpenAI)
@@ -2628,7 +2632,8 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
             .map((ex) => [String(ex.exercise || '').trim().toLowerCase(), ex.profileHint])
         );
         // Deload: keine "Nächstes Mal"-Zeile (kein Steigern nach einer Erholungseinheit); die Basis liefert die nächste normale Einheit.
-        const focus = isDeloadWorkout ? null : buildNextSessionFocus({
+        // Früher Vergleich (2./3. gleiches Workout): noch keine Empfehlung, erst ab dem 4. gleichen Workout.
+        const focus = (isDeloadWorkout || isEarlyComparison) ? null : buildNextSessionFocus({
           workout: currentWorkout,
           language: structuredAnalysis?.response_language,
           profileHintByName,
@@ -2646,6 +2651,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
       }
       // Erste Einordnung: fester Hinweis der App (Ausführung in Eigenverantwortung).
       if (isFirstLookFeedback) aiResult.feedback = applyFirstLookOutlook(aiResult.feedback, feedbackLanguage);
+      if (isEarlyComparison) aiResult.feedback = applyEarlyComparisonOutlook(aiResult.feedback, feedbackLanguage);
 
       // Fragen in den Notizen dieser Einheit beantworten (eigener Abschnitt "Deine Frage"). Nur wenn eine Frage erkannt
       // wurde; jeder Fehler lässt das Feedback unberührt (leere Liste).
@@ -2684,7 +2690,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
               ...(verifierMetadata || {})
             },
             ai_analysis_snapshot: analysisSnapshot,
-            ai_feedback_kind: isFirstLookFeedback ? 'first_look' : 'comparison',
+            ai_feedback_kind: feedbackKind,
             ai_feedback_language: structuredAnalysis?.response_language === 'en' ? 'en' : 'de',
             ai_note_answers: noteAnswers,
             // War das Workout zuvor "zurückgestellt" (Feature "Feedback später bewerten"),
@@ -2743,7 +2749,7 @@ router.post("/:id/ai-analysis", firebaseAuthMiddleware, requireAiConsent, async 
       ...(aiResult ? {
         ai_feedback: aiResult.feedback,
         ai_metadata: aiResult.metadata,
-        feedback_kind: isFirstLookFeedback ? 'first_look' : 'comparison',
+        feedback_kind: feedbackKind,
         feedback_language: structuredAnalysis?.response_language === 'en' ? 'en' : 'de',
         note_answers: noteAnswers
       } : {}),

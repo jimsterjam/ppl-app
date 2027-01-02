@@ -95,7 +95,7 @@
     <!-- Success State -->
     <div v-else-if="feedback" class="summary-content success">
       <div class="feedback-section">
-        <h3>{{ feedbackKind === 'coach_check' ? t('feedbackHistory.coachCheckBadge') : feedbackKind === 'first_look' ? t('postWorkout.feedbackFirstLook') : t('postWorkout.feedback') }}</h3>
+        <h3>{{ feedbackKind === 'coach_check' ? t('feedbackHistory.coachCheckBadge') : feedbackKind === 'first_look' ? t('postWorkout.feedbackFirstLook') : feedbackKind === 'early_comparison' ? t('postWorkout.feedbackEarlyComparison') : t('postWorkout.feedback') }}</h3>
         <AiFeedbackDeltaSummary v-if="analysisSnapshot.length > 0" :snapshot="analysisSnapshot" :language="feedbackLanguage" />
         <div class="feedback-text">{{ feedback }}</div>
         <AiNoteAnswers v-if="noteAnswers.length > 0" :answers="noteAnswers" :language="feedbackLanguage" />
@@ -275,7 +275,7 @@ onBeforeUnmount(scrollLock.unlock)
 const deferredConfirmation = ref(props.deferred)
 const loading = ref(!props.deferred)
 const feedback = ref(null)
-// 'first_look' = Erste Einordnung (ohne Vergleich), sonst vergleichendes Feedback.
+// 'first_look' = Erste Einordnung (ohne Vergleich), 'early_comparison' = Vergleich ohne Wertung, sonst vergleichendes Feedback.
 const feedbackKind = ref(null)
 // Sprache, in der der Feedback-Text erzeugt wurde (Server) - sonst am Text erkannt.
 const feedbackLanguage = ref('')
