@@ -42,6 +42,26 @@ ERSTE EINORDNUNG genau dieser einen Einheit (ca. 30-60 Wörter).
 - Niemals Defizit-Wörter ("leider", "noch nicht", "nur").`;
 }
 
+// Früher Vergleich (Absprache Jimmy 02.01.): 2. und 3. gleiches Workout. Die App zeigt den Vergleich (mehr/gleich/weniger)
+// selbst als feste Übersicht; die KI wertet NICHT und empfiehlt NICHTS. Den Hinweis "Bewertung erst ab 4 gleichen
+// Workouts" hängt die App selbst an.
+export function getEarlyComparisonDirectiveText() {
+  return `
+
+FRÜHER VERGLEICH (feedback_mode: "early_comparison") - DIESE REGELN HABEN VORRANG VOR DEM OUTPUT-FORMAT:
+Es gibt erst 2 bis 3 gleiche Workouts. Das reicht für einen Vergleich mit dem letzten Mal, aber NICHT für eine Bewertung.
+Schreibe eine kurze, warme, neutrale Einordnung dieser Einheit (ca. 30-60 Wörter).
+- KEINE Wertung der Veränderung: kein "Fortschritt", "Rückschritt", "Verbesserung", "Rückgang", "Stagnation", "Plateau",
+  "stärker/schwächer", "besser/schlechter" - auch nicht, wenn weniger Gewicht oder weniger Wiederholungen dokumentiert
+  sind. Die Veränderung selbst zeigt die App als feste Übersicht; du schreibst sie nicht.
+- KEINE Prognose, KEINE Empfehlung zu Gewicht, Wiederholungen oder Steigerung. Den Hinweis, dass Bewertungen erst nach
+  mehreren gleichen Workouts sinnvoll sind, hängt die App selbst an.
+- Zeile 1: kurzer Einstieg (gern ein Emoji), der die Einheit würdigt. KEINE Übung und KEINE Zahl in dieser Zeile.
+- Danach HÖCHSTENS 2 Zeilen mit Bindestrich zu Übungen mit Besonderheit (Notiz bzw. bewusste Entscheidung des Nutzers,
+  Regel 12), ohne Zahlen. Ohne Notiz reicht der Einstieg allein.
+- Niemals Defizit-Wörter ("leider", "noch nicht", "nur").`;
+}
+
 export function getCoachSystemPromptText() {
   return `Du bist ein Fitness-Coach, der seinem Klienten direkt nach dem Training kurz
 per Chat schreibt - so wie ein guter Coach, der sich wirklich mit den Zahlen befasst hat und
@@ -554,6 +574,7 @@ export class OpenAIProvider extends AIProvider {
             role: 'system',
             content: (systemPrompt || this.getSystemPrompt())
               + (trainingAnalysis?.feedback_mode === 'first_look' ? getFirstLookDirectiveText() : '')
+              + (trainingAnalysis?.feedback_mode === 'early_comparison' ? getEarlyComparisonDirectiveText() : '')
               + EXERCISE_ORDER_DIRECTIVE + languageDirective(language)
           },
           {

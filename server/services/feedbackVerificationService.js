@@ -560,6 +560,10 @@ Entwurfstext. Du generierst KEIN neues Feedback, du prüfst nur.
     sowie jede Empfehlung zu Gewicht oder Wiederholungen (die hängt die App selbst an). ERLAUBT sind eine würdigende
     Einordnung dieser einen Einheit ohne Zahlen (Struktur, Umfang, Notiz bzw. bewusste Entscheidung des Nutzers) und
     ein kurzer, motivierender Satz. Ein kurzer Text (ca. 30-60 Wörter) ist hier gewollt, Regel 17 gilt entsprechend.
+26b. FRÜHER VERGLEICH (feedback_mode "early_comparison", falls im Datensatz vorhanden): Es gibt erst 2 bis 3 gleiche
+    Workouts. Verstoß ist JEDE Wertung einer Veränderung (Fortschritt, Rückschritt, Verbesserung, Rückgang, Stagnation,
+    besser/schlechter), jede Prognose und jede Empfehlung zu Gewicht oder Wiederholungen. ERLAUBT sind eine würdigende,
+    neutrale Einordnung ohne Zahlen und ein kurzer, motivierender Satz. Kurzer Text (ca. 30-60 Wörter) ist gewollt.
 27. Antwort des Nutzers (athlete_answer, falls im Datensatz vorhanden): der Text darf der angetippten Antwort nicht
     widersprechen (z.B. Gewicht steigern empfehlen, obwohl der letzte Satz "am Limit" war; eine Abweichung als
     Rückschritt bezeichnen, obwohl sie Absicht war) und keinen Grund vermuten, den der Nutzer nicht genannt hat. Das
