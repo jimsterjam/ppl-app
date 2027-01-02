@@ -71,7 +71,10 @@
 
       <div class="rc-foot">
         <button v-if="slide === 'start'" type="button" class="rc-cta" data-testid="recap-go" @click="next">{{ t('recap.go') }} <span aria-hidden="true">→</span></button>
-        <button v-else-if="slide === 'closing'" type="button" class="rc-cta rc-cta--lime" data-testid="recap-done" @click="close"><span aria-hidden="true">✓</span> {{ t('recap.done') }}</button>
+        <div v-else-if="slide === 'closing'" class="rc-actions">
+          <button type="button" class="rc-cta rc-cta--lime" data-testid="recap-done" @click="close"><span aria-hidden="true">✓</span> {{ t('recap.done') }}</button>
+          <button type="button" class="rc-cta rc-cta--ghost" :disabled="sharing" data-testid="recap-share" @click="share">{{ t('recap.share') }} <span aria-hidden="true">↗</span></button>
+        </div>
         <p v-else class="rc-hint">{{ t('recap.tapHint') }}</p>
       </div>
     </div>
@@ -85,6 +88,8 @@ import { useScrollLock } from '@/composables/useScrollLock'
 import { useExerciseTranslation } from '@/utils/exerciseTranslation'
 import { formatWeight } from '@/utils/monthlyReportView'
 import { buildSlides, chartPoints } from '@/utils/recapState'
+import { shareRecap } from '@/utils/recapShare'
+import { useToastStore } from '@/stores/toastStore'
 import { RECAP_MONTHS } from '@/config/recap'
 
 const props = defineProps({
@@ -98,6 +103,8 @@ const { getTranslatedExerciseName } = useExerciseTranslation()
 const { lock, unlock } = useScrollLock()
 onBeforeUnmount(unlock)
 
+const toast = useToastStore()
+const sharing = ref(false)
 const index = ref(0)
 const slides = computed(() => buildSlides(props.recap))
 const slide = computed(() => slides.value[index.value] || 'start')
@@ -115,6 +122,36 @@ const dateText = (iso) => {
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(localeTag.value, { day: 'numeric', month: 'short' }).format(date)
 }
 const weight = (value) => formatWeight(value, locale.value)
+
+// Teilen (nur auf Tipp): Bild + Text ins Share-Sheet. Nur Zahlen und Übungsname, kein Name, keine Konto-Daten.
+async function share() {
+  const recap = props.recap
+  if (!recap || sharing.value) return
+  sharing.value = true
+  try {
+    const gain = recap.improvement
+    const text = [
+      t('recap.shareText', { n: recap.months, workouts: recap.workouts, weeks: recap.totalWeeks }),
+      gain ? t('recap.shareTextGain', { kg: weight(gain.gainKg), name: exerciseName.value }) : ''
+    ].filter(Boolean).join(' ')
+    const result = await shareRecap({
+      text,
+      title: t('recap.shareTitle'),
+      image: {
+        title: t('recap.startTitle', { n: recap.months }),
+        workouts: recap.workouts,
+        workoutsLabel: t('recap.workoutsKicker'),
+        activeLine: t('recap.workoutsActive', { active: recap.activeWeeks, weeks: recap.totalWeeks }),
+        footer: t('recap.shareFooter'),
+        gain: gain ? { name: exerciseName.value, line: t('recap.improvementGain', { kg: weight(gain.gainKg), reps: gain.reps }) } : null
+      }
+    })
+    if (result === 'copied') toast.success(t('recap.copied'))
+    else if (result === 'failed') toast.error(t('recap.shareError'))
+  } finally {
+    sharing.value = false
+  }
+}
 
 function next() { if (index.value < slides.value.length - 1) index.value += 1 }
 function back() { if (index.value > 0) index.value -= 1 }
@@ -169,5 +206,8 @@ watch(slide, (value) => { if (props.modelValue && value === 'closing' && props.r
 .rc-foot { position: relative; z-index: 3; min-height: 56px; display: flex; align-items: flex-end; justify-content: center; }
 .rc-hint { margin: 0; font-size: 0.9rem; opacity: 0.6; text-align: center; }
 .rc-cta { width: 100%; min-height: 56px; border: none; border-radius: 14px; background: var(--bg-elevated, #181921); color: var(--accent-text, var(--accent)); font: inherit; font-weight: 900; font-size: 1.15rem; text-transform: uppercase; letter-spacing: -0.01em; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; cursor: pointer; }
+.rc-actions { width: 100%; display: grid; gap: 10px; }
+.rc-cta--ghost { background: var(--bg-elevated, #181921); color: var(--fg); min-height: 50px; font-size: 1rem; }
+.rc-cta:disabled { opacity: 0.6; }
 .rc-cta--lime { background: var(--accent); color: var(--accent-contrast, #060606); justify-content: center; gap: 8px; }
 </style>

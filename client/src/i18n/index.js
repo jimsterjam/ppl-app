@@ -1944,7 +1944,14 @@ export const messages = {
       rowProTitle: 'Rückblick nach 3, 6 und 12 Monaten',
       rowProSub: 'Mit Pro: deine Entwicklung als Diashow',
       badgePro: 'Pro',
-      badgeNew: 'Neu'
+      badgeNew: 'Neu',
+      share: 'Teilen',
+      shareTitle: 'Mein Rückblick',
+      shareText: '{n} Monate, {workouts} Workouts in {weeks} Wochen.',
+      shareTextGain: '+{kg} kg bei {name}.',
+      shareFooter: 'Form Beats Ego',
+      copied: 'Text kopiert',
+      shareError: 'Teilen hat nicht geklappt.'
     },
     monthlyReport: {
       modalTitle: 'Monatsbericht',
@@ -4359,7 +4366,14 @@ export const messages = {
       rowProTitle: 'Look back after 3, 6 and 12 months',
       rowProSub: 'With Pro: your progress as a slideshow',
       badgePro: 'Pro',
-      badgeNew: 'New'
+      badgeNew: 'New',
+      share: 'Share',
+      shareTitle: 'My look back',
+      shareText: '{n} months, {workouts} workouts in {weeks} weeks.',
+      shareTextGain: '+{kg} kg on {name}.',
+      shareFooter: 'Form Beats Ego',
+      copied: 'Text copied',
+      shareError: "Sharing didn't work."
     },
     monthlyReport: {
       modalTitle: 'Monthly report',

@@ -201,3 +201,37 @@ describe('Diashow', () => {
     expect(empty.find('[data-testid="recap-overlay"]').exists()).toBe(false)
   })
 })
+
+describe('Teilen', () => {
+  it('Teilen-Knopf nur auf der letzten Folie; Tipp teilt Zahlen und Übungsname, ohne Konto-Daten', async () => {
+    const mod = await import('@/utils/recapShare')
+    const spy = vi.spyOn(mod, 'shareRecap').mockResolvedValue('shared')
+    const { pinia } = setup({ uid: 'geheime-uid' })
+    const w = mountIt(RecapSlideshow, pinia, { modelValue: true, recap: recap3() })
+    expect(w.find('[data-testid="recap-share"]').exists()).toBe(false)
+    await w.find('[data-testid="recap-go"]').trigger('click')
+    for (let i = 0; i < 2; i++) await w.find('[data-testid="recap-next"]').trigger('click')
+    expect(spy).not.toHaveBeenCalled() // Gegenannahme: nie von selbst
+    await w.find('[data-testid="recap-share"]').trigger('click'); await flushPromises()
+    expect(spy).toHaveBeenCalledTimes(1)
+    const arg = spy.mock.calls[0][0]
+    expect(arg.text).toContain('36')
+    expect(arg.text).toContain('+10')
+    expect(arg.image.gain.name).toContain('Bench Press')
+    expect(JSON.stringify(arg)).not.toContain('geheime-uid')
+    spy.mockRestore()
+  })
+
+  it('Gegenannahme: ohne Steigerung kein Steigerungs-Text im Bild', async () => {
+    const mod = await import('@/utils/recapShare')
+    const spy = vi.spyOn(mod, 'shareRecap').mockResolvedValue('shared')
+    const { pinia } = setup()
+    const w = mountIt(RecapSlideshow, pinia, { modelValue: true, recap: recap3({ improvement: null, positive: false }) })
+    await w.find('[data-testid="recap-go"]').trigger('click')
+    await w.find('[data-testid="recap-next"]').trigger('click')
+    await w.find('[data-testid="recap-share"]').trigger('click'); await flushPromises()
+    expect(spy.mock.calls[0][0].image.gain).toBe(null)
+    expect(spy.mock.calls[0][0].text).not.toContain('+')
+    spy.mockRestore()
+  })
+})
