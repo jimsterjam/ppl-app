@@ -60,6 +60,7 @@ import { logger } from '@/utils/logger'
 import { readPref, writePref } from '@/utils/userScopedStorage'
 import { whatsNewDecision } from '@/utils/whatsNew'
 import { WHATS_NEW_ID, WHATS_NEW_ITEM_KEYS, WHATS_NEW_PREF } from '@/config/whatsNew'
+import { whatsNewOpen } from '@/utils/overlayGate'
 import { WODS } from '@/data/wods'
 
 const { t } = useI18n()
@@ -161,7 +162,8 @@ watch(
 
 // Konto abgemeldet oder gewechselt: Seite schließen
 watch(() => authStore.uid, () => { if (visible.value) close() })
-watch(visible, (open) => { if (open) lock(); else unlock() })
+watch(visible, (open) => { whatsNewOpen.value = open; if (open) lock(); else unlock() })
+onBeforeUnmount(() => { whatsNewOpen.value = false })
 
 function close() {
   visible.value = false

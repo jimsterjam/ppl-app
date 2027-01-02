@@ -18,9 +18,14 @@ export function readBacklogDates(text) {
   const header = (text.match(/Zuletzt aktualisiert:\s*(\d{4}-\d{2}-\d{2})/) || [])[1] || null
   const dates = [...text.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)].map((m) => m[1])
   if (header) {
-    const year = header.slice(0, 4)
+    const year = Number(header.slice(0, 4))
+    const headerMonth = Number(header.slice(5, 7))
     for (const m of text.matchAll(/(?:gebaut|gemergt|Stand|Freigegeben|Absprache(?: Jimmy)?)\s+(\d{2})\.(\d{2})\./g)) {
-      if (Number(m[1]) >= 1 && Number(m[1]) <= 31 && Number(m[2]) >= 1 && Number(m[2]) <= 12) dates.push(`${year}-${m[2]}-${m[1]}`)
+      if (Number(m[1]) >= 1 && Number(m[1]) <= 31 && Number(m[2]) >= 1 && Number(m[2]) <= 12) {
+        // Jahreswechsel: ein Monat, der mehr als 6 Monate nach dem Kopfmonat liegt, gehört ins Vorjahr (Kopf Januar, „gebaut 24.12.“)
+        const shortYear = Number(m[2]) - headerMonth > 6 ? year - 1 : year
+        dates.push(`${shortYear}-${m[2]}-${m[1]}`)
+      }
     }
   }
   dates.sort()
@@ -44,6 +49,10 @@ test('Gegenfall: veraltetes Kopfdatum wird erkannt, passendes nicht', () => {
   const shortStale = readBacklogDates('Zuletzt aktualisiert: 2026-12-07\n| F21 | … gebaut 08.12., PR offen |')
   assert.equal(shortStale.newest, '2026-12-08')
   assert.ok(shortStale.header < shortStale.newest)
+  // Jahreswechsel: Kopf im Januar, Eintrag „gebaut 24.12.“ ist vom Vorjahr und nicht neuer als der Kopf
+  const newYear = readBacklogDates('Zuletzt aktualisiert: 2027-01-02\n| F21 | … gebaut 24.12., PR offen |')
+  assert.equal(newYear.newest, '2027-01-02')
+  assert.ok(newYear.header >= newYear.newest)
   const planned = readBacklogDates('Zuletzt aktualisiert: 2026-12-07\n| F9 | Release bis 31.12. geplant |')
   assert.ok(planned.header >= planned.newest)
 })

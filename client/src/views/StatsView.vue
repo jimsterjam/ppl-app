@@ -22,6 +22,10 @@
         <MonthlyReportsSection />
       </section>
 
+      <section class="section">
+        <RecapSection />
+      </section>
+
       <section id="feedback-history-section" class="section">
         <AIFeedbackHistory :highlight-workout-id="String(route.query.highlightWorkoutId || '')" />
       </section>
@@ -228,6 +232,7 @@ import UpgradeModal from '@/components/UpgradeModal.vue'
 import RecentWorkouts from '@/components/RecentWorkouts.vue'
 import AIFeedbackHistory from '@/components/AIFeedbackHistory.vue'
 import MonthlyReportsSection from '@/components/MonthlyReportsSection.vue'
+import RecapSection from '@/components/RecapSection.vue'
 import WodStatsSection from '@/components/WodStatsSection.vue'
 import WodDetailModal from '@/components/WodDetailModal.vue'
 import { useWeekWodLogs } from '@/composables/useWeekWodLogs'
