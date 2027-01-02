@@ -64,8 +64,11 @@ describe('Seite „Workout des Tages“', () => {
     await flushPromises()
     expect(tid(w, 'wod-picked').exists()).toBe(false)
     const suggestedId = tid(w, 'wod-today-name').text()
-    const picked = getWodById('wod-01')
-    expect(env.i18n.global.t(`wod.items.${picked.key}.name`)).not.toBe(suggestedId)
+    // Der Vorschlag wechselt täglich und kann selbst wod-01 sein (CI-Fehler 02.01.): ein Pro-Workout wählen, das NICHT der Vorschlag ist.
+    const nameOf = (wod) => env.i18n.global.t(`wod.items.${wod.key}.name`)
+    const picked = ['wod-01', 'wod-02', 'wod-03'].map(getWodById).find((wod) => nameOf(wod) !== suggestedId)
+    expect(picked).toBeTruthy()
+    expect(FREE_WOD_IDS).not.toContain(picked.id)
     useWodTodayStore().pick(picked.id)
     await flushPromises()
     expect(w.text()).toContain(env.i18n.global.t(`wod.items.${picked.key}.name`))
